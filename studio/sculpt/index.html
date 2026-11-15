@@ -1,0 +1,452 @@
+<title>圓圓模型液化室</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* Layout: full-bleed sculpting stage; a floating tool rail on the left, a properties card on the right, a status line at the bottom. */
+:root{
+  --bg:#f3ece1; --stage:#efe5d6; --card:#fffaf2; --ink:#4a2f27; --muted:#8c7262;
+  --line:#e2d3bf; --accent:#ef7f95; --accent-ink:#fff; --mint:#5fb79a; --gold:#e7a92c;
+  --shadow:0 10px 30px rgba(74,47,39,.14);
+  --display:"Zen Maru Gothic","Noto Sans TC",system-ui,sans-serif;
+  --body:"Noto Sans TC",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#1f1a22; --stage:#262028; --card:#2f2830; --ink:#f6e9dc; --muted:#bba79a;
+  --line:#463b44; --accent:#f08ca0; --accent-ink:#2a1a1f; --mint:#6fcaa9; --gold:#f2bd4c;
+  --shadow:0 10px 30px rgba(0,0,0,.35); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#1f1a22; --stage:#262028; --card:#2f2830; --ink:#f6e9dc; --muted:#bba79a;
+  --line:#463b44; --accent:#f08ca0; --accent-ink:#2a1a1f; --mint:#6fcaa9; --gold:#f2bd4c;
+  --shadow:0 10px 30px rgba(0,0,0,.35); color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);overflow:hidden}
+#app{position:relative;height:100%;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--display);font-weight:900;font-size:22px;margin:0;letter-spacing:.02em}
+.models{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:700 14px var(--display);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.chip:focus-visible,.tool:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#stage{position:relative;flex:1;min-height:0;border-radius:22px;background:radial-gradient(ellipse at 50% 35%,var(--card),var(--stage) 70%);box-shadow:inset 0 0 0 2px var(--line);overflow:hidden;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+.rail{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:6px;background:var(--card);border-radius:18px;padding:8px;box-shadow:var(--shadow)}
+.tool{width:58px;border:0;background:transparent;color:var(--ink);border-radius:12px;padding:6px 0 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font:700 12px var(--display)}
+.tool svg{width:26px;height:26px}
+.tool[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.props{position:absolute;right:12px;top:12px;width:230px;background:var(--card);border-radius:18px;padding:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:12px}
+.props label{display:flex;flex-direction:column;gap:4px;font:700 13px var(--display)}
+.props .row{display:flex;gap:6px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.toggle{display:flex;align-items:center;justify-content:space-between;font:700 13px var(--display)}
+.toggle input{width:20px;height:20px;accent-color:var(--mint)}
+button.act{flex:1;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:8px 6px;font:700 13px var(--display);cursor:pointer}
+button.act:disabled{opacity:.45;cursor:default}
+button.primary{border:0;background:var(--accent);color:var(--accent-ink);box-shadow:0 4px 0 color-mix(in srgb,var(--accent) 60%,#000)}
+button.mint{border:0;background:var(--mint);color:#fff;box-shadow:0 4px 0 color-mix(in srgb,var(--mint) 60%,#000)}
+.status{font-size:13px;color:var(--muted);min-height:18px}
+.loading[hidden]{display:none}
+.loading{position:absolute;inset:0;display:grid;place-items:center;font:700 16px var(--display);color:var(--muted);pointer-events:none}
+.hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:var(--card);border-radius:999px;padding:6px 14px;font-size:12.5px;color:var(--muted);box-shadow:var(--shadow);white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis}
+.sent{border-radius:12px;background:color-mix(in srgb,var(--mint) 18%,var(--card));padding:8px 10px;font-size:13px;line-height:1.5}
+@media (max-width:760px){
+  .props{left:12px;right:12px;top:auto;bottom:52px;width:auto;padding:10px;gap:8px;flex-direction:row;flex-wrap:wrap}
+  .props label{flex:1 1 140px}
+  .rail{flex-direction:row;flex-wrap:wrap;right:12px;justify-content:center}
+  .tool{width:52px}
+  .hint{display:none}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<div id="app">
+  <header>
+    <h1>圓圓模型液化室</h1>
+    <div class="models" id="models" role="group" aria-label="選擇角色"></div>
+  </header>
+  <div id="stage">
+    <canvas id="view" aria-label="3D 模型編輯畫面"></canvas>
+    <div class="loading" id="loading">載入模型中…</div>
+    <div class="rail" id="tools" role="toolbar" aria-label="筆刷"></div>
+    <div class="props">
+      <label for="size">筆刷大小 <input id="size" type="range" min="2" max="60" value="16"></label>
+      <label for="strength">力道 <input id="strength" type="range" min="1" max="100" value="45"></label>
+      <div class="toggle"><span>左右對稱</span><input id="mirror" type="checkbox" checked></div>
+      <div class="toggle"><span>顯示網格</span><input id="wire" type="checkbox"></div>
+      <div class="row"><button class="act" id="undo" disabled>復原</button><button class="act" id="redo" disabled>重做</button><button class="act" id="reset">重來</button></div>
+      <div class="row"><button class="act mint" id="download">下載</button><button class="act primary" id="send">送給 Claude</button></div>
+      <div class="status" id="status" aria-live="polite"></div>
+    </div>
+    <div class="hint" id="hint">在模型上拖曳就能雕塑；拖曳空白處旋轉視角，滾輪或雙指縮放</div>
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const MODELS = [
+  {id:"orange", name:"橘子", file:"models/orange.gltf.json", game:"assets/models/guest_orange.glb"},
+  {id:"riceball", name:"飯糰", file:"models/riceball.gltf.json", game:"assets/models/guest_riceball.glb"},
+  {id:"laide", name:"萊得", file:"models/laide.gltf.json", game:"assets/models/guest_laide.glb"},
+  {id:"yuanyuan", name:"圓圓", file:"models/yuanyuan.gltf.json", game:"assets/models/yuanyuan_mobile.glb"},
+];
+const TOOLS = [
+  {id:"grab", name:"推移", tip:"抓住表面拖動，像液化的向前變形", svg:'<path d="M5 12h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="12" r="3" fill="currentColor" opacity=".35"/>'},
+  {id:"inflate", name:"膨脹", tip:"讓區域鼓起來", svg:'<circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2.4" fill="none"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'},
+  {id:"pinch", name:"縮小", tip:"讓區域往內縮", svg:'<circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="2.4" fill="none"/><path d="M8 12h8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'},
+  {id:"smooth", name:"平滑", tip:"把凹凸抹順", svg:'<path d="M3 15c3-6 6 2 9-3s6-2 9-2" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/>'},
+  {id:"flatten", name:"撫平", tip:"把表面壓平", svg:'<path d="M4 16h16M7 11h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'},
+  {id:"restore", name:"還原", tip:"刷過的地方回到原樣", svg:'<path d="M6 9a7 7 0 1 1-1 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M3 5v5h5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'},
+];
+
+const $ = id => document.getElementById(id);
+const canvas = $("view"), stageEl = $("stage");
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35,1,0.01,200);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.mouseButtons = {LEFT:THREE.MOUSE.ROTATE, MIDDLE:THREE.MOUSE.DOLLY, RIGHT:THREE.MOUSE.ROTATE};
+scene.add(new THREE.HemisphereLight(0xfff6ea,0x8a7060,1.4));
+const key = new THREE.DirectionalLight(0xffffff,1.6); key.position.set(2,4,3); scene.add(key);
+const rim = new THREE.DirectionalLight(0xffd6e0,0.8); rim.position.set(-3,2,-3); scene.add(rim);
+const cursor = new THREE.Mesh(new THREE.RingGeometry(0.94,1,48), new THREE.MeshBasicMaterial({color:0xef7f95, transparent:true, opacity:.9, depthTest:false, side:THREE.DoubleSide}));
+cursor.renderOrder = 10; cursor.visible = false; scene.add(cursor);
+const mirrorCursor = cursor.clone(); mirrorCursor.material = cursor.material.clone(); mirrorCursor.material.opacity = .45; scene.add(mirrorCursor);
+
+let tool = "grab", root = null, gltf = null, current = null, parts = [], modelSize = 1;
+let undoStack = [], redoStack = [], stroke = null;
+const loader = new GLTFLoader();
+
+function resize(){
+  const r = stageEl.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width/Math.max(1,r.height); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stageEl);
+
+// ---------- UI
+for (const m of MODELS){
+  const b = document.createElement("button");
+  b.className = "chip"; b.textContent = m.name; b.id = "model-"+m.id;
+  b.setAttribute("aria-pressed","false");
+  b.onclick = () => load(m);
+  $("models").append(b);
+}
+for (const t of TOOLS){
+  const b = document.createElement("button");
+  b.className = "tool"; b.id = "tool-"+t.id; b.title = t.tip;
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${t.svg}</svg>${t.name}`;
+  b.setAttribute("aria-pressed", t.id===tool ? "true":"false");
+  b.onclick = () => { tool = t.id; document.querySelectorAll(".tool").forEach(x=>x.setAttribute("aria-pressed", x===b?"true":"false")); $("hint").textContent = t.tip+"；拖曳空白處旋轉視角"; };
+  $("tools").append(b);
+}
+const status = t => $("status").textContent = t;
+
+// ---------- loading & welding
+async function load(m){
+  if (current && current.id === m.id) return;
+  document.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed", x.id==="model-"+m.id ? "true":"false"));
+  $("loading").hidden = false; $("loading").textContent = `載入${m.name}中…`;
+  if (root) scene.remove(root);
+  try { gltf = await loader.loadAsync(m.file); }
+  catch(e){ $("loading").textContent = "模型載入失敗，請重新整理頁面"; return; }
+  current = m; root = gltf.scene; scene.add(root);
+  root.updateMatrixWorld(true);
+  parts = [];
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    o.geometry = o.geometry.clone();  // instances must not share edits
+    if (o.material && $("wire").checked) o.material.wireframe = true;
+    parts.push(prepare(o));
+  });
+  const box = new THREE.Box3().setFromObject(root);
+  const c = box.getCenter(new THREE.Vector3()); modelSize = box.getSize(new THREE.Vector3()).length();
+  controls.target.copy(c);
+  camera.position.copy(c).add(new THREE.Vector3(0.25,0.18,1).normalize().multiplyScalar(modelSize*1.6));
+  camera.near = modelSize/200; camera.far = modelSize*30; camera.updateProjectionMatrix();
+  undoStack = []; redoStack = []; refreshHistory();
+  $("loading").hidden = true;
+  status(`${m.name}：${parts.length} 個零件`);
+}
+
+// Vertices that share a position move together, so seams never tear.
+function prepare(mesh){
+  const g = mesh.geometry, pos = g.attributes.position, n = pos.count;
+  const map = new Map(), group = new Int32Array(n), reps = [];
+  const v = new THREE.Vector3();
+  for (let i=0;i<n;i++){
+    const k = Math.round(pos.getX(i)*1e4)+","+Math.round(pos.getY(i)*1e4)+","+Math.round(pos.getZ(i)*1e4);
+    let id = map.get(k);
+    if (id === undefined){ id = reps.length; map.set(k,id); reps.push(i); }
+    group[i] = id;
+  }
+  const count = reps.length;
+  const members = Array.from({length:count},()=>[]);
+  for (let i=0;i<n;i++) members[group[i]].push(i);
+  const nb = Array.from({length:count},()=>new Set());
+  const idx = g.index ? g.index.array : null;
+  const tri = idx ? idx.length : n;
+  for (let t=0;t<tri;t+=3){
+    const a = group[idx?idx[t]:t], b = group[idx?idx[t+1]:t+1], c = group[idx?idx[t+2]:t+2];
+    nb[a].add(b); nb[a].add(c); nb[b].add(a); nb[b].add(c); nb[c].add(a); nb[c].add(b);
+  }
+  const world = new Float32Array(count*3), orig = new Float32Array(count*3);
+  mesh.updateMatrixWorld(true);
+  for (let gi=0; gi<count; gi++){
+    v.fromBufferAttribute(pos, reps[gi]).applyMatrix4(mesh.matrixWorld);
+    world.set([v.x,v.y,v.z], gi*3); orig.set([v.x,v.y,v.z], gi*3);
+  }
+  const part = {mesh, group, members, nb:nb.map(s=>Int32Array.from(s)), world, orig, count,
+    inv: mesh.matrixWorld.clone().invert(), normals:new Float32Array(count*3), sphere:new THREE.Sphere()};
+  recomputeNormals(part); updateBounds(part);
+  return part;
+}
+function updateBounds(p){
+  const b = new THREE.Box3(); const v = new THREE.Vector3();
+  for (let i=0;i<p.count;i++){ v.fromArray(p.world,i*3); b.expandByPoint(v); }
+  b.getBoundingSphere(p.sphere);
+}
+function recomputeNormals(p){
+  const g = p.mesh.geometry, idx = g.index ? g.index.array : null, n = idx ? idx.length : g.attributes.position.count;
+  const acc = new Float32Array(p.count*3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  for (let t=0;t<n;t+=3){
+    const ga = p.group[idx?idx[t]:t], gb = p.group[idx?idx[t+1]:t+1], gc = p.group[idx?idx[t+2]:t+2];
+    a.fromArray(p.world,ga*3); b.fromArray(p.world,gb*3); c.fromArray(p.world,gc*3);
+    e1.subVectors(b,a); e2.subVectors(c,a); e1.cross(e2);
+    for (const gi of [ga,gb,gc]){ acc[gi*3]+=e1.x; acc[gi*3+1]+=e1.y; acc[gi*3+2]+=e1.z; }
+  }
+  for (let i=0;i<p.count;i++){ a.fromArray(acc,i*3).normalize(); p.normals.set([a.x,a.y,a.z],i*3); }
+}
+// Push world positions back into the mesh, rotating normals into mesh space.
+function writeBack(p, normals){
+  const pos = p.mesh.geometry.attributes.position, nor = p.mesh.geometry.attributes.normal;
+  const v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(p.inv);
+  for (let gi=0; gi<p.count; gi++){
+    v.fromArray(p.world, gi*3).applyMatrix4(p.inv);
+    for (const i of p.members[gi]) pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  pos.needsUpdate = true;
+  if (normals && nor){
+    for (let gi=0; gi<p.count; gi++){
+      v.fromArray(p.normals, gi*3).applyMatrix3(nm).normalize();
+      for (const i of p.members[gi]) nor.setXYZ(i, v.x, v.y, v.z);
+    }
+    nor.needsUpdate = true;
+  }
+  p.mesh.geometry.computeBoundingSphere(); p.mesh.geometry.computeBoundingBox();
+}
+
+// ---------- brushes
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(ev){
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((ev.clientX-r.left)/r.width)*2-1, -((ev.clientY-r.top)/r.height)*2+1);
+  ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObjects(parts.map(p=>p.mesh), false);
+  return hits[0] || null;
+}
+const radius = () => modelSize*Number($("size").value)/200;
+const power = () => Number($("strength").value)/100;
+const falloff = x => { const s = 1-x*x; return s*s; };
+
+function snapshot(){ return parts.map(p => p.world.slice()); }
+function restoreSnap(s){ parts.forEach((p,i)=>{ p.world.set(s[i]); recomputeNormals(p); writeBack(p,true); updateBounds(p); }); }
+function refreshHistory(){ $("undo").disabled = !undoStack.length; $("redo").disabled = !redoStack.length; }
+
+function centers(point){
+  const list = [point.clone()];
+  if ($("mirror").checked && Math.abs(point.x) > radius()*0.15) list.push(new THREE.Vector3(-point.x, point.y, point.z));
+  return list;
+}
+
+function beginStroke(hit, ev){
+  undoStack.push(snapshot()); if (undoStack.length > 25) undoStack.shift();
+  redoStack = []; refreshHistory();
+  const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0,0,1);
+  stroke = {start:hit.point.clone(), normal:n, x:ev.clientX, y:ev.clientY, picks:[]};
+  if (tool === "grab"){
+    for (const [ci,c] of centers(hit.point).entries()){
+      for (const p of parts){
+        if (p.sphere.center.distanceTo(c) > p.sphere.radius+radius()) continue;
+        const sel = [];
+        for (let gi=0; gi<p.count; gi++){
+          const dx = p.world[gi*3]-c.x, dy = p.world[gi*3+1]-c.y, dz = p.world[gi*3+2]-c.z;
+          const d = Math.sqrt(dx*dx+dy*dy+dz*dz);
+          if (d < radius()) sel.push([gi, falloff(d/radius()), p.world[gi*3], p.world[gi*3+1], p.world[gi*3+2]]);
+        }
+        if (sel.length) stroke.picks.push({p, sel, mirror: ci===1});
+      }
+    }
+  }
+}
+
+// Screen drag converted to a world offset on the plane facing the camera.
+function dragDelta(ev){
+  const dist = camera.position.distanceTo(stroke.start);
+  const h = 2*dist*Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+  const r = canvas.getBoundingClientRect();
+  const px = h/r.height;
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0);
+  const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1);
+  return right.multiplyScalar((ev.clientX-stroke.x)*px).add(up.multiplyScalar(-(ev.clientY-stroke.y)*px));
+}
+
+function applyGrab(ev){
+  const d = dragDelta(ev).multiplyScalar(0.5+power());
+  const touched = new Set();
+  for (const pk of stroke.picks){
+    const dx = pk.mirror ? -d.x : d.x;
+    for (const [gi,w,x,y,z] of pk.sel){
+      pk.p.world[gi*3] = x+dx*w; pk.p.world[gi*3+1] = y+d.y*w; pk.p.world[gi*3+2] = z+d.z*w;
+    }
+    touched.add(pk.p);
+  }
+  for (const p of touched) writeBack(p,false);
+}
+
+function applyBrush(hit){
+  const R = radius(), s = power();
+  const nrm = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : stroke.normal;
+  const list = centers(hit.point);
+  for (const [ci,c] of list.entries()){
+    const N = ci===1 ? new THREE.Vector3(-nrm.x,nrm.y,nrm.z) : nrm;
+    for (const p of parts){
+      if (p.sphere.center.distanceTo(c) > p.sphere.radius+R) continue;
+      let changed = false;
+      const W = p.world, O = p.orig, NN = p.normals;
+      for (let gi=0; gi<p.count; gi++){
+        const i3 = gi*3;
+        const dx = W[i3]-c.x, dy = W[i3+1]-c.y, dz = W[i3+2]-c.z;
+        const dsq = dx*dx+dy*dy+dz*dz;
+        if (dsq > R*R) continue;
+        const w = falloff(Math.sqrt(dsq)/R)*s;
+        changed = true;
+        if (tool === "inflate" || tool === "pinch"){
+          const k = (tool==="inflate"?1:-1)*w*R*0.06;
+          W[i3]+=NN[i3]*k; W[i3+1]+=NN[i3+1]*k; W[i3+2]+=NN[i3+2]*k;
+        } else if (tool === "smooth"){
+          const nb = p.nb[gi]; if (!nb.length) continue;
+          let ax=0,ay=0,az=0; for (const j of nb){ ax+=W[j*3]; ay+=W[j*3+1]; az+=W[j*3+2]; }
+          const f = w*0.5; W[i3]+=(ax/nb.length-W[i3])*f; W[i3+1]+=(ay/nb.length-W[i3+1])*f; W[i3+2]+=(az/nb.length-W[i3+2])*f;
+        } else if (tool === "flatten"){
+          const off = dx*N.x+dy*N.y+dz*N.z, f = w*0.35*off;
+          W[i3]-=N.x*f; W[i3+1]-=N.y*f; W[i3+2]-=N.z*f;
+        } else if (tool === "restore"){
+          const f = w*0.3; W[i3]+=(O[i3]-W[i3])*f; W[i3+1]+=(O[i3+1]-W[i3+1])*f; W[i3+2]+=(O[i3+2]-W[i3+2])*f;
+        }
+      }
+      if (changed){ if (tool==="inflate"||tool==="pinch"||tool==="smooth") recomputeNormals(p); writeBack(p, tool!=="flatten"&&tool!=="restore"); }
+    }
+  }
+}
+
+function showCursor(hit){
+  if (!hit){ cursor.visible = mirrorCursor.visible = false; return; }
+  const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0,0,1);
+  for (const [i,c] of centers(hit.point).entries()){
+    const m = i===0 ? cursor : mirrorCursor;
+    m.visible = true; m.position.copy(c); m.scale.setScalar(radius());
+    m.lookAt(c.clone().add(i===0 ? n : new THREE.Vector3(-n.x,n.y,n.z)));
+  }
+  if (centers(hit.point).length < 2) mirrorCursor.visible = false;
+}
+
+let sculpting = false, lastApply = 0;
+canvas.addEventListener("pointerdown", ev => {
+  if (!root || ev.button !== 0) return;
+  if (ev.pointerType === "touch" && !ev.isPrimary) return;
+  const hit = pick(ev);
+  if (!hit) return;
+  sculpting = true; controls.enabled = false;
+  canvas.setPointerCapture(ev.pointerId);
+  beginStroke(hit, ev);
+  if (tool !== "grab") applyBrush(hit);
+}, true);
+canvas.addEventListener("pointermove", ev => {
+  if (!root) return;
+  if (!sculpting){ if (ev.pointerType !== "touch") showCursor(pick(ev)); return; }
+  if (tool === "grab"){ applyGrab(ev); return; }
+  const now = performance.now(); if (now-lastApply < 16) return; lastApply = now;
+  const hit = pick(ev); showCursor(hit); if (hit) applyBrush(hit);
+});
+const endStroke = () => {
+  if (!sculpting) return;
+  sculpting = false; controls.enabled = true;
+  for (const p of parts){ recomputeNormals(p); writeBack(p,true); updateBounds(p); }
+  stroke = null; status("已修改，可以繼續調整或送出");
+};
+canvas.addEventListener("pointerup", endStroke);
+canvas.addEventListener("pointercancel", endStroke);
+canvas.addEventListener("pointerleave", () => { if (!sculpting) showCursor(null); });
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+$("undo").onclick = () => { if (!undoStack.length) return; redoStack.push(snapshot()); restoreSnap(undoStack.pop()); refreshHistory(); };
+$("redo").onclick = () => { if (!redoStack.length) return; undoStack.push(snapshot()); restoreSnap(redoStack.pop()); refreshHistory(); };
+$("reset").onclick = () => { undoStack.push(snapshot()); redoStack = []; parts.forEach(p=>p.world.set(p.orig)); restoreSnap(snapshot()); refreshHistory(); status("已回到原始模型"); };
+$("wire").onchange = () => root && root.traverse(o => { if (o.isMesh && o.material) o.material.wireframe = $("wire").checked; });
+addEventListener("keydown", e => {
+  if ((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==="z"){ e.preventDefault(); (e.shiftKey?$("redo"):$("undo")).click(); }
+});
+
+// ---------- export & handoff
+async function exportGltf(){
+  if ($("wire").checked) root.traverse(o => { if (o.isMesh && o.material) o.material.wireframe = false; });
+  const exporter = new GLTFExporter();
+  const json = await exporter.parseAsync(root, {binary:false, animations: gltf.animations || [], embedImages:true});
+  if ($("wire").checked) root.traverse(o => { if (o.isMesh && o.material) o.material.wireframe = true; });
+  return JSON.stringify(json);
+}
+let downloads = null, assets = null, db = null;
+(async () => {
+  if (!window.claude) return;
+  try { downloads = await claude.use("downloads"); } catch {}
+  try { assets = await claude.use("assets"); } catch {}
+  try { db = await claude.use("db"); } catch {}
+  if (!assets) $("send").title = "只有這個網頁的擁有者可以送出";
+})();
+$("download").onclick = async () => {
+  if (!root) return;
+  status("正在打包模型…");
+  const text = await exportGltf();
+  if (!downloads){ status("這個檢視環境不支援下載，請改用「送給 Claude」"); return; }
+  try { await downloads.save({filename:`${current.id}_edited.gltf`, data:new Blob([text],{type:"model/gltf+json"})}); status("已下載"); }
+  catch(e){ status(e && e.code === "declined" ? "已取消下載" : "下載失敗，請稍後再試"); }
+};
+$("send").onclick = async () => {
+  if (!root) return;
+  if (!assets){ status("這個檢視環境無法送出，請改用「下載」，再把檔案傳給 Claude"); return; }
+  $("send").disabled = true; status("正在打包並送出…");
+  try {
+    const text = await exportGltf();
+    const up = await assets.upload(new Blob([text],{type:"application/json"}), {type:"application/json"});
+    if (db){
+      const stamp = new Date().toISOString();
+      await db.doc(`submissions/${current.id}-${Date.now()}`).set({model:current.id, name:current.name, game_file:current.game, asset:up.id, bytes:up.sizeBytes, at:stamp});
+    }
+    status("");
+    const note = document.createElement("div");
+    note.className = "sent";
+    note.textContent = `已送出${current.name}的新造型！回到對話告訴 Claude「模型改好了」，就會放進遊戲。`;
+    $("status").replaceWith(note); note.id = "status";
+  } catch(e){
+    status("送出失敗：" + (e && e.message ? e.message : "請稍後再試"));
+  } finally { $("send").disabled = false; }
+};
+
+function frame(){
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+resize(); frame();
+load(MODELS[0]);
+</script>
