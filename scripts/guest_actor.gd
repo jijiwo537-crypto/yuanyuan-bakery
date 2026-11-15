@@ -271,6 +271,38 @@ func hop(delta: float) -> void:
 		if next == "tuck": state = "tuck"
 		else: state = "exit_chair"
 
+var yield_factor = 1.0
+var stuck_time = 0.0
+
+## Local steering: slide around people walking nearby (step to the right when
+## meeting head on, slow down behind someone) without leaving walkable floor.
+func avoid(heading: Vector3, delta: float) -> Vector3:
+	var push = Vector3.ZERO
+	var slow = 1.0
+	for other in world.walkers():
+		if other == self or not is_instance_valid(other): continue
+		var d: Vector3 = position-other.position
+		d.y = 0
+		var l = d.length()
+		if l > 0.9 or l < 0.001: continue
+		var away = d/l
+		var ahead = heading.dot(-away)
+		push += away*(0.9-l)/0.9*1.4
+		if ahead > 0.3:
+			# Someone in front: veer right, and the later arrival gives way.
+			push += Vector3(-heading.z,0,heading.x)*(0.9-l)*1.6
+			if l < 0.55 and get_instance_id() > other.get_instance_id(): slow = minf(slow,0.35)
+	# Never wait forever: after a moment the yielding guest squeezes past.
+	if slow < 1.0: stuck_time += delta
+	else: stuck_time = 0.0
+	if stuck_time > 1.6: slow = 1.0
+	yield_factor = move_toward(yield_factor,slow,delta*4.0)
+	if push == Vector3.ZERO: return heading
+	var steer = (heading+push).normalized()
+	if steer.dot(heading) < -0.2: steer = (steer+heading*1.2).normalized()
+	if world.guest_walkable(position+steer*0.3) or not world.guest_walkable(position): return steer
+	return heading
+
 func walk(delta: float) -> void:
 	if route.is_empty():
 		moving_amount = move_toward(moving_amount,0,delta*5)
@@ -291,8 +323,10 @@ func walk(delta: float) -> void:
 		route.pop_front()
 		return
 	moving_amount = move_toward(moving_amount,1,delta*4)
-	var step = speed*delta
-	position += dir.normalized()*minf(step,dir.length())
+	var step = speed*delta*yield_factor
+	var heading = dir.normalized()
+	if not stroll: heading = avoid(heading,delta)
+	position += heading*minf(step,dir.length())
 	position.y = ground_y
 	face(dir,delta,10)
 	if not stroll and position.distance_to(Vector3(-7.1,0.12,3.75)) < 1.6: world.door_open_request = true

@@ -144,10 +144,6 @@ func spawn_ambient(delta: float) -> void:
 		var pink = int(c[3]) == 1
 		var color = [Color("ffc4d6"),Color("ffb0c8"),Color("fff0f4")].pick_random() if pink else [Color("8fbf5f"),Color("b8c95a"),Color("e3b453")].pick_random()
 		add_drift(WorldFX.PETAL if pink else WorldFX.LEAF,Vector3(c[0],c[1],c[2]),Vector3(0.25,-0.45,0.05),9.0,0.11 if pink else 0.15,color,{"ground":0.05})
-	# Sunbeam motes inside the shop, softly glowing.
-	var sun_up = clampf(1.0-absf(daytime-0.45)*2.2,0,1)
-	if randf() < delta*4.0*sun_up and weather == "sunny":
-		add_drift(WorldFX.MOTE,Vector3(randf_range(-6,-1),randf_range(0.6,2.6),randf_range(-4,4)),Vector3(randf_range(0.02,0.08),randf_range(-0.02,0.04),randf_range(-0.03,0.03)),6.0,0.08,Color(1,0.86,0.55,0.8),{"float":true})
 	match weather:
 		"rain":
 			for i in range(int(delta*260*weather_amount)+1):
@@ -364,7 +360,12 @@ func step_strollers(delta: float) -> void:
 		var a: Vector3 = lane[0]
 		var b: Vector3 = lane[1]
 		if randf() < 0.5: var tmp = a; a = b; b = tmp
-		var kinds = world.guest_kinds()
+		# Never someone who is already in the shop or already out walking.
+		var taken: Array = world.kinds_on_screen()
+		for other in strollers: if is_instance_valid(other): taken.append(other.get_meta("kind",""))
+		for g in world.game_state_guests(): taken.append(g)
+		var kinds = world.guest_kinds().filter(func(k): return not taken.has(k))
+		if kinds.is_empty(): return
 		var kind: String = kinds.pick_random()
 		var model = world.character(kind,"")
 		world.paint_model(model)
@@ -458,10 +459,8 @@ func apply_light(delta: float) -> void:
 	# Sunbeams are real geometry swept along the sun's own direction; the old
 	# screen-space haze is switched off.
 	if world.atmosphere: world.atmosphere.set_shader_parameter("sun_strength",0.0)
-	if world.shafts:
-		var dir = -world.sun.global_transform.basis.z
-		var beam = smoothstep(-2.5,-10.0,pitch)*clampf(energy/1.9,0,1)*(1.0-gloom*1.6)
-		world.shafts.update_beams(dir.normalized(),sun_col,clampf(beam,0,1))
+	# Sunlight still enters through the windows (real shadows); no fake beams.
+	if world.shafts: world.shafts.visible = false
 	var night = smoothstep(0.8,1.0,d)
 	if world.river: world.river.set_light(sky_h.lerp(sky_top,0.4),night)
 	if world.lake: world.lake.set_light(sky_h.lerp(sky_top,0.4),night)

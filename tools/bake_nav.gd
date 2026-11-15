@@ -8,6 +8,8 @@ const CELL = 0.15
 const W = 97
 const H = 82
 const BAND = Vector2(0.24,1.05)
+## The chalkboard easel is moved outside at runtime (see split_chairs.gd).
+const SIGN = AABB(Vector3(-3.98,0.14,2.85),Vector3(0.66,1.0,0.62))
 
 func _initialize() -> void: call_deferred("run")
 
@@ -31,6 +33,7 @@ func run() -> void:
 					var a = xf*verts[idx[t] if idx.size() > 0 else t]
 					var b = xf*verts[idx[t+1] if idx.size() > 0 else t+1]
 					var c = xf*verts[idx[t+2] if idx.size() > 0 else t+2]
+					if SIGN.has_point(a) and SIGN.has_point(b) and SIGN.has_point(c): continue
 					if maxf(a.y,maxf(b.y,c.y)) < BAND.x or minf(a.y,minf(b.y,c.y)) > BAND.y: continue
 					triangles += 1
 					rasterize(solid,a,b,c)

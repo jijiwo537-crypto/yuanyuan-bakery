@@ -11,7 +11,7 @@ var route: Array = []
 var job := {}
 var busy_timer = 0.0
 var carry: Node3D
-var speed = 1.7
+var speed = 2.55
 var current = ""
 var wander_wait = randf_range(1.0,3.0)
 const WANDER = [Vector3(-3.0,0.12,-2.6),Vector3(-0.5,0.12,-2.7),Vector3(2.0,0.12,-2.6),Vector3(4.5,0.12,-2.4),Vector3(-1.0,0.12,0.6),Vector3(1.6,0.12,0.7),Vector3(-4.0,0.12,0.5),Vector3(3.8,0.12,2.6),Vector3(-2.6,0.12,3.3),Vector3(0.6,0.12,3.2)]
@@ -19,6 +19,7 @@ const WANDER = [Vector3(-3.0,0.12,-2.6),Vector3(-0.5,0.12,-2.7),Vector3(2.0,0.12
 func setup(w: BakeryWorld, index: int) -> void:
 	world = w
 	var model = load("res://assets/models/yuanyuan_mobile.glb").instantiate()
+	w.use_refined_mesh(model,"res://assets/models/yuanyuan_mini_refined.res")
 	model.scale = Vector3.ONE*0.46
 	add_child(model)
 	w.paint_model(model)
@@ -34,7 +35,7 @@ func setup(w: BakeryWorld, index: int) -> void:
 
 func play(clip: String) -> void:
 	if animator and current != clip and animator.has_animation(clip):
-		animator.play(clip,0.2)
+		animator.play(clip,0.2,1.5 if clip == "walk" else 1.0)
 		current = clip
 
 func idle() -> bool:

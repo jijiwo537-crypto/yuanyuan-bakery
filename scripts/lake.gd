@@ -23,7 +23,7 @@ func build(w: BakeryWorld) -> void:
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var seg = 72
-	var rings = 6
+	var rings = 14
 	for i in range(seg):
 		var a0 = TAU*i/seg
 		var a1 = TAU*(i+1)/seg
@@ -40,10 +40,7 @@ func build(w: BakeryWorld) -> void:
 	var lake = MeshInstance3D.new()
 	lake.mesh = st.commit()
 	water_mat = ShaderMaterial.new()
-	water_mat.shader = preload("res://shaders/water.gdshader")
-	water_mat.set_shader_parameter("speed",0.05)
-	water_mat.set_shader_parameter("deep",Color("1d5568"))
-	water_mat.set_shader_parameter("shallow",Color("5f9f96"))
+	water_mat.shader = preload("res://shaders/lake_water.gdshader")
 	lake.material_override = water_mat
 	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lake)

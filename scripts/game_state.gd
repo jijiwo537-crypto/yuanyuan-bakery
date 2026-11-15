@@ -130,6 +130,17 @@ func tick_service(delta: float) -> Array:
 	data.combo_remaining = maxf(0,float(data.combo_remaining)-delta)
 	if data.combo_remaining <= 0: data.combo = 0
 	var lost_slots = []
+	# Seats left empty (that guest was still on screen) are offered again.
+	refill_timer += delta
+	if refill_timer >= 2.0:
+		refill_timer = 0.0
+		for i in range(data.guests.size()):
+			if int(data.guests[i]) >= 0: continue
+			var who = pick_guest()
+			if who < 0: break
+			data.guests[i] = who
+			data.orders[i] = random_order()
+			data.patience[i] = 100.0
 	for i in range(data.patience.size()):
 		if int(data.guests[i]) < 0: continue
 		data.patience[i] -= delta*patience_rate
@@ -160,6 +171,11 @@ func begin_day() -> void:
 		data.guests[i] = pick_guest()
 		data.patience[i] = 100.0
 
+## Character kinds already visible somewhere (eating, leaving, strolling
+## outside). The world keeps this up to date so nobody appears twice.
+var busy_kinds: Array = []
+var refill_timer = 0.0
+
 func pick_guest() -> int:
 	if not data.has("visits") or not data.visits is Dictionary: data.visits = {}
 	var options = []
@@ -167,6 +183,7 @@ func pick_guest() -> int:
 		var id = str(catalog.characters[i].id)
 		if int(data.visits.get(id,0)) >= MAX_VISITS: continue
 		if data.guests.has(i) or data.guests.has(float(i)): continue
+		if busy_kinds.has(str(catalog.characters[i].kind)): continue
 		options.append(i)
 	if options.is_empty(): return -1
 	var pick = options[rng.randi_range(0,options.size()-1)]

@@ -34,7 +34,9 @@ func build(world: BakeryWorld) -> void:
 	transparent_bg = true
 	own_world_3d = true
 	msaa_3d = Viewport.MSAA_4X
-	render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# Redrawn at 30 fps (see _process): the turning icons stay smooth while the
+	# GPU gets half the work back for the shop itself.
+	render_target_update_mode = SubViewport.UPDATE_ONCE
 	var root = Node3D.new()
 	add_child(root)
 	var env = WorldEnvironment.new()
@@ -186,9 +188,15 @@ func gloss(hex: String) -> ShaderMaterial:
 	m.set_shader_parameter("pigment",Color(hex))
 	return m
 
+var redraw_wait = 0.0
+
 func _process(delta: float) -> void:
 	if not moving: return
 	t += delta
+	redraw_wait -= delta
+	if redraw_wait > 0.0: return
+	redraw_wait = 1.0/30.0
+	render_target_update_mode = SubViewport.UPDATE_ONCE
 	for i in range(spinners.size()):
 		var s = spinners[i]
 		match NAMES[i]:

@@ -39,6 +39,10 @@ var current_animation = ""
 var carry_root: Node3D
 var last_cargo: Array = [-1]
 var navigation = AStarGrid2D.new()
+## Guests' grid: same walls, but cells near furniture cost more to cross.
+var guest_nav = AStarGrid2D.new()
+var walker_cache: Array = []
+var walker_frame = -1
 var path: Array[Vector3] = []
 var destination_action = ""
 var destination_index = 0
@@ -49,6 +53,8 @@ var tables: Array = []
 var fx: WorldFX
 var door_open_request = false
 var oven_node: Node3D
+var sign_node: Node3D
+var state_ref: BakeryState
 var diners: Array = []
 var dirty_plates: Array = []
 signal plate_left(chair_index: int)
@@ -73,7 +79,7 @@ const OUTSIDE = Vector3(-7.7,0.12,3.75)
 func play_animation(clip: String) -> void:
 	if not is_instance_valid(animator) or current_animation == clip: return
 	if animator.has_animation(clip):
-		animator.play(clip,0.18)
+		animator.play(clip,0.18,1.3 if clip == "walk" else 1.0)
 		current_animation = clip
 
 ## Walkable grid baked from the real meshes (tools/bake_nav.gd): every piece of
@@ -106,6 +112,25 @@ func build_navigation() -> void:
 					var ny = y+dy
 					if nx >= 0 and ny >= 0 and nx < nav_size.x and ny < nav_size.y and raw[ny*nav_size.x+nx] == 1: solid = true
 			navigation.set_point_solid(Vector2i(x,y),solid)
+	guest_nav.region = navigation.region
+	guest_nav.cell_size = navigation.cell_size
+	guest_nav.offset = navigation.offset
+	guest_nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	guest_nav.update()
+	for y in range(nav_size.y):
+		for x in range(nav_size.x):
+			var cell = Vector2i(x,y)
+			guest_nav.set_point_solid(cell,navigation.is_point_solid(cell))
+			# Cells hugging furniture cost more, so guests keep to the middle
+			# of the aisles instead of brushing past chairs and tables.
+			var near = 0
+			for dy in range(-3,4):
+				for dx in range(-3,4):
+					var nx = x+dx
+					var ny = y+dy
+					if nx >= 0 and ny >= 0 and nx < nav_size.x and ny < nav_size.y and raw[ny*nav_size.x+nx] == 1:
+						near = maxi(near,4-maxi(absi(dx),absi(dy)))
+			guest_nav.set_point_weight_scale(cell,1.0+near*near*1.5)
 	path_marker = Node3D.new()
 	add_child(path_marker)
 
@@ -165,7 +190,7 @@ func step_manager(delta: float) -> void:
 			play_animation("idle")
 			arrived.emit(destination_action,destination_index)
 		return
-	manager.position = manager.position.move_toward(goal,delta*2.35)
+	manager.position = manager.position.move_toward(goal,delta*3.05)
 	step_timer += delta
 	if step_timer > 0.24 and is_instance_valid(fx):
 		step_timer = 0.0
@@ -334,9 +359,16 @@ func build_room() -> void:
 	manager.name = "StoreManager"
 	manager.position = Vector3(0,0.12,0.65)
 	add_child(manager)
-	plush = load("res://assets/models/yuanyuan_mobile.glb" if OS.get_name()=="iOS" else "res://assets/models/yuanyuan.glb").instantiate()
+	plush = load("res://assets/models/yuanyuan_mobile.glb").instantiate()
 	plush.scale = Vector3.ONE*0.88
+	# Smoothed silhouette (tools/refine_yuanyuan.gd) and a slimmer head.
+	use_refined_mesh(plush,"res://assets/models/yuanyuan_refined.res")
 	manager.add_child(plush)
+	var skel: Skeleton3D = plush.find_children("*","Skeleton3D",true,false)[0]
+	var refine = preload("res://scripts/plush_refine.gd").new()
+	refine.name = "Refine"
+	skel.add_child(refine)
+	refine.setup(skel)
 	paint_model(plush)
 	var profile = Appearance.read_file("user://appearance.json")
 	Appearance.apply(plush,Appearance.defaults() if profile.is_empty() else profile)
@@ -417,6 +449,7 @@ func build_room() -> void:
 	fx = WorldFX.new()
 	add_child(fx)
 	build_upgrade_props()
+	build_work_tools()
 	shafts = LightShafts.new()
 	add_child(shafts)
 	river = River.new()
@@ -509,6 +542,7 @@ func build_upgrade_props() -> void:
 	mini_ghost.position = Vector3(-4.6,0.12,-2.5)
 	add_child(mini_ghost)
 	var gm = load("res://assets/models/yuanyuan_mobile.glb").instantiate()
+	use_refined_mesh(gm,"res://assets/models/yuanyuan_mini_refined.res")
 	gm.scale = Vector3.ONE*0.46
 	mini_ghost.add_child(gm)
 	paint_model(gm)
@@ -627,6 +661,80 @@ func upgrade_fx(kind: String) -> void:
 	bt.tween_property(target,"scale",base,0.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	shake = 0.12
 
+## More of a pastry kitchen than just an oven: equipment on the empty counters.
+func build_work_tools() -> void:
+	var tools = Node3D.new()
+	add_child(tools)
+	# Stand mixer.
+	var mixer = Node3D.new(); mixer.position = Vector3(-1.0,1.3,-4.82); tools.add_child(mixer)
+	box(mixer,Vector3(0,0.04,0),Vector3(0.34,0.08,0.24),"9fd3c4")
+	box(mixer,Vector3(0.12,0.24,0),Vector3(0.1,0.36,0.16),"9fd3c4")
+	var head = ball(mixer,Vector3(0.02,0.44,0),Vector3(0.38,0.16,0.18),"9fd3c4")
+	cylinder(mixer,Vector3(-0.05,0.17,0),0.12,0.18,"d9dee2",0.08)
+	cylinder(mixer,Vector3(-0.05,0.3,0),0.012,0.12,"c9ced3")
+	# Espresso machine with cups for the drinks.
+	var espresso = Node3D.new(); espresso.position = Vector3(0.6,1.3,-4.84); tools.add_child(espresso)
+	box(espresso,Vector3(0,0.22,0),Vector3(0.46,0.44,0.3),"f3e6cc")
+	box(espresso,Vector3(0,0.46,0),Vector3(0.48,0.04,0.32),"b08a4a")
+	box(espresso,Vector3(0,0.2,0.16),Vector3(0.3,0.04,0.06),"7d6a5a")
+	for x in [-0.1,0.1]:
+		cylinder(espresso,Vector3(x,0.1,0.2),0.04,0.06,"fffaf2")
+	for x in [-0.16,0.0,0.16]: cylinder(espresso,Vector3(x,0.52,-0.04),0.035,0.05,"fffaf2")
+	# Scale with ingredient jars.
+	var pantry = Node3D.new(); pantry.position = Vector3(2.0,1.3,-4.84); tools.add_child(pantry)
+	cylinder(pantry,Vector3(-0.3,0.03,0.04),0.13,0.05,"e6e1d8")
+	cylinder(pantry,Vector3(-0.3,0.07,0.04),0.1,0.03,"c9ced3")
+	var jar_colors = [["fbf7ee","d9b07a"],["f7f0e6","f2c35a"],["f6eee8","8a5a44"]]
+	for i in range(3):
+		var jar = cylinder(pantry,Vector3(0.0+i*0.17,0.12,0),0.07,0.24,"e8f2f2")
+		jar.transparency = 0.25
+		cylinder(pantry,Vector3(0.0+i*0.17,0.09,0),0.062,0.15,jar_colors[i][0])
+		cylinder(pantry,Vector3(0.0+i*0.17,0.25,0),0.072,0.03,jar_colors[i][1])
+	# Cooling rack with cookies.
+	var rack = Node3D.new(); rack.position = Vector3(3.05,1.3,-4.78); tools.add_child(rack)
+	box(rack,Vector3(0,0.05,0),Vector3(0.5,0.015,0.34),"c9ced3")
+	for x in [-0.22,0.22]:
+		for z in [-0.14,0.14]: cylinder(rack,Vector3(x,0.025,z),0.008,0.05,"c9ced3")
+	for i in range(6):
+		cylinder(rack,Vector3(-0.15+(i%3)*0.15,0.07,-0.07+(i/3)*0.14),0.055,0.02,"e3b77a")
+	# Cake stand under a glass dome on the island.
+	var stand = Node3D.new(); stand.position = Vector3(-0.6,1.36,-2.9); tools.add_child(stand)
+	cylinder(stand,Vector3(0,0.08,0),0.05,0.16,"fffaf2",0.04)
+	cylinder(stand,Vector3(0,0.17,0),0.22,0.02,"fffaf2")
+	dessert(stand,Vector3(0,0.18,0),1,0.42)
+	var dome = ball(stand,Vector3(0,0.3,0),Vector3(0.44,0.4,0.44),"eaf6fb")
+	dome.transparency = 0.7
+	# Blender for the drinks.
+	var blender = Node3D.new(); blender.position = Vector3(5.75,1.35,-3.0); tools.add_child(blender)
+	box(blender,Vector3(0,0.06,0),Vector3(0.2,0.12,0.2),"f590a0")
+	var jug = cylinder(blender,Vector3(0,0.25,0),0.09,0.26,"eaf6fb",0.07)
+	jug.transparency = 0.4
+	cylinder(blender,Vector3(0,0.2,0),0.075,0.12,"f5b4c3",0.065)
+	cylinder(blender,Vector3(0,0.39,0),0.1,0.03,"4a3a33")
+
+## Kinds currently visible inside the shop (walking in, seated, eating or leaving).
+func kinds_on_screen() -> Array:
+	var out: Array = []
+	for child in customer_root.get_children():
+		if child is GuestActor and child.has_meta("kind") and not child.is_queued_for_deletion(): out.append(str(child.get_meta("kind")))
+	return out
+
+## Kinds of the guests the shop has booked into seats right now.
+func game_state_guests() -> Array:
+	var out: Array = []
+	if state_ref == null: return out
+	for g in state_ref.data.guests:
+		if int(g) >= 0: out.append(str(state_ref.catalog.characters[int(g)%state_ref.catalog.characters.size()].kind))
+	return out
+
+## Everyone visible anywhere: in the shop or strolling outside.
+func busy_kinds() -> Array:
+	var out = kinds_on_screen()
+	if outdoor:
+		for s in outdoor.strollers:
+			if is_instance_valid(s): out.append(str(s.get_meta("kind","")))
+	return out
+
 func guest_kinds() -> Array:
 	return ["riceball","laide","orange","anthony","mimi"]
 
@@ -644,6 +752,13 @@ func build_chairs() -> void:
 		paint_model(node)
 		var side = float(c.side)
 		chairs.append({"node":node,"home":Vector3(c.x,0,c.z),"out":Vector3(side,0,0),"inward":Vector3(-side,0,0),"top":float(c.top),"table":tables[int(c.table)],"table_index":int(c.table),"owner":-1,"approach":Vector3.ZERO,"dirty":null,"index":chairs.size()})
+	# The chalkboard easel stands outside by the door, facing the street.
+	var easel = load("res://assets/models/sign.scn").instantiate()
+	easel.position = Vector3(-7.95,0.0,2.55)
+	easel.rotation.y = -PI/2
+	add_child(easel)
+	paint_model(easel)
+	sign_node = easel
 	if layout.has("oven"):
 		oven_node = load("res://assets/models/oven.scn").instantiate()
 		oven_node.position = Vector3(layout.oven[0],0,layout.oven[2])
@@ -682,6 +797,12 @@ func service_point(slot: int) -> Vector3:
 		return people[slot].chair.approach
 	return Vector3(0,0.12,3.1)
 
+func use_refined_mesh(model: Node3D, path: String) -> void:
+	if not ResourceLoader.exists(path): return
+	for mi in model.find_children("*","MeshInstance3D",true,false):
+		mi.mesh = load(path)
+		break
+
 func flower(parent: Node3D, pos: Vector3, size: float) -> void:
 	cylinder(parent,pos-Vector3(0,size,0),0.012,size*2,"88a078")
 	for j in range(6):
@@ -696,8 +817,30 @@ func plant(pos: Vector3, size: float) -> void:
 		var leaf = ball(self,pos+Vector3(cos(a)*size*0.22,size*0.7,sin(a)*size*0.22),Vector3(size*0.25,size*0.9,size*0.3),"8da684" if i%2 == 0 else "aabd92")
 		leaf.rotation.z = cos(a)*0.4
 
+## Guest scenes stay referenced, so a new stroller never re-parses its GLB.
+var guest_scenes := {}
+
 func character(kind: String, _color: String, _apron: bool = false) -> Node3D:
-	return load("res://assets/models/guest_"+kind+".glb").instantiate()
+	if not guest_scenes.has(kind): guest_scenes[kind] = load("res://assets/models/guest_"+kind+".glb")
+	return guest_scenes[kind].instantiate()
+
+## Draws every guest (with its striding shader) once under the floor, so the
+## GPU compiles their pipelines during loading instead of mid-service.
+func warm_up() -> void:
+	var holder = Node3D.new()
+	add_child(holder)
+	var x = -3.0
+	for kind in guest_kinds():
+		var model = character(kind,"")
+		paint_model(model)
+		var actor = GuestActor.new()
+		actor.setup(self,model,kind)
+		actor.position = Vector3(x,-2.2,1.5)
+		actor.set_process(false)
+		holder.add_child(actor)
+		x += 1.5
+	for i in 4: await get_tree().process_frame
+	holder.queue_free()
 
 static var recipe_kinds: Array = []
 
@@ -813,6 +956,7 @@ func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Nod
 	return root
 
 func sync(state: BakeryState) -> void:
+	state_ref = state
 	helper.visible = false
 	is_baking = not state.data.job.is_empty()
 	reduced_motion = not state.data.motion
@@ -839,6 +983,7 @@ func sync(state: BakeryState) -> void:
 			paint_model(model)
 			var person = GuestActor.new()
 			person.setup(self,model,who.kind)
+			person.set_meta("kind",str(who.kind))
 			person.position = OUTSIDE+Vector3(-0.4,0,0)
 			person.footstep.connect(func(at): if is_instance_valid(fx): fx.dust(at,3))
 			person.done_eating.connect(finished_eating)
@@ -964,7 +1109,7 @@ func _process(delta: float) -> void:
 	for i in range(sparkles.size()):
 		var phase = t*0.2+i*2.4
 		sparkles[i].position = Vector3(sin(phase*0.7+i)*4,0.5+fmod(t*0.11+i*0.26,2.5),cos(phase+i)*3)
-		sparkles[i].visible = not reduced_motion
+		sparkles[i].visible = false
 	if display_root.get_child_count() > 0:
 		var item = display_root.get_child(0)
 		if item is Node3D:
@@ -973,9 +1118,47 @@ func _process(delta: float) -> void:
 			for child in item.get_children():
 				if child.has_meta("spin"): child.rotation.y += delta*0.5*movement
 
+func nearest_guest_cell(pos: Vector3) -> Vector2i:
+	var c = Vector2i(clampi(int(floor((pos.x-nav_origin.x)/nav_cell)),0,nav_size.x-1),clampi(int(floor((pos.z-nav_origin.y)/nav_cell)),0,nav_size.y-1))
+	if not guest_nav.is_point_solid(c): return c
+	var p = Vector2(pos.x,pos.z)
+	for r in range(1,12):
+		var best = Vector2i(-1,-1)
+		var distance = INF
+		for dy in range(-r,r+1):
+			for dx in range(-r,r+1):
+				if absi(dx) != r and absi(dy) != r: continue
+				var cell = c+Vector2i(dx,dy)
+				if cell.x < 0 or cell.y < 0 or cell.x >= nav_size.x or cell.y >= nav_size.y: continue
+				if guest_nav.is_point_solid(cell): continue
+				var d = guest_nav.get_point_position(cell).distance_squared_to(p)
+				if d < distance: distance = d; best = cell
+		if best.x >= 0: return best
+	return nearest_cell(pos)
+
+## Free floor for a guest's body.
+func guest_walkable(pos: Vector3) -> bool:
+	var c = Vector2i(int(floor((pos.x-nav_origin.x)/nav_cell)),int(floor((pos.z-nav_origin.y)/nav_cell)))
+	if c.x < 0 or c.y < 0 or c.x >= nav_size.x or c.y >= nav_size.y: return false
+	return not guest_nav.is_point_solid(c)
+
+## Everyone walking around inside, refreshed once per frame for avoidance.
+func walkers() -> Array:
+	var frame = Engine.get_process_frames()
+	if frame != walker_frame:
+		walker_frame = frame
+		walker_cache = [manager]
+		for m in minis:
+			if is_instance_valid(m): walker_cache.append(m)
+		for child in customer_root.get_children():
+			if child is GuestActor and not child.stroll and child.state in ["enter","exit","wait"]: walker_cache.append(child)
+	return walker_cache
+
 func npc_route(from: Vector3, to: Vector3) -> Array:
 	var route: Array = []
-	for id in navigation.get_id_path(nearest_cell(from),nearest_cell(to)):
+	var ids = guest_nav.get_id_path(nearest_guest_cell(from),nearest_guest_cell(to))
+	if ids.is_empty(): ids = navigation.get_id_path(nearest_cell(from),nearest_cell(to))
+	for id in ids:
 		var p = navigation.get_point_position(id)
 		route.append(Vector3(p.x,0.12,p.y))
 	return route

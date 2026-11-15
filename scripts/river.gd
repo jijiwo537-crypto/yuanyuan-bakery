@@ -51,12 +51,17 @@ func build_water() -> void:
 		var f = frame_at(off)
 		var w = width_at(off/length)
 		rows.append([f[0]-f[2]*w*0.5+Vector3(0,WATER_Y,0),f[0]+f[2]*w*0.5+Vector3(0,WATER_Y,0),off])
+	var cols = 6
 	for i in range(steps):
 		var a = rows[i]; var b = rows[i+1]
-		for v in [[a[0],0.0,a[2]],[a[1],1.0,a[2]],[b[1],1.0,b[2]],[a[0],0.0,a[2]],[b[1],1.0,b[2]],[b[0],0.0,b[2]]]:
-			st.set_normal(Vector3.UP)
-			st.set_uv(Vector2(v[1],v[2]))
-			st.add_vertex(v[0])
+		for c in range(cols):
+			var u0 = float(c)/cols; var u1 = float(c+1)/cols
+			var a0 = a[0].lerp(a[1],u0); var a1 = a[0].lerp(a[1],u1)
+			var b0 = b[0].lerp(b[1],u0); var b1 = b[0].lerp(b[1],u1)
+			for v in [[a0,u0,a[2]],[a1,u1,a[2]],[b1,u1,b[2]],[a0,u0,a[2]],[b1,u1,b[2]],[b0,u0,b[2]]]:
+				st.set_normal(Vector3.UP)
+				st.set_uv(Vector2(v[1],v[2]))
+				st.add_vertex(v[0])
 	var bed = SurfaceTool.new()
 	bed.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in range(steps):
@@ -72,7 +77,7 @@ func build_water() -> void:
 	var inst = MeshInstance3D.new()
 	inst.mesh = st.commit()
 	water_mat = ShaderMaterial.new()
-	water_mat.shader = preload("res://shaders/water.gdshader")
+	water_mat.shader = preload("res://shaders/river_water.gdshader")
 	inst.material_override = water_mat
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(inst)

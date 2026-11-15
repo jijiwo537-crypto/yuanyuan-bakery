@@ -58,6 +58,8 @@ var day_clock: HUD.DayClock
 var goal_bar: HUD.GoalBar
 var flash: ColorRect
 var day_running = false
+var next_day_button: CandyButton
+var results_pending = false
 var gacha: GachaShow
 ## HUD groups pinned to the real screen edges on wide displays.
 var hud_left: Array = []
@@ -117,12 +119,28 @@ func fit_playfield() -> void:
 	viewport.size = Vector2i((extent*render_scale).round())
 	scene_rect.position = -game_margin
 	scene_rect.size = extent
+	# Keep the corner HUD inside the device's safe area (notch / Dynamic Island
+	# side and the rounded corners), measured in canvas units.
+	var inset = safe_insets(extent)
 	for node in hud_left:
 		if not node.has_meta("base_x"): node.set_meta("base_x",node.position.x)
-		node.position.x = float(node.get_meta("base_x"))-game_margin.x
+		node.position.x = float(node.get_meta("base_x"))-game_margin.x+inset.x
 	for node in hud_right:
 		if not node.has_meta("base_x"): node.set_meta("base_x",node.position.x)
-		node.position.x = float(node.get_meta("base_x"))+game_margin.x
+		node.position.x = float(node.get_meta("base_x"))+game_margin.x-inset.y
+
+## Left and right safe-area insets in canvas units (zero on desktop).
+func safe_insets(extent: Vector2) -> Vector2:
+	var window = Vector2(DisplayServer.window_get_size())
+	if window.x <= 0: return Vector2.ZERO
+	var safe = Rect2(DisplayServer.get_display_safe_area())
+	if safe.size.x <= 0 or safe.size.x >= window.x: return Vector2.ZERO
+	var k = extent.x/window.x
+	var left = maxf(0.0,safe.position.x)*k
+	var right = maxf(0.0,window.x-safe.end.x)*k
+	# Landscape phones report the notch inset on both sides; keep it balanced.
+	var m = maxf(left,right)
+	return Vector2(m,m)
 
 func world_to_ui(point: Vector3) -> Vector2:
 	return world.camera.unproject_position(point)/render_scale-game_margin
@@ -264,6 +282,7 @@ func build_ui() -> void:
 	world.ground_tapped.connect(func(point): pending_slot = -1; waiting_for_bake = false; world.walk_to(point); action_label.text = "")
 	world.arrived.connect(manager_arrived)
 	make_recipe_icons()
+	world.warm_up()
 	# HUD stays in the corners. Everything in the shop is directly touchable.
 	var plate = panel(ui,Rect2(70,24,350,78),22,false)
 	hud_left.append(plate)
@@ -315,6 +334,9 @@ func build_ui() -> void:
 	combo_banner.position = Vector2(560,24)
 	combo_banner.size = Vector2(480,130)
 	ui.add_child(combo_banner)
+	# Always offered between days, so closing any sheet never strands the player.
+	next_day_button = button(ui,"開始新的一天",Rect2(620,790,360,78),show_day_start,"strawberry",26)
+	next_day_button.visible = false
 	action_label = float_label(ui,"",Rect2(450,758,700,44),24,GOLD)
 	action_label.visible = false
 	info_label = Label.new()
@@ -462,15 +484,27 @@ func request_order(slot: int) -> void:
 	if slot < 0 or slot >= state.data.orders.size() or int(state.data.guests[slot]) < 0: return
 	if slot >= world.people.size() or not is_instance_valid(world.people[slot]): return
 	if not world.people[slot].get_meta("seated",false): return
+	var pin_at = pins[slot].position+Vector2(41,0) if slot < pins.size() else Vector2(800,300)
 	# A helper heading for this guest steps aside unless already carrying.
 	for m in world.minis:
 		if int(m.job.get("slot",-1)) == slot:
 			if m.job.get("stage","") == "to_guest":
-				toast("小圓圓正在送過去囉")
+				fx.float_text(pin_at,"小圓圓送餐中",Color("ffd9e4"),24)
 				return
 			release_claim(m)
 	if slot < pins.size():
 		UIKit.punch(pins[slot],0.25,0.35)
+	# Busy at the oven: remember the order and make it next.
+	if minigame.visible:
+		if slot != cooking_slot and not queued_orders.has(slot):
+			queued_orders.append(slot)
+			fx.float_text(pin_at,"下一份！",GOLD,26)
+			feedback.play("tap")
+		return
+	queued_orders.erase(slot)
+	var mt = world.manager.create_tween()
+	mt.tween_property(world.manager,"scale",Vector3(1.08,0.9,1.08),0.08)
+	mt.tween_property(world.manager,"scale",Vector3.ONE,0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	world.fx.mark_destination(world.service_point(slot))
 	if is_instance_valid(conversation): conversation.queue_free()
 	pending_slot = slot
@@ -522,6 +556,7 @@ func manager_arrived(action: String, index: int) -> void:
 			pending_slot = -1
 			waiting_for_bake = false
 			action_label.text = ""
+			next_queued()
 		"cook":
 			start_minigame(index,-1)
 		"clean":
@@ -544,8 +579,12 @@ func can_craft(index: int) -> bool:
 
 ## The manager is at the oven: play the recipe's tool steps by hand.
 func start_minigame(index: int, slot: int) -> void:
-	if minigame.visible or not can_craft(index):
+	if minigame.visible:
+		if slot >= 0 and not queued_orders.has(slot): queued_orders.append(slot)
+		return
+	if not can_craft(index):
 		pending_slot = -1
+		next_queued()
 		return
 	cooking_slot = slot
 	cooking_recipe = index
@@ -567,9 +606,20 @@ func minigame_done(quality: int, perfects: int) -> void:
 	world.fx.sparkle(Vector3(3.0,1.4,-1.2),16+perfects*8)
 	feedback.fanfare()
 	refresh()
-	if cooking_slot >= 0 and cooking_slot < state.data.orders.size() and state.pickup(int(state.data.orders[cooking_slot])):
+	# Deliver to the guest it was made for, or anyone else waiting for it.
+	var target = -1
+	if cooking_slot >= 0 and cooking_slot < state.data.orders.size() and int(state.data.orders[cooking_slot]) == cooking_recipe: target = cooking_slot
+	else:
+		for s in range(state.data.orders.size()):
+			if int(state.data.orders[s]) == cooking_recipe and s < world.people.size() and is_instance_valid(world.people[s]) and world.people[s].get_meta("seated",false):
+				target = s
+				break
+	if target >= 0 and state.pickup(cooking_recipe):
 		refresh()
-		world.walk_to(guest_access(cooking_slot),"deliver",cooking_slot)
+		pending_slot = target
+		world.walk_to(guest_access(target),"deliver",target)
+	else:
+		next_queued()
 	cooking_slot = -1
 	check_achievements()
 	state.save_game()
@@ -1144,6 +1194,14 @@ func _process(delta: float) -> void:
 		world.outdoor.set_daytime(day_time/day_length)
 		day_clock.left = maxf(0,day_length-day_time)
 		if day_time >= day_length: end_day()
+	state.busy_kinds = world.busy_kinds()
+	var idle_between_days = not day_running and not modal.visible and not results_pending and active_tab != "shop" and not minigame.visible and not reveal_locked
+	if idle_between_days != next_day_button.visible:
+		next_day_button.visible = idle_between_days
+		if idle_between_days:
+			next_day_button.text = "開始第 %d 天" % int(state.data.day)
+			next_day_button.breathe = state.data.motion
+			UIKit.pop_in(next_day_button,0.0,0.4)
 	if day_running and not modal.visible:
 		# Patience only runs once the guest has sat down.
 		for i in range(mini(world.people.size(),state.data.patience.size())):
@@ -1293,30 +1351,165 @@ func end_day() -> void:
 	feedback.fanfare()
 	fx.float_text(Vector2(800,360),"打烊囉！",GOLD,70)
 	refresh()
+	results_pending = true
 	await get_tree().create_timer(1.6).timeout
+	results_pending = false
 	show_results()
 
 func show_results() -> void:
 	active_tab = "results"
-	var p = new_sheet("今日成績","辛苦了！圓圓今天也很努力。",640,620,true)
+	var p = new_sheet("今日成績","辛苦了！圓圓今天也很努力。",660,640,true)
+	var motion = bool(state.data.motion)
 	var stars = int(day_stats.get("stars",0))
+	var earned = int(day_stats.get("earned",0))
+	var best_before = int(state.data.get("best_earned",0))
+	var record = earned > best_before and earned > 0
+	if record: state.data.best_earned = earned
+	var sheet_origin = p.position
+	# 1. Stars slam down one by one, each with a ring of confetti and a rising note.
 	for i in range(3):
 		var star = HUD.BigStar.new()
 		star.lit = i < stars
-		star.position = Vector2(150+i*110,84+(0 if i == 1 else 18))
+		star.position = Vector2(110+i*110,84+(0 if i == 1 else 18))
 		star.size = Vector2(100,100)
 		p.add_child(star)
-		if i < stars and state.data.motion:
-			UIKit.pop_in(star,0.3+i*0.35,0.1)
-			get_tree().create_timer(0.3+i*0.35).timeout.connect(func(): feedback.blip(784.0*pow(1.26,i),0.3,-6); fx.burst(p.position+Vector2(220+i*100,130),GOLD,30))
-	var rows = [["今日營收","%d" % int(day_stats.get("earned",0)),"coin"],["服務客人","%d 位" % int(day_stats.get("served",0)),""],["最高連續","%d HITS" % int(day_stats.get("best",0)),""],["完美步驟","%d 次" % int(day_stats.get("perfect",0)),""],["好感度提升","%d 次" % int(day_stats.get("hearts",0)),"heart"]]
+		if not motion: continue
+		var delay = 0.35+i*0.38
+		star.pivot_offset = star.size*0.5
+		star.scale = Vector2.ONE*(2.6 if star.lit else 0.4)
+		star.modulate.a = 0
+		star.rotation = -0.6 if star.lit else 0.0
+		var tw = star.create_tween().set_parallel(true)
+		tw.tween_property(star,"scale",Vector2.ONE,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(delay)
+		tw.tween_property(star,"rotation",0.0,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(delay)
+		tw.tween_property(star,"modulate:a",1.0,0.12).set_delay(delay)
+		if star.lit:
+			var at = sheet_origin+star.position+star.size*0.5
+			get_tree().create_timer(delay+0.22).timeout.connect(func():
+				feedback.blip(784.0*pow(1.26,i),0.3,-6)
+				feedback.buzz(0.4,20)
+				fx.burst(at,GOLD,36)
+				fx.sparkle(at,10)
+				UIKit.punch(p,0.025,0.3))
+	# 2. Each row slides in and its number rolls up with little ticks.
+	var rows = [["今日營收",earned,"%d","coin"],["服務客人",int(day_stats.get("served",0)),"%d 位",""],["最高連續",int(day_stats.get("best",0)),"%d HITS",""],["完美步驟",int(day_stats.get("perfect",0)),"%d 次",""],["好感度提升",int(day_stats.get("hearts",0)),"%d 次","heart"]]
+	var rows_start = 1.35 if motion else 0.0
+	var first_row: Control
 	for i in range(rows.size()):
-		var r = card(p,Rect2(60,220+i*62,500,52))
-		label(r,rows[i][0],Rect2(20,6,240,40),19,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-		var v = label(r,rows[i][1],Rect2(240,4,240,44),22,Color("c47a1e"),HORIZONTAL_ALIGNMENT_RIGHT,0,true)
-		if state.data.motion: UIKit.pop_in(r,1.2+i*0.1,0.8)
-	button(p,"下班採買",Rect2(60,548,240,64),enter_shop,"honey",24)
-	button(p,"開始第 %d 天" % int(state.data.day),Rect2(320,548,240,64),show_day_start,"strawberry",22)
+		var r = card(p,Rect2(70,222+i*60,500,50))
+		if i == 0: first_row = r
+		label(r,rows[i][0],Rect2(20,5,240,40),19,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		var v = label(r,rows[i][2] % (0 if motion else rows[i][1]),Rect2(240,3,240,44),22,Color("c47a1e"),HORIZONTAL_ALIGNMENT_RIGHT,0,true)
+		if not motion: continue
+		var delay = rows_start+i*0.16
+		var home = r.position
+		r.position = home+Vector2(-60,0)
+		r.modulate.a = 0
+		var tw = r.create_tween().set_parallel(true)
+		tw.tween_property(r,"position",home,0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(delay)
+		tw.tween_property(r,"modulate:a",1.0,0.18).set_delay(delay)
+		var target = int(rows[i][1])
+		var fmt: String = rows[i][2]
+		var last = [-1]
+		var roll = v.create_tween()
+		roll.tween_interval(delay+0.2)
+		roll.tween_method(func(x: float):
+			var n = int(round(x))
+			v.text = fmt % n
+			if n != last[0] and n > 0 and (n-last[0] >= maxi(1,target/12) or n == target):
+				last[0] = n
+				feedback.blip(520.0+260.0*float(n)/maxf(1,target),0.05,-16),0.0,float(target),clampf(0.25+target*0.01,0.3,0.9)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		roll.tween_callback(func():
+			if target > 0:
+				UIKit.punch(v,0.25,0.3)
+				fx.sparkle(sheet_origin+r.position+Vector2(450,25),5))
+	# 3. The verdict stamp thumps onto the sheet.
+	var verdicts = [["再接再厲","9fd3ea"],["及格！","7ccfaf"],["很棒的一天！","f8c85e"],["完美的一天！","f36f9f"]]
+	var verdict = verdicts[clampi(stars,0,3)]
+	var stamp = ResultStamp.new()
+	stamp.text = verdict[0]
+	stamp.tint = Color(verdict[1])
+	stamp.size = Vector2(180,180)
+	stamp.position = Vector2(445,40)
+	p.add_child(stamp)
+	var stamp_time = rows_start+rows.size()*0.16+0.9 if motion else 0.0
+	if motion:
+		stamp.pivot_offset = stamp.size*0.5
+		stamp.scale = Vector2.ONE*3.0
+		stamp.rotation = 0.5
+		stamp.modulate.a = 0
+		var st = stamp.create_tween().set_parallel(true)
+		st.tween_property(stamp,"scale",Vector2.ONE,0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(stamp_time)
+		st.tween_property(stamp,"rotation",-0.2,0.22).set_delay(stamp_time)
+		st.tween_property(stamp,"modulate:a",1.0,0.1).set_delay(stamp_time)
+		get_tree().create_timer(stamp_time+0.22).timeout.connect(func():
+			feedback.fanfare()
+			feedback.buzz(0.8,40)
+			UIKit.punch(p,0.05,0.4)
+			var at = sheet_origin+stamp.position+stamp.size*0.5
+			fx.burst(at,Color(verdict[1]),50)
+			if stars >= 2:
+				for k in 5: fx.burst(sheet_origin+Vector2(randf_range(40,600),randf_range(-20,80)),GOLD,18)
+			if earned > 0: reward_fly_show(sheet_origin+Vector2(320,250),mini(earned/8+3,14)))
+	else: stamp.rotation = -0.2
+	# 4. A ribbon for a personal best.
+	if record:
+		var best = HUD.Ribbon.new()
+		best.text = "新紀錄！"
+		best.font_px = 22
+		best.color = Color("f36f9f")
+		best.size = Vector2(150,40)
+		best.position = Vector2(170,5)
+		best.rotation = -0.06
+		first_row.add_child(best)
+		if motion:
+			best.modulate.a = 0
+			UIKit.pop_in(best,stamp_time+0.5,0.2)
+			get_tree().create_timer(stamp_time+0.6).timeout.connect(func(): feedback.blip(1046.0,0.25,-6); fx.sparkle(sheet_origin+first_row.position+Vector2(245,25),12))
+	var a = button(p,"下班採買",Rect2(70,560,240,66),enter_shop,"honey",24)
+	var b = button(p,"開始第 %d 天" % int(state.data.day),Rect2(330,560,240,66),show_day_start,"strawberry",22)
+	if motion:
+		UIKit.pop_in(a,stamp_time+0.4,0.4)
+		UIKit.pop_in(b,stamp_time+0.5,0.4)
+		b.breathe = true
+
+## Coins shower from the results into the coin pill (purely celebratory).
+func reward_fly_show(from: Vector2, count: int) -> void:
+	fx.fly("coin",from,coin_pill.position+Vector2(29,29),count,func():
+		feedback.play("tap")
+		coin_pill.wiggle = 0.5)
+
+## Round rubber-stamp verdict with a scalloped rim.
+class ResultStamp extends Control:
+	var text = ""
+	var tint = Color.WHITE
+	var t = 0.0
+	func _ready() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
+	func _draw() -> void:
+		var c = size*0.5
+		var r = minf(size.x,size.y)*0.44
+		var rim = PackedVector2Array()
+		for i in range(48):
+			var a = TAU*i/48.0
+			rim.append(c+Vector2(cos(a),sin(a))*(r+(5.0 if i%2 == 0 else 0.0)))
+		draw_colored_polygon(rim,UIKit.COCOA)
+		draw_circle(c,r-3,tint)
+		draw_arc(c,r-12,0,TAU,64,Color(1,1,1,0.85),3.0,true)
+		draw_arc(c,r-19,0,TAU,64,Color(UIKit.COCOA,0.35),2.0,true)
+		draw_arc(c,r*0.72,-PI*0.85,-PI*0.55,12,Color(1,1,1,0.5),4.0,true)
+		var f = UIKit.bold()
+		var px = 30 if text.length() <= 4 else 22
+		var w = f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+		var at = c+Vector2(-w*0.5,px*0.35)
+		draw_string_outline(f,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,7,UIKit.COCOA)
+		draw_string(f,at,text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color.WHITE)
+		for k in 3:
+			var a = t*0.8+k*TAU/3.0
+			var sp = c+Vector2(cos(a),sin(a))*(r+14)
+			draw_colored_polygon(UIKit.star_points(sp,6+2*sin(t*4+k),2.5,4),Color(1,0.95,0.7,0.9))
 
 func gain_xp(amount: int, at: Vector2) -> void:
 	var before = state.level()
@@ -1569,6 +1762,15 @@ func mini_arrived(m: MiniHelper) -> void:
 ## Sometimes a happy guest stays at the table and orders something else
 ## once they have finished. Returns true when they stay.
 var allow_reorder = true
+var queued_orders: Array = []
+
+## After a delivery or a bake, start on the next order the player tapped.
+func next_queued() -> void:
+	while not queued_orders.is_empty():
+		var s = int(queued_orders.pop_front())
+		if s < world.people.size() and is_instance_valid(world.people[s]) and world.people[s].get_meta("seated",false):
+			request_order(s)
+			return
 
 func stay_for_more(slot: int, guest: Node3D, guest_kind: int, dish: int, at: Vector2) -> bool:
 	if not allow_reorder or not day_running or not guest is GuestActor or guest_kind < 0 or randf() > 0.35: return false

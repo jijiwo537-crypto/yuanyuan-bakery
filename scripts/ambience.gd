@@ -74,10 +74,26 @@ func glow_mat(color: Color) -> StandardMaterial3D:
 
 func build_lamps(world: BakeryWorld) -> void:
 	# Pendants over the counter and soft task lights over the kitchen.
+	# Pendants light the desserts only: no specular, so the display glass
+	# under them shows no bright ring.
 	for p in [Vector3(-1.9,2.45,-0.62),Vector3(0.62,2.45,-0.62)]:
-		spot(p,p+Vector3(0,-1,0),Color("ffc98a"),4.4,50.0,3.2)
-	for p in [Vector3(-2.6,3.3,-3.2),Vector3(2.4,3.3,-3.2)]:
-		spot(p,p+Vector3(0,-1,0.1),Color("ffd6a0"),5.4,64.0,2.6)
+		var pendant = spot(p,p+Vector3(0,-1,0),Color("ffc98a"),4.4,50.0,3.2)
+		pendant.light_specular = 0.0
+	# Wall sconces along the back of the work area.
+	for x in [-4.6,-2.6,2.9,4.9]:
+		var at = Vector3(x,2.25,-5.22)
+		var sconce = Node3D.new()
+		sconce.position = at
+		add_child(sconce)
+		world.box(sconce,Vector3(0,0,-0.02),Vector3(0.1,0.18,0.03),"b08a4a")
+		var arm = world.cylinder(sconce,Vector3(0,0.02,0.08),0.015,0.16,"b08a4a")
+		arm.rotation.x = PI/2
+		var shade = world.cylinder(sconce,Vector3(0,0.06,0.17),0.07,0.13,"fff1d8",0.1)
+		shade.material_override = glow_mat(Color("fff1d8"))
+		lamp_glows.append(shade)
+		if x in [-2.6,2.9]:
+			var l = spot(at+Vector3(0,0.0,0.25),at+Vector3(0,-1.6,1.8),Color("ffcf96"),4.6,70.0,2.2)
+			l.light_specular = 0.2
 	# The oven's glow spills out across the floor in front of it.
 	oven_light = spot(Vector3(3.0,0.75,-0.55),Vector3(3.0,0.0,1.4),Color("ff8a3c"),3.6,52.0,1.6)
 	# Standing floor lamps.
