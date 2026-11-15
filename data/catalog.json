@@ -1,0 +1,33 @@
+{
+  "recipes": [
+    {"id":"pudding","name":"焦糖布丁","short":"布丁","cost":2,"price":18,"seconds":4.5,"level":1,"color":"f3cc78"},
+    {"id":"strawberry","name":"莓莓小蛋糕","short":"蛋糕","cost":5,"price":36,"seconds":7,"level":2,"color":"f4a6ac"},
+    {"id":"matcha","name":"抹茶雲朵塔","short":"抹茶塔","cost":9,"price":64,"seconds":10,"level":4,"color":"9daf83"}
+  ],
+  "rarities": [
+    {"name":"日常","tag":"C","weight":60,"color":"b5a28c"},
+    {"name":"珍藏","tag":"R","weight":25,"color":"7cb9c9"},
+    {"name":"夢幻","tag":"SR","weight":10,"color":"b09bcb"},
+    {"name":"傳說","tag":"SSR","weight":4,"color":"e3b55e"},
+    {"name":"星耀","tag":"UR","weight":0.9,"color":"ec91b1"},
+    {"name":"虹光","tag":"PRISM","weight":0.1,"color":"9ce0d4"}
+  ],
+  "collectibles": [
+    {"id":"daisy","name":"小雛菊花瓶","rarity":0,"description":"把平凡的一天，插上一朵花。"},
+    {"id":"cup","name":"奶油馬克杯","rarity":0,"description":"每一杯都裝著剛剛好的溫暖。"},
+    {"id":"bell","name":"晴空迎客鈴","rarity":1,"description":"叮鈴，是好日子來敲門。"},
+    {"id":"crystal","name":"海鹽水晶糖","rarity":1,"description":"藏著海風的透明糖果。"},
+    {"id":"moon","name":"月光馬卡龍","rarity":2,"description":"月亮偷偷留在店裡的甜點。"},
+    {"id":"mushroom","name":"夢遊蘑菇燈","rarity":2,"description":"為晚歸的小客人留一盞燈。"},
+    {"id":"crown","name":"蜂蜜小皇冠","rarity":3,"description":"獻給讓每一天都甜甜的你。"},
+    {"id":"sun","name":"晨曦流金塔","rarity":3,"description":"金色光環隨著時間緩緩轉動。"},
+    {"id":"star","name":"星河許願瓶","rarity":4,"description":"流星與花瓣，在玻璃裡相遇。"},
+    {"id":"rainbow","name":"永恆虹光蛋糕","rarity":5,"description":"折射彩虹的糖霜，永不融化的心意。"}
+  ],
+  "characters": [
+    {"id":"riceball","name":"飯糰","kind":"riceball","color":"edf5fa","lines":["窗邊這張桌子，剛好放得下我的長尾巴。","我想要一個圓滾滾的布丁。","今天枝頭的風，有奶油香！"]},
+    {"id":"laide","name":"萊得","kind":"laide","color":"82bc59","lines":["我很期待。嘴角天生就長這樣。","剛剛池塘下過雨，想來吃一份熱甜點。","飯糰說窗邊的位置很好。"]},
+    {"id":"lulu","name":"露露","kind":"cat","color":"b9c6ad","lines":["在窗邊曬太陽，是今日計畫。","抹茶和午後，絕配。","可以幫我多放一點愛嗎？"]},
+    {"id":"yoyo","name":"悠悠","kind":"bunny","color":"cfb7ce","lines":["據說這裡藏著虹光甜點……","今天的好運，就從布丁開始。","謝謝招待，我會再來的！"]}
+  ]
+}

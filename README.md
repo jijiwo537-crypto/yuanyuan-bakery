@@ -1,0 +1,86 @@
+# 圓圓的甜點店
+
+Godot 4.7.2 / GDScript / Metal Mobile。橫式、離線的 3D 甜點店經營遊戲開發專案。
+
+## 開啟遊戲
+
+直接開啟 `builds/macos/YuanYuan.app`。專案可在 Godot 中開啟 `project.godot` 後按 F6/F5。
+
+- 輕點地板，圓圓會繞過家具走到目的地；拖曳畫面可轉動鏡頭，滑鼠滾輪縮放。
+- 客人從入口開門進店，走到座位。輕點客人上方的甜點氣泡，圓圓會走到烤箱取餐、端盤並親自出餐。
+- 輕點烤箱，選擇食譜。製作時抓準金色區域攪拌，可得到額外小費。連續服務可累積最高五次加成。
+- 店門口的 OPEN 告示牌：雇用員工、升級烤箱、佈置與增加客人。
+- 店內扭蛋機：使用遊戲內甜星抽取收藏。展示台：查看收藏並選擇擺設。
+- 每三份訂單獲得一顆甜星；開店心願完成六份訂單另贈 50 金幣和 3 顆甜星。
+- 設定入口在右上角；每日禮物在甜星下方。音樂、震動與裝飾動畫可分別關閉。
+
+## 美術資產
+
+`assets/models/yuanyuan.glb` 是依使用者參考圖製作的可動絨毛小象，並非平面貼圖。前後各一隻腳，耳朵、四節鼻子、頭部與身體綁定骨架；包含 idle、walk、bake、happy 動畫。絨毛使用實際幾何纖維。
+
+`art_source/` 保存可編輯的 Blender 原始檔；`tools/build_art.py`、`tools/build_guests.py` 保存資產製作程式。餐廳有八組座位、窗邊長椅、入口活動門、烘焙區、備料島、清洗區與咖啡區。長尾山雀飯糰與青蛙萊得依正面原圖建立獨立 3D 模型。側面與背面是依正面推定。
+
+主角外觀仍應以使用者的最終美術驗收為準。目前模型是依單張側面參考重建，其他角度包含推定設計。
+
+## 資料與存檔
+
+- `data/catalog.json`：食譜、成本、製作時間、稀有度權重、收藏及角色台詞。
+- `scripts/game_state.gd`：經營、庫存、端盤、連續服務、耐心、抽獎、保底與存檔。
+- `scripts/bakery_world.gd`：模型、骨架動畫、導航、客人進出、門、鏡頭及照明。
+- `scripts/main.gd`：遊戲互動、操作提示與功能畫面。
+- `scripts/feedback.gd`：原創合成音效、音樂盒旋律與事件震動節奏。
+
+存檔在 Godot 的 `user://bakery_v1.json`；Mac 位於 `~/Library/Application Support/Godot/app_userdata/圓圓的甜點店/`。每十秒、重要操作、失去焦點及退出時自動儲存；使用暫存檔替換和上一份備份。抽獎在演出前提交獎勵，避免退出重抽。員工離線收入最多八小時。
+
+六級抽獎基礎機率為 60%、25%、10%、4%、0.9%、0.1%。第 30 / 80 / 200 抽分別保證夢幻以上 / 傳說以上 / 虹光；各計數在抽到對應或更高稀有度後重置。保底使用條件權重重新分配。無付費購買、無廣告、無伺服器。
+
+## iOS 與 Xcode
+
+`builds/ios/YuanYuan.xcodeproj` 為 Godot 匯出的原生 iOS 專案。已設定橫式，觸控會轉為遊戲輸入。Godot 的 iOS 實作會將 `Input.vibrate_handheld` 交由支援裝置的 Core Haptics 處理，並提供系統降級。
+
+可重現的未簽章建置：
+
+```sh
+xcodebuild -project builds/ios/YuanYuan.xcodeproj -scheme YuanYuan \
+  -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS' \
+  -derivedDataPath builds/DerivedData CODE_SIGNING_ALLOWED=NO build
+```
+
+在裝有 Godot 4.7.2、對應 iOS 匯出模板與 Xcode 的 Mac 上，可直接指定已配對、啟用開發者模式的手機。腳本從專案產生 Xcode 專案、簽署、安裝並啟動。
+
+```sh
+xcrun devicectl list devices
+python3 tools/ios_device.py '<裝置名稱或識別碼>'
+```
+
+Godot 在 PATH 以外時可設定 `GODOT_BIN`。換開發團隊可傳入 `--team`。另一個團隊也需在匯出設定中使用自己可簽署的 Bundle ID。
+
+## 造型室
+
+[開啟私人圓圓造型室](https://yuanyuan-plush-atelier.abai.chatgpt.site)。在側面、正面與餐廳視角調整身體、頭、雙耳、象鼻、前後腳、刺繡眼睛、蝴蝶結與絨毛，並預覽走路與烘焙。點「複製造型碼」，在遊戲右上角的小店設定點「貼上造型碼」。也可匯出 JSON 再由遊戲讀取。舊版設定可沿用。
+
+`studio/dist` 可用靜態 HTTP server 直接開啟。瀏覽器與遊戲使用相同骨架、動畫、絨毛形變和參數規格。修改規格時同步 `data/appearance.json` 與 `studio/dist/appearance.json`。編輯 `studio/src` 後在 `studio` 執行 `npm ci && npm run build:viewer`。
+
+## 協作與美術重建
+
+餐廳使用深度描邊、階調材質、依窗洞裁切的動態光束，以及對最終色彩邊緣的抗鋸齒處理。舞台、窗框、庭院及外圍植栽都是 3D 幾何。
+
+- Godot 直接使用已提交的 GLB。使用 Blender 4.5 重建整間店後，執行 `tools/refine_windows.py` 切出實際窗洞。庭園則由 `python3 tools/build_conservatory.py` 生成。
+- `tools/build_named_guests.py` 建立飯糰與萊得。原圖與角色資料分別在 `assets/references`、`data/catalog.json`。
+- 用 Blender 執行 `tools/build_art.py`，設定 `YUAN_ART_PART=hero` 生成完整圓圓，再設 `YUAN_ART_PART=hero_mobile` 生成保留同骨架與表面、較少獨立纖維的手機模型。將完整 GLB 以 gzip 壓縮至 `studio/dist/assets/yuanyuan.glb.gz`。
+- 虹光蛋糕的專屬糖衣、四角星與揭曉鏡頭可在扭蛋機點「預覽虹光演出」查看。預覽不扣甜星。
+
+## 檢查
+
+```sh
+godot --headless --path . --editor --import --quit
+godot --headless --path . --script res://tests/test_state.gd
+godot --path . --script res://tests/gameplay_smoke.gd
+godot --path . --script res://tests/visual_smoke.gd
+```
+
+測試使用獨立存檔，檢查經濟、庫存、解鎖、抽獎分布與保底、重複物品、離線收入上限、防重複領取、損毀存檔恢復，以及實際角色走路、開門、取餐、出餐、製作與客人離場。截圖在 `docs/`。
+
+## 授權
+
+3D 場景、角色建模與程式為本專案製作；主角設計源自使用者提供的參考圖，其原始權利不因本專案而變更。Noto Sans CJK TC 使用 SIL Open Font License，全文在 `assets/fonts/OFL.txt`。Godot、Blender 為開發工具，不包含在遊戲原始資產的授權聲明中。

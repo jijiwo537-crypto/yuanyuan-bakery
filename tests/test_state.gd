@@ -1,0 +1,107 @@
+extends SceneTree
+
+var checks = 0
+var failures = 0
+
+func check(condition: bool, message: String) -> void:
+	checks += 1
+	if not condition:
+		failures += 1
+		printerr("FAIL: ",message)
+
+func _initialize() -> void:
+	var s = BakeryState.new()
+	s.save_path = "user://unit_test_only.json"
+	check(s.level() == 1,"initial level")
+	check(s.bake(0).is_empty(),"basic bake starts")
+	check(s.data.coins == 278,"ingredients deducted once")
+	check(not s.bake(0).is_empty() and s.data.coins == 278,"double bake refused")
+	check(not s.tick(2),"job does not finish early")
+	check(s.tick(3) and s.data.stock[0] == 3,"completion grants one dessert")
+	check(not s.tick(10) and s.data.stock[0] == 3,"completion cannot duplicate")
+	check(s.serve(0).coins == 18 and s.data.stock[0] == 2,"serve consumes and pays")
+	s.serve(1)
+	s.serve(2)
+	check(s.level() == 2 and s.data.stars == 7,"XP unlocks recipe and three orders grant star")
+	s.data.stock = [0,0,0]
+	check(s.serve(0).is_empty(),"missing inventory cannot be sold")
+	check(not s.bake(2).is_empty(),"locked recipe refused")
+	check(not s.bake(-1).is_empty(),"invalid recipe refused")
+	s.data.coins = 0
+	check(s.bake(0).is_empty() and s.data.coins == 0,"free rescue prevents soft lock")
+	s.tick(20)
+	s.data.coins = 10000
+	check(s.upgrade("staff").is_empty() and s.data.staff,"hire staff")
+	var before = s.data.coins
+	check(not s.upgrade("staff").is_empty() and s.data.coins == before,"staff not hired twice")
+	for i in range(5): check(s.upgrade("oven").is_empty(),"oven upgrade %d" % i)
+	check(not s.upgrade("oven").is_empty(),"oven cap")
+	check(s.upgrade("expansion").is_empty() and s.data.orders.size() == 4,"expansion grants order slot")
+	check(not s.upgrade("unknown").is_empty(),"unknown upgrade refused")
+	var counts = [0,0,0,0,0,0]
+	for i in range(100000): counts[s.rarity_from_roll((i+0.5)/100000.0)] += 1
+	check(counts == [60000,25000,10000,4000,900,100],"all configured rarity weights match distribution")
+	check(s.rarity_from_roll(0.0,2) == 2,"epic pity conditional lower boundary")
+	check(s.rarity_from_roll(0.999999,3) == 5,"legend pity still includes prism")
+	s.data.stars = 0
+	check(s.draw().is_empty(),"draw does not issue without currency")
+	s.data.stars = 999
+	s.data.pity_epic = 29
+	check(s.draw().rarity >= 2 and s.data.pity_epic == 0,"30th draw epic guarantee")
+	s.data.pity_legend = 79
+	check(s.draw().rarity >= 3 and s.data.pity_legend == 0,"80th draw legend guarantee")
+	s.data.pity_prism = 199
+	var prize = s.draw()
+	check(prize.rarity == 5 and s.data.pity_prism == 0,"200th draw prism guarantee")
+	check(s.data.collection.has(prize.id) and s.data.equipped == prize.id,"prize delivered and equipped")
+	s.data.pity_prism = 199
+	before = s.data.stars
+	check(s.draw().duplicate and s.data.stars == before-2,"duplicate is retained and refunds one star")
+	var loaded = BakeryState.new()
+	loaded.save_path = s.save_path
+	check(loaded.load_game() and loaded.data.collection.rainbow == 2,"reveal reward survives relaunch")
+	s.data.day_claimed = ""
+	check(s.claim_daily() and not s.claim_daily(),"daily reward once per UTC day")
+	s.data.last_seen = int(Time.get_unix_time_from_system())-12*3600
+	s.data.coins = 500
+	s.data.oven = 0
+	s.data.decor = 0
+	var f = FileAccess.open(s.save_path,FileAccess.WRITE)
+	f.store_string(JSON.stringify(s.data)); f.close()
+	check(loaded.load_game() and loaded.offline_reward == 5760,"offline income capped to eight hours")
+	var paid = loaded.data.coins
+	check(loaded.load_game() and loaded.data.coins == paid,"offline reward not claimed twice")
+	loaded.data.last_seen = int(Time.get_unix_time_from_system())+3600
+	f = FileAccess.open(s.save_path,FileAccess.WRITE)
+	f.store_string(JSON.stringify(loaded.data)); f.close()
+	check(loaded.load_game() and loaded.offline_reward == 0,"future clock gives no offline windfall")
+	check(loaded.valid_save(loaded.data),"roundtrip schema valid")
+	var broken = loaded.data.duplicate(true)
+	broken.stock = [-1,0,0]
+	check(not loaded.valid_save(broken),"negative stock rejected")
+	broken = loaded.data.duplicate(true)
+	broken.orders = [99,0,0,0]
+	check(not loaded.valid_save(broken),"bad recipe ID rejected")
+	loaded.save_game()
+	f = FileAccess.open(s.save_path,FileAccess.WRITE)
+	f.store_string("invalid"); f.close()
+	check(loaded.load_game(),"corrupt save recovers from backup")
+	s.fresh()
+	check(s.pickup(0) and s.data.stock[0] == 1 and s.data.cargo == [0],"pickup reserves inventory")
+	var delivered = s.deliver(0)
+	check(delivered.coins == 18 and s.data.cargo.is_empty(),"delivery pays once and consumes tray")
+	check(s.deliver(0).is_empty(),"empty tray cannot pay twice")
+	s.pickup(0)
+	s.data.quality = 6
+	delivered = s.deliver(1)
+	check(delivered.tip == 8 and s.data.combo == 2,"timed service combo and mixing quality tip")
+	s.tick_service(23)
+	check(s.data.combo == 0,"combo expires after inactivity")
+	s.data.patience[0] = 0.1
+	check(s.tick_service(1).has(0) and s.data.lost == 1,"impatient guest departs without awarding income")
+	s.data.shift_served = 6
+	check(s.claim_shift() and not s.claim_shift(),"opening goal pays exactly once")
+	for path in [s.save_path,s.save_path+".bak",s.save_path+".tmp"]:
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
+	print("STATE TESTS: %d checks, %d failures" % [checks,failures])
+	quit(1 if failures else 0)

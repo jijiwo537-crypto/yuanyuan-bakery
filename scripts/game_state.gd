@@ -1,0 +1,267 @@
+class_name BakeryState
+extends RefCounted
+
+const SAVE_PATH = "user://bakery_v1.json"
+var save_path = SAVE_PATH
+var catalog: Dictionary
+var data: Dictionary
+var rng = RandomNumberGenerator.new()
+var offline_reward = 0
+var save_error = ""
+
+func _init() -> void:
+	catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json"))
+	rng.randomize()
+	fresh()
+
+func fresh() -> void:
+	data = {"version":1,"coins":280,"stars":6,"xp":0,"served":0,"stock":[2,0,0],"job":{},"staff":false,"oven":0,"decor":0,"expansion":0,"orders":[0,0,0],"guests":[0,1,2],"collection":{},"equipped":"","draws":0,"pity_epic":0,"pity_legend":0,"pity_prism":0,"history":[],"last_seen":int(Time.get_unix_time_from_system()),"sound":true,"haptics":true,"motion":true,"day_claimed":"","tutorial":false}
+	data.merge({"cargo":[],"combo":0,"combo_remaining":0.0,"best_combo":0,"shift_served":0,"shift_claimed":false,"quality":0,"patience":[100.0,100.0,100.0],"lost":0})
+
+func level() -> int:
+	return 1 + int(sqrt(float(data.xp) / 24.0))
+
+func next_xp() -> int:
+	return level() * level() * 24
+
+func recipe(index: int) -> Dictionary:
+	return catalog.recipes[index]
+
+func bake(index: int) -> String:
+	if index < 0 or index >= catalog.recipes.size(): return "找不到這份食譜"
+	var r = recipe(index)
+	if not data.job.is_empty(): return "烤箱正在忙碌中"
+	if level() < int(r.level): return "店鋪 Lv.%d 解鎖" % r.level
+	# A free basic batch prevents a permanent economic dead end.
+	var rescue = index == 0 and data.coins < 2 and int(data.stock[0])+int(data.stock[1])+int(data.stock[2]) == 0
+	if data.coins < int(r.cost) and not rescue: return "金幣不足，先送出現有的甜點吧"
+	data.coins -= 0 if rescue else int(r.cost)
+	data.job = {"recipe":index,"remaining":float(r.seconds) * pow(0.82, data.oven),"total":float(r.seconds) * pow(0.82, data.oven)}
+	return ""
+
+func tick(delta: float) -> bool:
+	if data.job.is_empty(): return false
+	data.job.remaining -= delta
+	if data.job.remaining <= 0.0:
+		data.stock[int(data.job.recipe)] += 1
+		data.job = {}
+		return true
+	return false
+
+func tick_service(delta: float) -> Array:
+	data.combo_remaining = maxf(0,float(data.combo_remaining)-delta)
+	if data.combo_remaining <= 0: data.combo = 0
+	var lost_slots = []
+	for i in range(data.patience.size()):
+		data.patience[i] -= delta/1.8
+		if data.patience[i] <= 0:
+			data.patience[i] = 100.0
+			data.guests[i] = rng.randi_range(0,3)
+			data.orders[i] = 0
+			data.combo = 0
+			data.lost += 1
+			lost_slots.append(i)
+	return lost_slots
+
+func claim_shift() -> bool:
+	if data.shift_claimed or data.shift_served < 6: return false
+	data.shift_claimed = true
+	data.coins += 50
+	data.stars += 3
+	return true
+
+func serve(slot: int) -> Dictionary:
+	if slot < 0 or slot >= data.orders.size(): return {}
+	var index = int(data.orders[slot])
+	if int(data.stock[index]) <= 0: return {}
+	data.stock[index] -= 1
+	return complete_order(slot, false)
+
+func pickup(index: int) -> bool:
+	if index < 0 or index >= 3 or data.cargo.size() >= 3 or data.stock[index] <= 0: return false
+	data.stock[index] -= 1
+	data.cargo.append(index)
+	return true
+
+func deliver(slot: int) -> Dictionary:
+	if slot < 0 or slot >= data.orders.size(): return {}
+	var found = data.cargo.find(int(data.orders[slot]))
+	if found < 0: return {}
+	data.cargo.remove_at(found)
+	return complete_order(slot)
+
+func complete_order(slot: int, manual: bool = true) -> Dictionary:
+	var index = int(data.orders[slot])
+	if manual:
+		data.combo = mini(5,data.combo+1)
+		data.combo_remaining = 22.0
+		data.best_combo = maxi(data.best_combo,data.combo)
+	var earned = int(recipe(index).price) + data.decor * 3
+	var tip = (data.combo-1)*2 + data.quality if manual else 0
+	if manual: data.quality = 0
+	earned += tip
+	data.coins += earned
+	data.xp += 8 + index * 5
+	data.served += 1
+	data.shift_served += 1
+	if data.served % 3 == 0: data.stars += 1
+	var unlocked = 1
+	for r in catalog.recipes:
+		if level() >= int(r.level): unlocked = catalog.recipes.find(r) + 1
+	data.orders[slot] = rng.randi_range(0, unlocked - 1)
+	data.guests[slot] = rng.randi_range(0, catalog.characters.size() - 1)
+	if slot < data.patience.size(): data.patience[slot] = 100.0
+	return {"coins":earned,"slot":slot,"tip":tip,"combo":data.combo}
+
+func upgrade_cost(kind: String) -> int:
+	match kind:
+		"staff": return 160
+		"oven": return 90 * (int(data.oven) + 1)
+		"decor": return 110 * (int(data.decor) + 1)
+		"expansion": return 250 * (int(data.expansion) + 1)
+	return 999999
+
+func upgrade(kind: String) -> String:
+	if kind not in ["staff","oven","decor","expansion"]: return "無效的升級"
+	if kind == "staff" and data.staff: return "小幫手已經到店囉"
+	if kind != "staff" and int(data[kind]) >= 5: return "已達最高等級"
+	var cost = upgrade_cost(kind)
+	if data.coins < cost: return "還差 %d 金幣" % (cost - data.coins)
+	data.coins -= cost
+	if kind == "staff": data.staff = true
+	else: data[kind] += 1
+	if kind == "expansion":
+		data.orders.append(0)
+		data.guests.append(rng.randi_range(0,3))
+		data.patience.append(100.0)
+	return ""
+
+func minimum_rarity() -> int:
+	if data.pity_prism >= 199: return 5
+	if data.pity_legend >= 79: return 3
+	if data.pity_epic >= 29: return 2
+	return 0
+
+func rarity_from_roll(roll: float, minimum: int = 0) -> int:
+	var total = 0.0
+	for i in range(minimum, catalog.rarities.size()): total += float(catalog.rarities[i].weight)
+	var target = clampf(roll, 0.0, 0.999999999) * total
+	for i in range(minimum, catalog.rarities.size()):
+		target -= float(catalog.rarities[i].weight)
+		if target < 0.0: return i
+	return catalog.rarities.size() - 1
+
+func draw() -> Dictionary:
+	if data.stars < 3: return {}
+	data.stars -= 3
+	var rarity = rarity_from_roll(rng.randf(), minimum_rarity())
+	var candidates = catalog.collectibles.filter(func(item): return int(item.rarity) == rarity)
+	var item: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)].duplicate()
+	var old = int(data.collection.get(item.id, 0))
+	data.collection[item.id] = old + 1
+	data.equipped = item.id
+	data.draws += 1
+	data.pity_epic = 0 if rarity >= 2 else data.pity_epic + 1
+	data.pity_legend = 0 if rarity >= 3 else data.pity_legend + 1
+	data.pity_prism = 0 if rarity >= 5 else data.pity_prism + 1
+	item["duplicate"] = old > 0
+	if old > 0: data.stars += 1
+	data.history.push_front({"id":item.id,"rarity":rarity,"time":int(Time.get_unix_time_from_system())})
+	if data.history.size() > 100: data.history.resize(100)
+	# Commit before the reveal: closing the app cannot reroll or lose this prize.
+	save_game()
+	return item
+
+func claim_daily() -> bool:
+	var today = Time.get_date_string_from_system(true)
+	if data.day_claimed == today: return false
+	data.day_claimed = today
+	data.stars += 3
+	save_game()
+	return true
+
+func save_game(path: String = "") -> bool:
+	if path.is_empty(): path = save_path
+	data.last_seen = int(Time.get_unix_time_from_system())
+	var file = FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if file == null:
+		save_error = "無法寫入存檔"
+		return false
+	file.store_string(JSON.stringify(data))
+	file.close()
+	if FileAccess.file_exists(path):
+		DirAccess.copy_absolute(path, path + ".bak")
+	var result = DirAccess.rename_absolute(path + ".tmp", path)
+	save_error = "" if result == OK else "存檔更新失敗"
+	return result == OK
+
+func valid_save(value: Variant) -> bool:
+	if not value is Dictionary: return false
+	for key in ["version","coins","stars","xp","served","stock","job","staff","oven","decor","expansion","orders","guests","collection","history","last_seen","draws","pity_epic","pity_legend","pity_prism"]:
+		if not value.has(key): return false
+	if value.version != 1: return false
+	if not value.staff is bool: return false
+	for key in ["sound","haptics","motion","tutorial","shift_claimed"]:
+		if value.has(key) and not value[key] is bool: return false
+	for key in ["combo","combo_remaining","best_combo","shift_served","quality","lost"]:
+		if value.has(key) and (not (value[key] is float or value[key] is int) or value[key] < 0): return false
+	for key in ["equipped","day_claimed"]:
+		if value.has(key) and not value[key] is String: return false
+	if value.has("cargo"):
+		if not value.cargo is Array or value.cargo.size() > 3: return false
+		for n in value.cargo:
+			if not (n is float or n is int) or n < 0 or n > 2: return false
+	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism","last_seen"]:
+		if not (value[key] is float or value[key] is int): return false
+		if value[key] < 0 or value[key] > 1e12: return false
+	if value.oven > 5 or value.decor > 5 or value.expansion > 5: return false
+	if not value.stock is Array or value.stock.size() != 3: return false
+	for n in value.stock:
+		if not (n is float or n is int) or n < 0: return false
+	if not value.orders is Array or not value.guests is Array: return false
+	if value.orders.size() != 3 + int(value.expansion) or value.guests.size() != value.orders.size(): return false
+	for n in value.orders:
+		if not (n is float or n is int) or n < 0 or n > 2: return false
+	for n in value.guests:
+		if not (n is float or n is int) or n < 0 or n > 3: return false
+	if value.has("patience"):
+		if not value.patience is Array or value.patience.size() != value.orders.size(): return false
+		for n in value.patience:
+			if not (n is float or n is int) or n < 0 or n > 100: return false
+	if not value.collection is Dictionary or not value.job is Dictionary or not value.history is Array: return false
+	for key in value.collection:
+		if not key is String or not (value.collection[key] is float or value.collection[key] is int) or value.collection[key] < 0: return false
+	if not value.job.is_empty():
+		for key in ["recipe","remaining","total"]:
+			if not value.job.has(key) or not (value.job[key] is float or value.job[key] is int): return false
+		if value.job.recipe < 0 or value.job.recipe > 2 or value.job.total <= 0 or value.job.remaining > value.job.total: return false
+	return true
+
+func load_game(path: String = "", now: int = -1) -> bool:
+	if path.is_empty(): path = save_path
+	var loaded: Variant = null
+	for candidate in [path, path + ".bak"]:
+		if FileAccess.file_exists(candidate):
+			var parser = JSON.new()
+			if parser.parse(FileAccess.get_file_as_string(candidate)) != OK: continue
+			var parsed = parser.data
+			if valid_save(parsed):
+				loaded = parsed
+				break
+	if loaded == null: return false
+	data.merge(loaded, true)
+	if not data.cargo is Array: data.cargo = []
+	if not data.patience is Array: data.patience = []
+	data.patience.resize(data.orders.size())
+	for i in range(data.patience.size()):
+		if not (data.patience[i] is float or data.patience[i] is int): data.patience[i] = 100.0
+	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism"]: data[key] = int(data[key])
+	if now < 0: now = int(Time.get_unix_time_from_system())
+	var elapsed = clampi(now - int(data.last_seen), 0, 8 * 3600)
+	if data.staff:
+		offline_reward = int(float(elapsed) / 60.0 * (12 + int(data.oven) * 2 + int(data.decor)))
+		data.coins += offline_reward
+	if not data.job.is_empty(): tick(float(elapsed))
+	# Persist the claim immediately so relaunching never grants it twice.
+	save_game(path)
+	return true

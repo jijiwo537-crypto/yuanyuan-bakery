@@ -1,0 +1,7 @@
+.godot/
+builds/
+.DS_Store
+*.blend[0-9]
+__pycache__/
+docs/build_logs/
+studio/node_modules/

@@ -1,0 +1,273 @@
+[
+  {
+    "key": "bodyDepth",
+    "title": "側身長度",
+    "group": "身體與絨毛",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "bodyHeight",
+    "title": "整體身高",
+    "group": "身體與絨毛",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "bodyWidth",
+    "title": "正面寬度",
+    "group": "身體與絨毛",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "headSize",
+    "title": "頭部比例",
+    "group": "身體與絨毛",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "furLength",
+    "title": "絨毛長度",
+    "group": "身體與絨毛",
+    "kind": "scale",
+    "min": 0.4,
+    "max": 1.6,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "earSize",
+    "title": "整體大小",
+    "group": "耳朵",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "earLength",
+    "title": "垂耳長度",
+    "group": "耳朵",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "earWidth",
+    "title": "側面寬度",
+    "group": "耳朵",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "earTilt",
+    "title": "前後傾角",
+    "group": "耳朵",
+    "kind": "angle",
+    "min": -32,
+    "max": 32,
+    "default": 0,
+    "step": 1
+  },
+  {
+    "key": "earForward",
+    "title": "耳根前後",
+    "group": "耳朵",
+    "kind": "offset",
+    "min": -0.18,
+    "max": 0.18,
+    "default": 0,
+    "step": 0.01
+  },
+  {
+    "key": "trunkLength",
+    "title": "象鼻長度",
+    "group": "象鼻",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "trunkWidth",
+    "title": "象鼻粗細",
+    "group": "象鼻",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "trunkCurl",
+    "title": "鼻尖彎曲",
+    "group": "象鼻",
+    "kind": "angle",
+    "min": -42,
+    "max": 42,
+    "default": 0,
+    "step": 1
+  },
+  {
+    "key": "legSize",
+    "title": "整體大小",
+    "group": "前後腳",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "frontLength",
+    "title": "前腳長度",
+    "group": "前後腳",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "backLength",
+    "title": "後腳長度",
+    "group": "前後腳",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "footWidth",
+    "title": "腳掌寬度",
+    "group": "前後腳",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "footSpacing",
+    "title": "前後間距",
+    "group": "前後腳",
+    "kind": "offset",
+    "min": -0.22,
+    "max": 0.22,
+    "default": 0,
+    "step": 0.01
+  },
+  {
+    "key": "eyeSize",
+    "title": "眼睛大小",
+    "group": "眼睛與蝴蝶結",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "eyeHeight",
+    "title": "眼睛高低",
+    "group": "眼睛與蝴蝶結",
+    "kind": "offset",
+    "min": -0.09,
+    "max": 0.09,
+    "default": 0,
+    "step": 0.01
+  },
+  {
+    "key": "eyeForward",
+    "title": "眼睛前後",
+    "group": "眼睛與蝴蝶結",
+    "kind": "offset",
+    "min": -0.1,
+    "max": 0.1,
+    "default": 0,
+    "step": 0.01
+  },
+  {
+    "key": "bowSize",
+    "title": "蝴蝶結大小",
+    "group": "眼睛與蝴蝶結",
+    "kind": "scale",
+    "min": 0.65,
+    "max": 1.35,
+    "default": 1,
+    "step": 0.01
+  },
+  {
+    "key": "bowHeight",
+    "title": "蝴蝶結高低",
+    "group": "眼睛與蝴蝶結",
+    "kind": "offset",
+    "min": -0.07,
+    "max": 0.1,
+    "default": 0,
+    "step": 0.01
+  },
+  {
+    "key": "bowForward",
+    "title": "蝴蝶結前後",
+    "group": "眼睛與蝴蝶結",
+    "kind": "offset",
+    "min": -0.11,
+    "max": 0.11,
+    "default": 0,
+    "step": 0.01
+  },
+  {
+    "key": "bowTilt",
+    "title": "蝴蝶結傾角",
+    "group": "眼睛與蝴蝶結",
+    "kind": "angle",
+    "min": -40,
+    "max": 40,
+    "default": 0,
+    "step": 1
+  },
+  {
+    "key": "furColor",
+    "title": "絨毛",
+    "group": "布料配色",
+    "kind": "color",
+    "default": "#efbdc2"
+  },
+  {
+    "key": "bowColor",
+    "title": "蝴蝶結",
+    "group": "布料配色",
+    "kind": "color",
+    "default": "#e5d8ad"
+  },
+  {
+    "key": "eyeColor",
+    "title": "刺繡眼線",
+    "group": "布料配色",
+    "kind": "color",
+    "default": "#503937"
+  }
+]

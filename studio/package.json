@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.11"
+  },
+  "scripts": {
+    "build:viewer": "esbuild src/viewer.js --bundle --format=esm --minify --target=es2022 --legal-comments=eof --outfile=dist/viewer.js"
+  }
+}

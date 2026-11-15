@@ -1,0 +1,591 @@
+class_name BakeryWorld
+extends Node3D
+
+signal tapped(kind: String, index: int)
+signal ground_tapped(point: Vector3)
+signal arrived(action: String, index: int)
+var camera: Camera3D
+var people: Array[Node3D] = []
+var customer_root: Node3D
+var manager: Node3D
+var helper: Node3D
+var cake_root: Node3D
+var prize_root: Node3D
+var display_root: Node3D
+var steam: Array[Node3D] = []
+var sparkles: Array[Node3D] = []
+var t = 0.0
+var orbit = 0.0
+var target_orbit = 0.0
+var zoom = 15.8
+var atmosphere: ShaderMaterial
+var plush: Node3D
+var painted_materials := {}
+const InkCamera = preload("res://scripts/ink_camera.gd")
+const Appearance = preload("res://scripts/hero_appearance.gd")
+var is_baking = false
+var reduced_motion = false
+var reveal_power = 0.0
+var font = preload("res://assets/fonts/NotoSansTC-Regular.otf")
+var mats: Dictionary = {}
+var last_guests: Array = []
+var last_equipped = "!"
+var last_stock = -1
+var room_extra: Node3D
+var door: Node3D
+var departing: Array[Node3D] = []
+var seats = [Vector3(-2.5,0.12,2.4),Vector3(2.1,0.12,2.55),Vector3(-5.2,0.12,2.65),Vector3(-4.65,0.12,5.65),Vector3(4.65,0.12,5.65),Vector3(0,0.12,5.8),Vector3(5.2,0.12,0.0),Vector3(-5.1,0.12,-0.0)]
+var animator: AnimationPlayer
+var current_animation = ""
+var carry_root: Node3D
+var last_cargo: Array = [-1]
+var navigation = AStarGrid2D.new()
+var path: Array[Vector3] = []
+var destination_action = ""
+var destination_index = 0
+var path_marker: Node3D
+var is_cooking = false
+
+func play_animation(clip: String) -> void:
+	if not is_instance_valid(animator) or current_animation == clip: return
+	if animator.has_animation(clip):
+		animator.play(clip,0.18)
+		current_animation = clip
+
+func build_navigation() -> void:
+	navigation.region = Rect2i(0,0,50,43)
+	navigation.cell_size = Vector2(0.29,0.29)
+	navigation.offset = Vector2(-7.1,-5.8)
+	navigation.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	navigation.update()
+	for x in range(50):
+		for y in range(43):
+			var p = navigation.get_point_position(Vector2i(x,y))
+			var blocked = absf(p.x) > 6.75 or p.y > 6.05 or p.y < -5.3
+			if p.y > -1.8 and p.y < 0.03 and p.x > -4 and p.x < 4.2: blocked = true
+			for center in [Vector2(-2.5,1.4),Vector2(2.1,1.55),Vector2(-5.2,1.65),Vector2(-4.65,4.65),Vector2(0,4.65),Vector2(4.65,4.65),Vector2(5.2,1.15),Vector2(-5.1,-1.15)]:
+				if p.distance_to(center) < 1.03: blocked = true
+			if p.y < -2.5 and p.y > -4 and absf(p.x-0.4) < 1.65: blocked = true
+			if p.distance_to(Vector2(3.45,3.03)) < 0.63 or p.distance_to(Vector2(-3.65,3.2)) < 0.55: blocked = true
+			navigation.set_point_solid(Vector2i(x,y),blocked)
+	path_marker = Node3D.new()
+	add_child(path_marker)
+
+func nearest_cell(pos: Vector3) -> Vector2i:
+	var p = Vector2(pos.x,pos.z)
+	var best = Vector2i(17,17)
+	var distance = INF
+	for x in range(50):
+		for y in range(43):
+			var cell = Vector2i(x,y)
+			if navigation.is_point_solid(cell): continue
+			var d = navigation.get_point_position(cell).distance_squared_to(p)
+			if d < distance: distance = d; best = cell
+	return best
+
+func walk_to(pos: Vector3, action: String = "", index: int = 0) -> void:
+	path.clear()
+	for child in path_marker.get_children(): child.queue_free()
+	destination_action = action
+	destination_index = index
+	is_cooking = false
+	var points = navigation.get_id_path(nearest_cell(manager.position),nearest_cell(pos))
+	for id in points:
+		var point = navigation.get_point_position(id)
+		path.append(Vector3(point.x,0.12,point.y))
+	for i in range(0,path.size(),2):
+		var dot = cylinder(path_marker,path[i]+Vector3(0,0.01,0),0.035,0.012,"d9b779")
+		dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	play_animation("walk")
+
+func step_manager(delta: float) -> void:
+	if path.is_empty():
+		play_animation("bake" if is_cooking and is_baking else "idle")
+		return
+	var goal = path[0]
+	var direction = goal-manager.position
+	if direction.length() < 0.045:
+		path.pop_front()
+		if path.is_empty():
+			for child in path_marker.get_children(): child.queue_free()
+			play_animation("idle")
+			arrived.emit(destination_action,destination_index)
+		return
+	manager.position = manager.position.move_toward(goal,delta*2.35)
+	manager.rotation.y = lerp_angle(manager.rotation.y,atan2(direction.x,direction.z),1-exp(-delta*11))
+	play_animation("walk")
+
+func story_material(base: StandardMaterial3D) -> ShaderMaterial:
+	var id = base.get_instance_id()
+	if painted_materials.has(id): return painted_materials[id]
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/storybook.gdshader")
+	m.set_shader_parameter("pigment",base.albedo_color)
+	m.set_shader_parameter("painted_vertices",base.vertex_color_use_as_albedo or base.resource_name == "Painted garden")
+	m.set_shader_parameter("glaze",0.75 if base.metallic > 0.15 or base.roughness < 0.46 else 0.04)
+	m.set_shader_parameter("nap",1.0 if "plush" in base.resource_name else 0.0)
+	if base.emission_enabled: m.set_shader_parameter("lamp",minf(base.emission_energy_multiplier,1.0))
+	painted_materials[id] = m
+	return m
+
+func paint_model(root: Node3D) -> void:
+	for instance in root.find_children("*","MeshInstance3D",true,false):
+		for i in instance.mesh.get_surface_count():
+			var original = instance.mesh.surface_get_material(i)
+			if original is StandardMaterial3D and original.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+				instance.set_surface_override_material(i,story_material(original))
+
+func material(hex: String, roughness: float = 0.8) -> StandardMaterial3D:
+	if mats.has(hex): return mats[hex]
+	var m = StandardMaterial3D.new()
+	m.albedo_color = Color(hex)
+	m.roughness = roughness
+	m.metallic_specular = 0.28
+	mats[hex] = m
+	return m
+
+func part(parent: Node3D, mesh: Mesh, pos: Vector3, color: String) -> MeshInstance3D:
+	var n = MeshInstance3D.new()
+	n.mesh = mesh
+	n.material_override = story_material(material(color))
+	n.position = pos
+	parent.add_child(n)
+	return n
+
+func box(parent: Node3D, pos: Vector3, size: Vector3, color: String) -> MeshInstance3D:
+	var m = BoxMesh.new()
+	m.size = size
+	return part(parent, m, pos, color)
+
+func ball(parent: Node3D, pos: Vector3, size: Vector3, color: String) -> MeshInstance3D:
+	var m = SphereMesh.new()
+	m.radius = 0.5
+	m.height = 1.0
+	m.radial_segments = 16
+	m.rings = 8
+	var n = part(parent,m,pos,color)
+	n.scale = size
+	return n
+
+func cylinder(parent: Node3D, pos: Vector3, radius: float, height: float, color: String, top: float = -1.0) -> MeshInstance3D:
+	var m = CylinderMesh.new()
+	m.top_radius = radius if top < 0.0 else top
+	m.bottom_radius = radius
+	m.height = height
+	m.radial_segments = 24
+	return part(parent,m,pos,color)
+
+func ring(parent: Node3D, pos: Vector3, radius: float, color: String) -> MeshInstance3D:
+	var m = TorusMesh.new()
+	m.inner_radius = radius - 0.035
+	m.outer_radius = radius + 0.035
+	m.rings = 24
+	m.ring_segments = 8
+	return part(parent,m,pos,color)
+
+func hit(parent: Node3D, pos: Vector3, size: Vector3, kind: String, index: int = 0) -> void:
+	var body = StaticBody3D.new()
+	var collider = CollisionShape3D.new()
+	var shape = BoxShape3D.new()
+	shape.size = size
+	collider.shape = shape
+	body.position = pos
+	body.set_meta("kind",kind)
+	body.set_meta("index",index)
+	body.add_child(collider)
+	parent.add_child(body)
+
+func _ready() -> void:
+	var env = WorldEnvironment.new()
+	var e = Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color("8d8d75")
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color("dbe5e3")
+	e.ambient_light_energy = 0.48
+	var sky_material = ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color("94bac2")
+	sky_material.sky_horizon_color = Color("fae2b7")
+	sky_material.ground_bottom_color = Color("594e3c")
+	sky_material.ground_horizon_color = Color("d5bc8b")
+	var sky = Sky.new()
+	sky.sky_material = sky_material
+	e.sky = sky
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	e.tonemap_mode = Environment.TONE_MAPPER_ACES
+	e.tonemap_exposure = 1.06
+	e.glow_enabled = true
+	e.glow_intensity = 1.0
+	e.glow_bloom = 0.035
+	e.glow_hdr_threshold = 1.16
+	env.environment = e
+	add_child(env)
+	var sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-20.1,-108.3,0)
+	sun.light_color = Color("fff3df")
+	sun.light_energy = 1.78
+	sun.light_angular_distance = 0.0
+	sun.shadow_blur = 1.48
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.68
+	sun.directional_shadow_blend_splits = true
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 33
+	sun.shadow_bias = 0.06
+	add_child(sun)
+	var fill = DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-30,140,0)
+	fill.light_color = Color("dce9ed")
+	fill.light_energy = 0.19
+	add_child(fill)
+	camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera.size = zoom
+	camera.far = 70
+	add_child(camera)
+	build_room()
+	update_camera()
+
+func build_room() -> void:
+	var room = load("res://assets/models/bakery.glb").instantiate()
+	add_child(room)
+	paint_model(room)
+	for mesh in room.find_children("*","MeshInstance3D",true,false):
+		for i in mesh.mesh.get_surface_count():
+			var m = mesh.mesh.surface_get_material(i)
+			if m is StandardMaterial3D and "Morning blue" in m.resource_name:
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var pane = story_material(m)
+				pane.set_shader_parameter("pigment", Color("f6dfaf"))
+				pane.set_shader_parameter("lamp",0.85)
+	var garden = preload("res://assets/models/conservatory.glb").instantiate()
+	add_child(garden)
+	paint_model(garden)
+	manager = Node3D.new()
+	manager.name = "StoreManager"
+	manager.position = Vector3(0,0.12,0.65)
+	add_child(manager)
+	plush = load("res://assets/models/yuanyuan_mobile.glb" if OS.get_name()=="iOS" else "res://assets/models/yuanyuan.glb").instantiate()
+	plush.scale = Vector3.ONE*0.88
+	manager.add_child(plush)
+	paint_model(plush)
+	var profile = Appearance.read_file("user://appearance.json")
+	Appearance.apply(plush,Appearance.defaults() if profile.is_empty() else profile)
+	add_contact_shadow(manager,Vector2(1.05,0.92))
+	animator = plush.find_child("AnimationPlayer",true,false)
+	if animator:
+		for clip in animator.get_animation_list():
+			animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+		play_animation("idle")
+	hit(manager,Vector3(0,0.8,0),Vector3(1.2,1.7,1.2),"manager")
+	helper = load("res://assets/models/guest_cat.glb").instantiate()
+	helper.position = Vector3(-0.5,0.12,-1.8)
+	helper.scale = Vector3.ONE*0.9
+	add_child(helper)
+	paint_model(helper)
+	helper.visible = false
+	hit(self,Vector3(3.1,0.85,-1.0),Vector3(1.8,1.8,1.5),"bake")
+	hit(self,Vector3(-1.5,1.2,-0.8),Vector3(4.7,1.7,1.3),"bake")
+	hit(self,Vector3(3.45,0.8,3.03),Vector3(0.9,1.6,0.9),"gacha")
+	hit(self,Vector3(4,0.8,1.1),Vector3(1.0,1.8,1.0),"collection")
+	hit(self,Vector3(-3.65,0.5,3.2),Vector3(0.8,1.2,0.6),"upgrade")
+	hit(self,Vector3(0,0.02,0),Vector3(14.6,0.08,12.2),"floor")
+	customer_root = Node3D.new()
+	add_child(customer_root)
+	cake_root = Node3D.new()
+	add_child(cake_root)
+	display_root = Node3D.new()
+	display_root.position = Vector3(4,1.0,1.1)
+	add_child(display_root)
+	room_extra = Node3D.new()
+	add_child(room_extra)
+	for i in range(5):
+		var pot = cylinder(room_extra,Vector3(-2.0+i,0.24,3.5),0.13,0.28,"b38b63")
+		flower(pot,Vector3(0,0.4,0),0.19)
+	for i in range(6):
+		var puff = ball(self,Vector3.ZERO,Vector3.ONE*0.11,"e1d7bd")
+		steam.append(puff)
+	for i in range(18):
+		var dot = ball(self,Vector3.ZERO,Vector3.ONE*0.025,"ffe2a5")
+		var glow = StandardMaterial3D.new()
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.albedo_color = Color("ffdc9b")
+		glow.emission_enabled = true
+		glow.emission = Color("ffdc9b")
+		glow.emission_energy_multiplier = 2.5
+		dot.material_override = glow
+		dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sparkles.append(dot)
+	carry_root = Node3D.new()
+	carry_root.position = Vector3(0,0.48,0.83)
+	manager.add_child(carry_root)
+	var tray = cylinder(carry_root,Vector3.ZERO,0.38,0.055,"b49258")
+	carry_root.visible = false
+	door = load("res://assets/models/door.glb").instantiate()
+	door.position = Vector3(-7.17,0.12,4.6)
+	add_child(door)
+	paint_model(door)
+	build_sunlight()
+	for center in [Vector2(-2.5,1.4),Vector2(2.1,1.55),Vector2(-5.2,1.65),Vector2(-4.65,4.65),Vector2(0,4.65),Vector2(4.65,4.65),Vector2(5.2,1.15),Vector2(-5.1,-1.15)]:
+		var shadow = MeshInstance3D.new()
+		var plane = PlaneMesh.new()
+		plane.size = Vector2(2.8,2.8)
+		shadow.mesh = plane
+		shadow.position = Vector3(center.x,0.115,center.y)
+		var sm = ShaderMaterial.new()
+		sm.shader = preload("res://shaders/contact_shadow.gdshader")
+		shadow.material_override = sm
+		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(shadow)
+	build_navigation()
+
+func flower(parent: Node3D, pos: Vector3, size: float) -> void:
+	cylinder(parent,pos-Vector3(0,size,0),0.012,size*2,"88a078")
+	for j in range(6):
+		var a = j*TAU/6.0
+		ball(parent,pos+Vector3(cos(a)*size*0.65,0,sin(a)*size*0.65),Vector3(size*0.85,size*0.4,size*0.85),"fff6db")
+	ball(parent,pos+Vector3(0,0.04,0),Vector3.ONE*size*0.7,"e2b95f")
+
+func plant(pos: Vector3, size: float) -> void:
+	cylinder(self,pos+Vector3(0,size*0.25,0),size*0.29,size*0.5,"d3a687",size*0.36)
+	for i in range(7):
+		var a = i*TAU/7.0
+		var leaf = ball(self,pos+Vector3(cos(a)*size*0.22,size*0.7,sin(a)*size*0.22),Vector3(size*0.25,size*0.9,size*0.3),"8da684" if i%2 == 0 else "aabd92")
+		leaf.rotation.z = cos(a)*0.4
+
+func character(kind: String, _color: String, _apron: bool = false) -> Node3D:
+	return load("res://assets/models/guest_"+kind+".glb").instantiate()
+
+func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Node3D:
+	var root = Node3D.new()
+	parent.add_child(root)
+	root.position = pos
+	root.scale = Vector3.ONE*size
+	cylinder(root,Vector3(0,0.035,0),0.42,0.065,"fff2dc")
+	match index:
+		0:
+			cylinder(root,Vector3(0,0.22,0),0.29,0.34,"f1cb78",0.23)
+			cylinder(root,Vector3(0,0.4,0),0.24,0.035,"aa7349")
+			ball(root,Vector3(0,0.46,0),Vector3(0.16,0.14,0.16),"fff0cd")
+		1:
+			cylinder(root,Vector3(0,0.23,0),0.32,0.36,"f4dcc0")
+			cylinder(root,Vector3(0,0.23,0),0.326,0.07,"e9a19c")
+			cylinder(root,Vector3(0,0.43,0),0.34,0.1,"fff3da")
+			for j in range(3): ball(root,Vector3(cos(j*TAU/3)*0.16,0.55,sin(j*TAU/3)*0.16),Vector3(0.15,0.23,0.15),"d67d77")
+		2:
+			cylinder(root,Vector3(0,0.15,0),0.33,0.2,"cca276",0.36)
+			for i in range(3): ball(root,Vector3(0,0.29+i*0.11,0),Vector3(0.59-i*0.14,0.22,0.59-i*0.14),"a8bb8b")
+			ball(root,Vector3(0.07,0.59,0),Vector3.ONE*0.12,"fff2d7")
+	return root
+
+func sync(state: BakeryState) -> void:
+	helper.visible = state.data.staff
+	is_baking = not state.data.job.is_empty()
+	reduced_motion = not state.data.motion
+	if atmosphere: atmosphere.set_shader_parameter("moving",float(state.data.motion))
+	if last_cargo != state.data.cargo:
+		last_cargo = state.data.cargo.duplicate()
+		for child in carry_root.get_children():
+			if child.get_index() > 0: child.queue_free()
+		carry_root.visible = not last_cargo.is_empty()
+		for i in range(last_cargo.size()): dessert(carry_root,Vector3(-0.18+i*0.18,0.04,0),int(last_cargo[i]),0.35)
+	for i in range(room_extra.get_child_count()): room_extra.get_child(i).visible = i < int(state.data.expansion)
+	if last_guests != state.data.guests:
+		var previous = last_guests.duplicate()
+		last_guests = state.data.guests.duplicate()
+		for i in range(state.data.orders.size()):
+			if i < previous.size() and previous[i] == state.data.guests[i] and i < people.size(): continue
+			if i < people.size() and is_instance_valid(people[i]): send_guest_home(people[i])
+			var who = state.catalog.characters[int(state.data.guests[i])]
+			var person = character(who.kind,who.color)
+			person.position = Vector3(-7.55,0.12,3.75)
+			person.set_meta("base",seats[i])
+			person.set_meta("seated",false)
+			person.set_meta("delay",i*1.25 if previous.is_empty() else 0.7)
+			customer_root.add_child(person)
+			paint_model(person)
+			add_contact_shadow(person,Vector2(0.75,0.63))
+			if i < people.size(): people[i] = person
+			else: people.append(person)
+			var route = npc_route(Vector3(-6.55,0.12,3.75),seats[i])
+			route.push_front(Vector3(-6.55,0.12,3.75))
+			person.set_meta("route",route)
+			hit(person,Vector3(0,0.8,0),Vector3(0.9,1.9,0.9),"guest",i)
+	var total_stock = int(state.data.stock[0])+int(state.data.stock[1])+int(state.data.stock[2])
+	if total_stock != last_stock:
+		last_stock = total_stock
+		for child in cake_root.get_children(): child.queue_free()
+		var count = 0
+		for index in range(3):
+			for j in range(mini(3,state.data.stock[index])):
+				dessert(cake_root,Vector3(-0.15+count*0.32,1.36,-0.65),index,0.4)
+				count += 1
+	if state.data.equipped != last_equipped:
+		last_equipped = state.data.equipped
+		for child in display_root.get_children(): child.queue_free()
+		if last_equipped.is_empty(): flower(display_root,Vector3(0,0.4,0),0.28)
+		for item in state.catalog.collectibles:
+			if item.id == last_equipped: make_collectible(display_root,item)
+
+func make_collectible(parent: Node3D, item: Dictionary) -> Node3D:
+	var root = Node3D.new()
+	parent.add_child(root)
+	var rarity = int(item.rarity)
+	var palette = ["ead4b3","96c5ce","bcabd0","e3bd68","e9a3bc","bce8dc"]
+	var color: String = palette[rarity]
+	if item.id == "rainbow":
+		preload("res://scripts/prism_cake.gd").build(self,root)
+		return root
+	var main_mesh: MeshInstance3D
+	match item.id:
+		"daisy":
+			main_mesh = cylinder(root,Vector3(0,0.17,0),0.16,0.34,color,0.12)
+			for i in range(3): flower(root,Vector3((i-1)*0.15,0.6+0.08*(i%2),0),0.18)
+		"cup":
+			main_mesh = cylinder(root,Vector3(0,0.23,0),0.25,0.43,color)
+			var handle = ring(root,Vector3(0.28,0.25,0),0.15,"bfa888")
+			handle.rotation.x = PI/2
+			cylinder(root,Vector3(0,0.45,0),0.21,0.025,"9b7057")
+		"bell":
+			main_mesh = cylinder(root,Vector3(0,0.26,0),0.29,0.38,color,0.1)
+			ball(root,Vector3(0,0.5,0),Vector3.ONE*0.13,"f6dc9b")
+		"crystal":
+			main_mesh = cylinder(root,Vector3(0,0.37,0),0.26,0.65,color,0)
+			main_mesh.mesh.radial_segments = 6
+		"moon":
+			main_mesh = ball(root,Vector3(0,0.25,0),Vector3(0.72,0.24,0.6),color)
+			ball(root,Vector3(0,0.4,0),Vector3(0.72,0.2,0.6),"e2cbe7")
+		"mushroom":
+			cylinder(root,Vector3(0,0.23,0),0.14,0.4,"f4e3c8")
+			main_mesh = ball(root,Vector3(0,0.5,0),Vector3(0.75,0.4,0.7),color)
+			for x in [-0.2,0,0.2]: ball(root,Vector3(x,0.67,0),Vector3.ONE*0.09,"fff1df")
+		"crown":
+			main_mesh = cylinder(root,Vector3(0,0.22,0),0.31,0.24,color)
+			for i in range(5):
+				var a = i*TAU/5.0
+				cylinder(root,Vector3(cos(a)*0.24,0.43,sin(a)*0.24),0.095,0.36,color,0)
+				ball(root,Vector3(cos(a)*0.24,0.63,sin(a)*0.24),Vector3.ONE*0.08,"fff0bb")
+		"sun":
+			main_mesh = cylinder(root,Vector3(0,0.25,0),0.34,0.45,color,0.1)
+		"star":
+			main_mesh = ball(root,Vector3(0,0.38,0),Vector3(0.59,0.7,0.59),color)
+			cylinder(root,Vector3(0,0.76,0),0.13,0.1,"e6c37d")
+	if rarity >= 2:
+		var halo = ring(root,Vector3(0,0.4,0),0.52,color)
+		halo.rotation_degrees = Vector3(25,0,20)
+		halo.set_meta("spin",true)
+	if rarity >= 3:
+		for i in range(5):
+			var a = i*TAU/5.0
+			var mote = ball(root,Vector3(cos(a)*0.5,0.6+i*0.08,sin(a)*0.5),Vector3.ONE*0.07,"fff0bd")
+			mote.set_meta("spark",true)
+	if rarity >= 4:
+		var shader_mat = ShaderMaterial.new()
+		shader_mat.shader = preload("res://shaders/prism.gdshader")
+		shader_mat.set_shader_parameter("tint",Color(color))
+		shader_mat.set_shader_parameter("strength",1.0 if rarity == 5 else 0.45)
+		main_mesh.material_override = shader_mat
+		var halo2 = ring(root,Vector3(0,0.45,0),0.65,"e3c5df")
+		halo2.rotation_degrees.z = 65
+		halo2.set_meta("spin",true)
+	return root
+
+func update_camera() -> void:
+	var a = 0.16 + orbit
+	camera.position = Vector3(sin(a)*15.6,12.1,cos(a)*15.6)
+	camera.look_at(Vector3(0,0.62,0.1))
+	camera.fov = zoom*2.0 - reveal_power*0.5
+
+func pick(point: Vector2) -> void:
+	var origin = camera.project_ray_origin(point)
+	var query = PhysicsRayQueryParameters3D.create(origin,origin+camera.project_ray_normal(point)*60)
+	var result = get_world_3d().direct_space_state.intersect_ray(query)
+	if not result.is_empty():
+		if result.collider.get_meta("kind","") == "floor": ground_tapped.emit(result.position)
+		else: tapped.emit(result.collider.get_meta("kind",""),result.collider.get_meta("index",0))
+
+func _process(delta: float) -> void:
+	t += delta
+	orbit = lerpf(orbit,target_orbit,1-exp(-delta*8))
+	update_camera()
+	var movement = 0.0 if reduced_motion else 1.0
+	step_manager(delta)
+	helper.position.y = 0.1+sin(t*3)*0.03*movement
+	step_guests(delta)
+	for i in range(steam.size()):
+		steam[i].visible = is_baking
+		var phase = fmod(t*0.42+i*0.2,1.0)
+		steam[i].position = Vector3(3.1+sin(phase*5+i)*0.16,1.7+phase*0.8,-1.0)
+		steam[i].scale = Vector3.ONE*.11*(0.5+sin(phase*PI)*1.2)
+	for i in range(sparkles.size()):
+		var phase = t*0.2+i*2.4
+		sparkles[i].position = Vector3(sin(phase*0.7+i)*4,0.5+fmod(t*0.11+i*0.26,2.5),cos(phase+i)*3)
+		sparkles[i].visible = not reduced_motion
+	if display_root.get_child_count() > 0:
+		var item = display_root.get_child(0)
+		if item is Node3D:
+			item.rotation.y += delta*0.35*movement
+			item.position.y = sin(t*1.6)*0.045*movement
+			for child in item.get_children():
+				if child.has_meta("spin"): child.rotation.y += delta*0.5*movement
+
+func npc_route(from: Vector3, to: Vector3) -> Array:
+	var route: Array = []
+	for id in navigation.get_id_path(nearest_cell(from),nearest_cell(to)):
+		var p = navigation.get_point_position(id)
+		route.append(Vector3(p.x,0.12,p.y))
+	return route
+
+func add_contact_shadow(actor: Node3D, footprint: Vector2) -> void:
+	var shadow = MeshInstance3D.new()
+	var plane = PlaneMesh.new()
+	plane.size = footprint
+	shadow.mesh = plane
+	shadow.position.y = -0.005
+	var m = ShaderMaterial.new()
+	m.shader = preload("res://shaders/contact_shadow.gdshader")
+	m.set_shader_parameter("opacity",0.28)
+	shadow.material_override = m
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	actor.add_child(shadow)
+
+func release_guest(slot: int) -> void:
+	if slot < last_guests.size(): last_guests[slot] = -1
+
+func send_guest_home(person: Node3D) -> void:
+	person.set_meta("route",npc_route(person.position,Vector3(-6.55,0.12,3.75))+[Vector3(-7.7,0.12,3.75)])
+	person.set_meta("seated",false)
+	person.set_meta("leaving",true)
+	for child in person.get_children():
+		if child is StaticBody3D: child.queue_free()
+	departing.append(person)
+
+func step_guests(delta: float) -> void:
+	var open_door = false
+	for actor in people+departing:
+		if not is_instance_valid(actor): continue
+		var delay: float = actor.get_meta("delay",0.0)
+		if delay > 0:
+			actor.set_meta("delay",delay-delta)
+			continue
+		var route: Array = actor.get_meta("route",[])
+		if not route.is_empty():
+			var dir: Vector3 = route[0]-actor.position
+			actor.position = actor.position.move_toward(route[0],delta*1.65)
+			actor.rotation.y = lerp_angle(actor.rotation.y,atan2(dir.x,dir.z),1-exp(-delta*9))
+			actor.position.y = 0.12+absf(sin(t*8))*0.028
+			if Vector2(dir.x,dir.z).length() < 0.07: route.pop_front()
+			actor.set_meta("route",route)
+			if actor.position.distance_to(Vector3(-7.1,0.12,3.75)) < 1.6: open_door = true
+		else:
+			if actor.get_meta("leaving",false): actor.queue_free()
+			else:
+				actor.set_meta("seated",true)
+				actor.position.y = 0.12+sin(t*2+actor.get_index())*0.016
+				actor.rotation.y = lerp_angle(actor.rotation.y,0.0,delta*2)
+	departing = departing.filter(func(actor): return is_instance_valid(actor) and not actor.is_queued_for_deletion())
+	if is_instance_valid(door): door.rotation.y = lerpf(door.rotation.y,-1.25 if open_door else 0.0,1-exp(-delta*4))
+
+func build_sunlight() -> void:
+	atmosphere = InkCamera.install(camera,true,1.42)

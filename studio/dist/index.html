@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f8f5ef"><title>圓圓造型室 · 圓圓的甜點店</title><link rel="stylesheet" href="studio.css"></head>
+<body><header><div class="identity"><span class="monogram" aria-hidden="true">y</span><span>圓圓的甜點店</span><i></i><span class="place">角色工坊</span></div><button id="export" class="primary"><span aria-hidden="true">↓</span> 匯出遊戲造型</button></header>
+<main><div class="heading"><div><h1>圓圓造型室</h1><p>對照玩偶原圖，微調店長的輪廓與絨色。</p></div><small id="status" role="status">正在載入模型…</small></div>
+<div class="workspace"><section class="stage" aria-label="三維模型工作區"><div id="viewport"></div><div class="stage-head"><span class="indicator"></span><span>模型視圖</span></div>
+<figure id="reference"><figcaption>玩偶原圖 <button id="reference-size" title="放大或縮小原圖" aria-label="放大原圖">⤢</button></figcaption><img src="reference.png" alt="粉紅絨毛小象的側面，帶有垂耳、長鼻和蝴蝶結"></figure>
+<div class="stage-bottom"><div class="seg" aria-label="攝影機視角"><button data-view="side" aria-pressed="true">側面</button><button data-view="three" aria-pressed="false">斜側</button><button data-view="front" aria-pressed="false">正面</button><button data-view="game" aria-pressed="false">餐廳視角</button></div><button id="play" class="action" aria-pressed="true">Ⅱ　暫停動作</button></div>
+</section><section class="panel" aria-label="主角造型參數"><div class="panel-heading"><h2>外觀調整</h2><button id="reset" class="link">還原原型</button></div>
+<div id="chapters" role="group" aria-label="選擇要調整的部位"></div><div id="parameters" class="group"></div><div class="model-actions"><label for="clip">預覽動作</label><select id="clip"><option value="idle">待機</option><option value="walk">走路</option><option value="bake">烘焙</option></select></div></section></div>
+<footer><span>拖曳旋轉模型 · 滾輪或雙指縮放</span><span>在遊戲的「小店設定」匯入造型，或貼上造型碼。 <button id="copy" class="link">複製造型碼</button></span></footer></main>
+<script type="module" src="studio.js"></script></body></html>

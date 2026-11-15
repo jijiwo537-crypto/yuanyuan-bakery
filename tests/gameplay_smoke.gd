@@ -1,0 +1,58 @@
+extends SceneTree
+
+var failures = 0
+func check(value: bool, message: String) -> void:
+	if value: print("PASS ",message)
+	else: failures += 1; printerr("FAIL ",message)
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	var game = load("res://scenes/main.tscn").instantiate()
+	game.state.save_path = "user://gameplay_test_only.json"
+	for path in [game.state.save_path,game.state.save_path+".bak"]:
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
+	game.state.data.tutorial = true
+	root.add_child(game)
+	await create_timer(0.3).timeout
+	check(game.world.animator != null and game.world.animator.has_animation("walk"),"rigged protagonist with walk animation")
+	var saw_door_open = false
+	for frame in range(250):
+		await create_timer(.1).timeout
+		if absf(game.world.door.rotation.y)>.3: saw_door_open = true
+		if game.world.people[0].get_meta("seated",false): break
+	check(saw_door_open,"entrance door opens for customer")
+	check(game.world.people[0].get_meta("seated",false),"customer navigates from entrance to seat")
+	var start: Vector3 = game.world.manager.position
+	game.request_order(0)
+	var saw_cargo = false
+	var saw_walk = false
+	for frame in range(250):
+		await create_timer(.1).timeout
+		if not game.state.data.cargo.is_empty(): saw_cargo = true
+		if game.world.current_animation == "walk": saw_walk = true
+		if game.state.data.served > 0: break
+	check(saw_walk and game.world.manager.position.distance_to(start)>.5,"store manager walks in the restaurant")
+	check(saw_cargo,"physical tray picks up inventory")
+	check(game.state.data.served == 1 and game.state.data.cargo.is_empty(),"walk, pickup and delivery award once")
+	check(game.world.departing.size()>0,"served customer departs through restaurant")
+	game.state.data.stock = [0,0,0]
+	game.world.people[1].set_meta("seated",true)
+	game.request_order(1)
+	var saw_bake = false
+	for frame in range(300):
+		await create_timer(.1).timeout
+		if not game.state.data.job.is_empty():
+			saw_bake = true
+			game.rhythm_mix(true)
+		if game.state.data.served > 1: break
+	check(saw_bake and game.state.data.served == 2,"empty inventory triggers baking and delivery")
+	check(game.state.data.coins > 310,"service and perfect mixing generate income")
+	game.close_sheet()
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://docs/restaurant.png")
+	print("GAMEPLAY TESTS: ",failures," failures; FPS ",Engine.get_frames_per_second())
+	for path in [game.state.save_path,game.state.save_path+".bak"]:
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
+	quit(1 if failures else 0)
