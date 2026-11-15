@@ -173,3 +173,25 @@ static func punch(node: CanvasItem, amount: float = 0.18, time: float = 0.35) ->
 	var tw = node.create_tween()
 	tw.tween_property(node,"scale",Vector2.ONE*(1.0+amount),time*0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(node,"scale",Vector2.ONE,time*0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## The cream HUD pill shared by every corner widget: soft shadow, cocoa rim,
+## a beige lip underneath and a faint top gloss.
+static func hud_pill(ci: CanvasItem, body: Rect2) -> void:
+	var r = body.size.y*0.5
+	soft_shadow(ci,body,r,0.8,5)
+	ci.draw_style_box(box(COCOA,r+3),body.grow(3))
+	ci.draw_style_box(box(Color("efdcbc"),r),body)
+	ci.draw_style_box(box(CREAM,r),Rect2(body.position,body.size-Vector2(0,3)))
+	ci.draw_style_box(box(Color(1,1,1,0.55),r*0.5),Rect2(body.position+Vector2(r*0.9,3),Vector2(body.size.x-r*1.8,body.size.y*0.22)))
+
+## Slim rounded progress track with a glossy fill.
+static func slim_bar(ci: CanvasItem, bar: Rect2, k: float, fill: Color) -> Rect2:
+	var r = bar.size.y*0.5
+	ci.draw_style_box(box(Color("e9d9bf"),r),bar)
+	ci.draw_style_box(box(Color(0,0,0,0.06),r),Rect2(bar.position,Vector2(bar.size.x,bar.size.y*0.5)))
+	var f = Rect2(bar.position,Vector2(maxf(bar.size.y,bar.size.x*clampf(k,0,1)),bar.size.y))
+	if k > 0.0:
+		ci.draw_style_box(box(fill,r),f)
+		ci.draw_style_box(box(Color(1,1,1,0.45),r*0.5),Rect2(f.position+Vector2(r*0.6,1.5),Vector2(maxf(0,f.size.x-r*1.2),bar.size.y*0.32)))
+	return f
