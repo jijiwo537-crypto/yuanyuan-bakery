@@ -23,6 +23,8 @@ var hop_to = Vector3.ZERO
 var leaving = false
 var last_contact = false
 var moving_amount = 0.0
+var stroll = false
+var ground_y = 0.12
 
 func setup(w: BakeryWorld, model: Node3D, kind: String) -> void:
 	world = w
@@ -165,7 +167,7 @@ func hop(delta: float) -> void:
 func walk(delta: float) -> void:
 	if route.is_empty():
 		moving_amount = move_toward(moving_amount,0,delta*5)
-		if state == "exit":
+		if state == "exit" or stroll:
 			queue_free()
 			return
 		if chair.is_empty():
@@ -187,9 +189,9 @@ func walk(delta: float) -> void:
 		var s = fposmod(phase,1.0)
 		step *= 1.9 if s < 0.62 else 0.0
 	position += dir.normalized()*minf(step,dir.length())
-	position.y = 0.12
+	position.y = ground_y
 	face(dir,delta,10)
-	if position.distance_to(Vector3(-7.1,0.12,3.75)) < 1.6: world.door_open_request = true
+	if not stroll and position.distance_to(Vector3(-7.1,0.12,3.75)) < 1.6: world.door_open_request = true
 	pose_walk(delta)
 
 func pose_walk(delta: float) -> void:

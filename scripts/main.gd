@@ -205,6 +205,14 @@ func build_ui() -> void:
 	scene_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	scene_rect.gui_input.connect(scene_input)
 	ui.add_child(scene_rect)
+	var weather = ColorRect.new()
+	weather.size = Vector2(1600,900)
+	weather.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var wmat = ShaderMaterial.new()
+	wmat.shader = preload("res://shaders/weather_overlay.gdshader")
+	weather.material = wmat
+	ui.add_child(weather)
+	world.outdoor.overlay = weather
 	world.tapped.connect(world_tap)
 	world.ground_tapped.connect(func(point): pending_slot = -1; waiting_for_bake = false; world.walk_to(point); action_label.text = "")
 	world.arrived.connect(manager_arrived)

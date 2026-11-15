@@ -48,6 +48,11 @@ var chairs: Array = []
 var tables: Array = []
 var fx: WorldFX
 var door_open_request = false
+var sun: DirectionalLight3D
+var env: Environment
+var window_material: ShaderMaterial
+var lamp_materials: Array = []
+var outdoor: Outdoor
 var step_timer = 0.0
 var nav_origin = Vector2.ZERO
 var nav_cell = 0.15
@@ -239,7 +244,7 @@ func hit(parent: Node3D, pos: Vector3, size: Vector3, kind: String, index: int =
 	parent.add_child(body)
 
 func _ready() -> void:
-	var env = WorldEnvironment.new()
+	var env_node = WorldEnvironment.new()
 	var e = Environment.new()
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color("8d8d75")
@@ -261,9 +266,10 @@ func _ready() -> void:
 	e.glow_intensity = 1.0
 	e.glow_bloom = 0.035
 	e.glow_hdr_threshold = 1.16
-	env.environment = e
-	add_child(env)
-	var sun = DirectionalLight3D.new()
+	env_node.environment = e
+	env = e
+	add_child(env_node)
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-20.1,-108.3,0)
 	sun.light_color = Color("fff3df")
 	sun.light_energy = 1.78
@@ -302,9 +308,15 @@ func build_room() -> void:
 			var m = mesh.mesh.surface_get_material(i)
 			if m is StandardMaterial3D and "Morning blue" in m.resource_name:
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				var pane = story_material(m)
-				pane.set_shader_parameter("pigment", Color("f6dfaf"))
-				pane.set_shader_parameter("lamp",0.85)
+				if window_material == null:
+					window_material = ShaderMaterial.new()
+					window_material.shader = preload("res://shaders/window_view.gdshader")
+				mesh.set_surface_override_material(i,window_material)
+			if m is StandardMaterial3D and "Warm lamp" in m.resource_name:
+				var lamp = story_material(m)
+				if not lamp_materials.has(lamp):
+					lamp.set_meta("base_lamp",float(lamp.get_shader_parameter("lamp")))
+					lamp_materials.append(lamp)
 	var garden = preload("res://assets/models/conservatory.glb").instantiate()
 	add_child(garden)
 	paint_model(garden)
@@ -394,6 +406,12 @@ func build_room() -> void:
 		chair.approach.y = 0.12
 	fx = WorldFX.new()
 	add_child(fx)
+	outdoor = Outdoor.new()
+	add_child(outdoor)
+	outdoor.build(self)
+
+func guest_kinds() -> Array:
+	return ["riceball","laide","orange"]
 
 func build_chairs() -> void:
 	var layout = JSON.parse_string(FileAccess.get_file_as_string("res://data/layout.json"))

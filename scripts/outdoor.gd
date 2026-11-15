@@ -1,0 +1,421 @@
+class_name Outdoor
+extends Node3D
+## Everything outside the shop window, plus the light of the day:
+## grass that sways blade by blade, petals and leaves drifting down from the
+## real tree crowns, butterflies, hopping birds, neighbours strolling past,
+## rain, snow, sunbeam motes and evening fireflies. `set_daytime` and
+## `set_weather` drive the sun, ambient light, sky and the window view.
+
+var world: BakeryWorld
+var data: Dictionary
+var grass_mat: ShaderMaterial
+var drift: MultiMesh
+var drifters: Array = []
+var butterflies: Array = []
+var birds: Array = []
+var strollers: Array = []
+var stroll_timer = 3.0
+var daytime = 0.3
+var weather = "sunny"
+var weather_amount = 0.0
+var t = 0.0
+var reduced = false
+var lanes: Array = []
+var overlay: ColorRect
+const DRIFT_MAX = 700
+
+func build(w: BakeryWorld) -> void:
+	world = w
+	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/outdoor.json"))
+	build_grass()
+	build_drift()
+	for i in range(5): butterflies.append(make_butterfly(i))
+	for i in range(4): birds.append(make_bird(i))
+	lanes = [
+		[Vector3(-16,0.0,8.2),Vector3(16,0.0,8.2)],
+		[Vector3(8.3,0.0,-10),Vector3(8.3,0.0,11)],
+		[Vector3(-9.4,0.0,-9),Vector3(-9.4,0.0,11)],
+	]
+	for lane in lanes:
+		for p in lane: p.y = ground_at(p)
+
+func ground_at(p: Vector3) -> float:
+	var best = 0.05
+	var d = INF
+	for q in data.paths:
+		var dd = Vector2(q[0]-p.x,q[2]-p.z).length_squared()
+		if dd < d: d = dd; best = q[1]
+	return best+0.02
+
+# ---------------------------------------------------------------- grass
+func blade_tuft() -> ArrayMesh:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for b in range(4):
+		var yaw = b*1.7
+		var lean = Vector3(cos(yaw),0,sin(yaw))*0.06
+		var side = Vector3(-sin(yaw),0,cos(yaw))
+		var height = 0.42+0.22*((b*37)%5)/4.0
+		var width = 0.06
+		var off = Vector3(cos(yaw*2.3),0,sin(yaw*2.3))*0.05
+		var pts = []
+		for k in range(4):
+			var h = float(k)/3.0
+			var w = width*(1.0-h*0.85)
+			pts.append([off+lean*h*h+Vector3(0,height*h,0)-side*w,h])
+			pts.append([off+lean*h*h+Vector3(0,height*h,0)+side*w,h])
+		for k in range(3):
+			var a = pts[k*2]; var b2 = pts[k*2+1]; var c = pts[k*2+2]; var d = pts[k*2+3]
+			for v in [a,b2,c,b2,d,c]:
+				st.set_uv(Vector2(0,v[1]))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(v[0])
+	return st.commit()
+
+func build_grass() -> void:
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = blade_tuft()
+	var pts: Array = data.grass
+	var per = 5
+	mm.instance_count = pts.size()*per
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 11
+	var palette = [Color("78ad55"),Color("8fbf5f"),Color("6a9f4f"),Color("a3c96a")]
+	var n = 0
+	for p in pts:
+		for k in range(per):
+			var pos = Vector3(p[0]+rng.randf_range(-0.22,0.22),p[1]-0.01,p[2]+rng.randf_range(-0.22,0.22))
+			var s = rng.randf_range(0.75,1.35)
+			var basis = Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*s)
+			mm.set_instance_transform(n,Transform3D(basis,pos))
+			var ground = Color(p[3],p[4],p[5])
+			mm.set_instance_color(n,palette[rng.randi()%palette.size()].lerp(ground*1.8,0.2))
+			n += 1
+	var inst = MultiMeshInstance3D.new()
+	inst.multimesh = mm
+	grass_mat = ShaderMaterial.new()
+	grass_mat.shader = preload("res://shaders/grass.gdshader")
+	inst.material_override = grass_mat
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(inst)
+
+# ---------------------------------------------------------------- drifting sprites
+func build_drift() -> void:
+	drift = MultiMesh.new()
+	drift.transform_format = MultiMesh.TRANSFORM_3D
+	drift.use_colors = true
+	drift.use_custom_data = true
+	var q = QuadMesh.new()
+	q.size = Vector2(1,1)
+	drift.mesh = q
+	drift.instance_count = DRIFT_MAX
+	drift.visible_instance_count = 0
+	var inst = MultiMeshInstance3D.new()
+	inst.multimesh = drift
+	var m = ShaderMaterial.new()
+	m.shader = preload("res://shaders/fx_sprite.gdshader")
+	inst.material_override = m
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inst.custom_aabb = AABB(Vector3(-40,-5,-40),Vector3(80,30,80))
+	add_child(inst)
+
+func add_drift(kind: int, pos: Vector3, vel: Vector3, life: float, size: float, color: Color, extra: Dictionary = {}) -> void:
+	if drifters.size() >= DRIFT_MAX: return
+	var d = {"k":kind,"p":pos,"v":vel,"life":life,"max":life,"s":size,"c":color,"axis":Vector3(randf_range(-1,1),randf_range(-1,1),randf_range(-1,1)).normalized(),"spin":randf_range(1.5,4.0),"phase":randf()*TAU,"rot":0.0}
+	d.merge(extra,true)
+	drifters.append(d)
+
+func spawn_ambient(delta: float) -> void:
+	var canopy: Array = data.canopy
+	var calm = 1.0 if weather == "sunny" else 0.4
+	# Petals and leaves from real tree crowns.
+	if not canopy.is_empty() and randf() < delta*7.0*calm:
+		var c = canopy.pick_random()
+		var pink = int(c[3]) == 1
+		var color = [Color("ffc4d6"),Color("ffb0c8"),Color("fff0f4")].pick_random() if pink else [Color("8fbf5f"),Color("b8c95a"),Color("e3b453")].pick_random()
+		add_drift(WorldFX.PETAL if pink else WorldFX.LEAF,Vector3(c[0],c[1],c[2]),Vector3(0.25,-0.45,0.05),9.0,0.11 if pink else 0.15,color,{"ground":0.05})
+	# Sunbeam motes inside the shop, softly glowing.
+	var sun_up = clampf(1.0-absf(daytime-0.45)*2.2,0,1)
+	if randf() < delta*4.0*sun_up and weather == "sunny":
+		add_drift(WorldFX.MOTE,Vector3(randf_range(-6,-1),randf_range(0.6,2.6),randf_range(-4,4)),Vector3(randf_range(0.02,0.08),randf_range(-0.02,0.04),randf_range(-0.03,0.03)),6.0,0.08,Color(1,0.86,0.55,0.8),{"float":true})
+	# Fireflies in the evening garden.
+	if daytime > 0.75 and randf() < delta*2.5 and weather != "rain":
+		var g = data.grass.pick_random() if not data.grass.is_empty() else [8,0,6]
+		add_drift(WorldFX.MOTE,Vector3(g[0],0.4,g[2]),Vector3(0,0.05,0),5.0,0.12,Color(0.9,1,0.5,1),{"float":true,"blink":true})
+	match weather:
+		"rain":
+			for i in range(int(delta*260*weather_amount)+1):
+				var p = random_outdoor(5.0)
+				add_drift(WorldFX.RAIN,p,Vector3(0.6,-11.0,0.2),0.8,0.16,Color(0.85,0.9,1.0,0.55),{"ground":0.05,"splash":true})
+		"snow":
+			for i in range(int(delta*70*weather_amount)+1):
+				var p = random_outdoor(5.0)
+				add_drift(WorldFX.SNOW,p,Vector3(0.2,-0.6,0.05),12.0,randf_range(0.06,0.11),Color(1,1,1,0.95),{"ground":0.05,"float_snow":true})
+
+func random_outdoor(height: float) -> Vector3:
+	for i in range(8):
+		var p = Vector3(randf_range(-15,15),height+randf()*2.0,randf_range(-10,12))
+		if absf(p.x) > 7.4 or p.z < -6.2 or p.z > 6.5: return p
+	return Vector3(9,height,0)
+
+func step_drift(delta: float) -> void:
+	var n = 0
+	var keep: Array = []
+	var wind = Vector3(0.35+0.25*sin(t*0.4),0,0.08)
+	for d in drifters:
+		d.life -= delta
+		if d.life <= 0: continue
+		d.phase += delta
+		match d.k:
+			WorldFX.PETAL,WorldFX.LEAF:
+				if d.p.y > d.ground:
+					d.p += (d.v+wind+Vector3(sin(d.phase*1.7)*0.35,sin(d.phase*2.3)*0.12,cos(d.phase*1.3)*0.2))*delta
+					d.rot += d.spin*delta
+				else:
+					d.life = minf(d.life,1.2)
+			WorldFX.RAIN:
+				d.p += d.v*delta
+				if d.p.y < d.ground:
+					d.life = 0
+					if randf() < 0.3: add_drift(WorldFX.PUFF,Vector3(d.p.x,d.ground+0.03,d.p.z),Vector3(0,0.3,0),0.25,0.1,Color(0.9,0.95,1,0.4))
+			WorldFX.SNOW:
+				if d.p.y > d.ground:
+					d.p += (d.v+wind*0.6+Vector3(sin(d.phase*1.2+d.s*50)*0.25,0,cos(d.phase)*0.15))*delta
+				else: d.life = minf(d.life,2.0)
+			_:
+				d.p += (d.v+Vector3(sin(d.phase*0.9)*0.05,sin(d.phase*1.3)*0.04,0))*delta
+		keep.append(d)
+		var k = d.life/d.max
+		var c: Color = d.c
+		c.a *= minf(1.0,k*3.0)*minf(1.0,(d.max-d.life)*3.0)
+		if d.has("blink"): c.a *= 0.4+0.6*maxf(0,sin(d.phase*3.0))
+		var basis: Basis
+		if d.k == WorldFX.PETAL or d.k == WorldFX.LEAF: basis = Basis(d.axis,d.rot).scaled(Vector3.ONE*d.s)
+		else: basis = Basis.IDENTITY.scaled(Vector3.ONE*d.s)
+		drift.set_instance_transform(n,Transform3D(basis,d.p))
+		drift.set_instance_color(n,c)
+		drift.set_instance_custom_data(n,Color(d.k,d.rot,0,0))
+		n += 1
+	drifters = keep
+	drift.visible_instance_count = n
+
+# ---------------------------------------------------------------- creatures
+func toon(hex: String) -> ShaderMaterial:
+	var m = ShaderMaterial.new()
+	m.shader = preload("res://shaders/storybook.gdshader")
+	m.set_shader_parameter("pigment",Color(hex))
+	return m
+
+func make_butterfly(i: int) -> Dictionary:
+	var root = Node3D.new()
+	add_child(root)
+	var colors = ["ffd1e1","fff0a8","cfe8ff","ffffff","e9d4ff"]
+	var wing_mat = ShaderMaterial.new()
+	wing_mat.shader = preload("res://shaders/fx_sprite.gdshader")
+	var wings = []
+	for side in [-1,1]:
+		var pivot = Node3D.new()
+		root.add_child(pivot)
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		var q = QuadMesh.new()
+		mm.mesh = q
+		mm.instance_count = 1
+		mm.set_instance_transform(0,Transform3D(Basis(Vector3.UP,0).rotated(Vector3.RIGHT,-PI/2).scaled(Vector3.ONE*0.16),Vector3(0.08*side,0,0)))
+		mm.set_instance_color(0,Color(colors[i%colors.size()]))
+		mm.set_instance_custom_data(0,Color(WorldFX.HEART,PI*0.5*side,0,0))
+		var inst = MultiMeshInstance3D.new()
+		inst.multimesh = mm
+		inst.material_override = wing_mat
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pivot.add_child(inst)
+		wings.append([pivot,side])
+	var g = data.grass.pick_random() if not data.grass.is_empty() else [9,0,4]
+	root.position = Vector3(g[0],0.8,g[2])
+	return {"node":root,"wings":wings,"target":root.position,"phase":randf()*TAU,"rest":0.0}
+
+func make_bird(i: int) -> Dictionary:
+	var root = Node3D.new()
+	add_child(root)
+	var body = Node3D.new()
+	root.add_child(body)
+	var tones = [["8b6a4f","f0d9bd"],["5f6f7f","f2e6d4"],["a0533d","f6e2c8"],["6d7a4d","efe6c2"]][i%4]
+	var parts = []
+	for spec in [[Vector3(0,0.1,0),Vector3(0.16,0.13,0.2),tones[0]],[Vector3(0,0.09,0.03),Vector3(0.12,0.1,0.12),tones[1]],[Vector3(0,0.2,0.08),Vector3(0.11,0.1,0.1),tones[0]],[Vector3(0,0.06,-0.12),Vector3(0.06,0.03,0.12),tones[0]]]:
+		var s = SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 10; s.rings = 6
+		var m = MeshInstance3D.new(); m.mesh = s; m.position = spec[0]; m.scale = spec[1]; m.material_override = toon(spec[2]); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		body.add_child(m)
+	var beak = CylinderMesh.new(); beak.top_radius = 0.0; beak.bottom_radius = 0.018; beak.height = 0.05
+	var b = MeshInstance3D.new(); b.mesh = beak; b.rotation_degrees.x = 90; b.position = Vector3(0,0.2,0.15); b.material_override = toon("f0a43a")
+	body.add_child(b)
+	for side in [-1,1]:
+		var eye = SphereMesh.new(); eye.radius = 0.012; eye.height = 0.024
+		var e = MeshInstance3D.new(); e.mesh = eye; e.position = Vector3(0.04*side,0.215,0.115); e.material_override = toon("1f1714")
+		body.add_child(e)
+	var g = data.grass.pick_random() if not data.grass.is_empty() else [-9,0,2]
+	root.position = Vector3(g[0],g[1],g[2])
+	root.scale = Vector3.ONE*1.3
+	return {"node":root,"body":body,"timer":randf_range(0.5,2.0),"mode":"idle","from":root.position,"to":root.position,"k":0.0}
+
+func step_creatures(delta: float) -> void:
+	var active = weather == "sunny" and daytime < 0.82
+	for b in butterflies:
+		var node: Node3D = b.node
+		node.visible = active
+		if not active: continue
+		b.phase += delta
+		var flap = sin(b.phase*(18.0 if b.rest <= 0 else 3.0))
+		for w in b.wings: w[0].rotation.z = (0.2+0.9*(flap*0.5+0.5))*w[1]
+		if b.rest > 0:
+			b.rest -= delta
+			continue
+		var dir: Vector3 = b.target-node.position
+		if dir.length() < 0.3:
+			var g = data.grass.pick_random()
+			b.target = Vector3(g[0]+randf_range(-1,1),randf_range(0.35,1.5),g[2]+randf_range(-1,1))
+			if randf() < 0.3: b.rest = randf_range(1,3)
+		node.position += dir.normalized()*delta*0.9+Vector3(0,sin(b.phase*7.0)*0.6*delta,0)
+		node.rotation.y = lerp_angle(node.rotation.y,atan2(dir.x,dir.z),delta*3)
+	for b in birds:
+		var node: Node3D = b.node
+		b.timer -= delta
+		match b.mode:
+			"idle":
+				b.body.rotation.x = lerpf(b.body.rotation.x,0.0,delta*8)
+				if b.timer <= 0:
+					var r = randf()
+					if r < 0.45:
+						b.mode = "peck"; b.timer = 0.5
+					elif r < 0.9:
+						b.mode = "hop"; b.k = 0.0; b.from = node.position
+						var a = randf()*TAU
+						b.to = node.position+Vector3(cos(a),0,sin(a))*randf_range(0.2,0.45)
+					else:
+						b.mode = "fly"; b.k = 0.0; b.from = node.position
+						var g = data.grass.pick_random()
+						b.to = Vector3(g[0],g[1],g[2])
+			"peck":
+				b.body.rotation.x = 0.7*absf(sin((0.5-b.timer)*PI*4.0))
+				if b.timer <= 0: b.mode = "idle"; b.timer = randf_range(0.4,2.0)
+			"hop":
+				b.k += delta*3.5
+				var k = minf(b.k,1.0)
+				node.position = b.from.lerp(b.to,k)+Vector3(0,sin(k*PI)*0.12,0)
+				var d: Vector3 = b.to-b.from
+				node.rotation.y = atan2(d.x,d.z)
+				if b.k >= 1.0: b.mode = "idle"; b.timer = randf_range(0.3,1.5)
+			"fly":
+				b.k += delta*0.35
+				var k = minf(b.k,1.0)
+				var dist = b.from.distance_to(b.to)
+				node.position = b.from.lerp(b.to,k)+Vector3(0,sin(k*PI)*minf(3.0,dist*0.4),0)
+				var d: Vector3 = b.to-b.from
+				node.rotation.y = atan2(d.x,d.z)
+				b.body.rotation.z = sin(t*30.0)*0.3
+				if b.k >= 1.0: b.mode = "idle"; b.timer = randf_range(0.5,2.0); b.body.rotation.z = 0
+
+func step_strollers(delta: float) -> void:
+	stroll_timer -= delta
+	strollers = strollers.filter(func(s): return is_instance_valid(s))
+	if stroll_timer <= 0 and strollers.size() < 3:
+		stroll_timer = randf_range(5.0,11.0)
+		var lane: Array = lanes.pick_random()
+		var a: Vector3 = lane[0]
+		var b: Vector3 = lane[1]
+		if randf() < 0.5: var tmp = a; a = b; b = tmp
+		var kinds = world.guest_kinds()
+		var kind: String = kinds.pick_random()
+		var model = world.character(kind,"")
+		world.paint_model(model)
+		var actor = GuestActor.new()
+		actor.setup(world,model,kind)
+		actor.stroll = true
+		actor.ground_y = a.y
+		actor.position = a
+		actor.scale = Vector3.ONE*0.92
+		actor.footstep.connect(func(at): if is_instance_valid(world.fx) and weather != "snow": world.fx.dust(at,2))
+		add_child(actor)
+		actor.enter([b],{},0.0)
+		strollers.append(actor)
+
+# ---------------------------------------------------------------- light & weather
+func set_weather(kind: String) -> void:
+	weather = kind
+	weather_amount = 0.0
+
+func set_daytime(v: float) -> void:
+	daytime = clampf(v,0,1)
+
+func apply_light(delta: float) -> void:
+	weather_amount = move_toward(weather_amount,1.0,delta*0.4)
+	var d = daytime
+	# Keyframes: morning, late morning, noon, golden hour, dusk.
+	var keys = [
+		[0.0, Color("ffd7b8"),1.25,-12.0,-60.0,Color("e3d9e6"),Color("ffe7d1"),0.52],
+		[0.25,Color("fff1dc"),1.7,-24.0,-90.0,Color("dbe5e3"),Color("fff4dc"),0.5],
+		[0.5, Color("fff6e8"),1.85,-38.0,-110.0,Color("e2ebe8"),Color("fbf2df"),0.5],
+		[0.75,Color("ffbe7d"),1.45,-16.0,-135.0,Color("f2d2c0"),Color("ffc98f"),0.44],
+		[1.0, Color("7f74d6"),0.22,-6.0,-150.0,Color("55598f"),Color("33406e"),0.26],
+	]
+	var i = 0
+	while i < keys.size()-2 and d > keys[i+1][0]: i += 1
+	var a = keys[i]; var b = keys[i+1]
+	var k = clampf((d-a[0])/(b[0]-a[0]),0,1)
+	var sun_col: Color = a[1].lerp(b[1],k)
+	var energy = lerpf(a[2],b[2],k)
+	var pitch = lerpf(a[3],b[3],k)
+	var yaw = lerpf(a[4],b[4],k)
+	var amb: Color = a[5].lerp(b[5],k)
+	var window: Color = a[6].lerp(b[6],k)
+	var amb_e = lerpf(a[7],b[7],k)
+	var gloom = 0.0 if weather == "sunny" else 0.45*weather_amount
+	if weather == "rain": sun_col = sun_col.lerp(Color("b9c6d6"),gloom); window = window.lerp(Color("9fb0c4"),gloom)
+	if weather == "snow": sun_col = sun_col.lerp(Color("e6eefc"),gloom); window = window.lerp(Color("e8f0fb"),gloom); amb = amb.lerp(Color("e6eef8"),gloom)
+	energy *= 1.0-gloom*0.55
+	world.sun.light_color = sun_col
+	world.sun.light_energy = energy
+	world.sun.rotation_degrees = Vector3(pitch,yaw,0)
+	world.env.ambient_light_color = amb
+	world.env.ambient_light_energy = amb_e+gloom*0.12
+	world.env.background_color = window.darkened(0.35)
+	var wm: ShaderMaterial = world.window_material
+	if wm:
+		var night = clampf((d-0.78)/0.22,0,1)
+		var sky_top = Color("8ec3e6").lerp(Color("f2a07a"),clampf((d-0.6)/0.25,0,1)*(1.0-night)).lerp(Color("1d2552"),night)
+		var sky_h = Color("fde7c4").lerp(Color("ffc58a"),clampf((d-0.6)/0.2,0,1)).lerp(Color("4d4a85"),night)
+		if weather == "rain": sky_top = sky_top.lerp(Color("8d9aab"),gloom*1.6); sky_h = sky_h.lerp(Color("aeb8c4"),gloom*1.6)
+		if weather == "snow": sky_top = sky_top.lerp(Color("cfd9e6"),gloom*1.6); sky_h = sky_h.lerp(Color("eef2f7"),gloom*1.6)
+		wm.set_shader_parameter("sky_top",sky_top)
+		wm.set_shader_parameter("sky_horizon",sky_h)
+		wm.set_shader_parameter("light_tint",sun_col.lerp(Color.WHITE,0.5))
+		wm.set_shader_parameter("brightness",lerpf(1.0,0.45,night))
+		wm.set_shader_parameter("night",night)
+		wm.set_shader_parameter("rain",weather_amount if weather == "rain" else 0.0)
+		wm.set_shader_parameter("snow",weather_amount if weather == "snow" else 0.0)
+	# Colour grade: golden hour warms and saturates, rain mutes, snow brightens.
+	var golden = clampf(1.0-absf(d-0.78)/0.15,0,1)
+	world.env.adjustment_enabled = true
+	world.env.adjustment_saturation = 1.0+0.22*golden-0.25*(gloom if weather == "rain" else 0.0)
+	world.env.adjustment_contrast = 1.0+0.06*golden+0.04*(gloom if weather == "rain" else 0.0)
+	world.env.adjustment_brightness = 1.0-0.25*clampf((d-0.85)/0.15,0,1)-0.14*(gloom if weather == "rain" else 0.0)+0.05*(gloom if weather == "snow" else 0.0)
+	if overlay:
+		overlay.material.set_shader_parameter("rain",weather_amount if weather == "rain" else 0.0)
+		overlay.material.set_shader_parameter("snow",weather_amount if weather == "snow" else 0.0)
+	var night = clampf((d-0.8)/0.2,0,1)
+	for lamp in world.lamp_materials: lamp.set_shader_parameter("lamp",float(lamp.get_meta("base_lamp",0.6))+1.2*night)
+	grass_mat.set_shader_parameter("snow",weather_amount if weather == "snow" else 0.0)
+	grass_mat.set_shader_parameter("wetness",weather_amount if weather == "rain" else 0.0)
+	grass_mat.set_shader_parameter("wind_strength",1.6 if weather == "rain" else 1.0)
+	grass_mat.set_shader_parameter("tint",Vector3(sun_col.r,sun_col.g,sun_col.b)*(0.75+0.25*energy/1.85))
+
+func _process(delta: float) -> void:
+	t += delta
+	apply_light(delta)
+	if not reduced: spawn_ambient(delta)
+	step_drift(delta)
+	step_creatures(delta)
+	step_strollers(delta)
