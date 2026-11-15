@@ -1,36 +1,87 @@
 class_name BakeryOrder
 extends Control
+## Thought bubble above a seated guest. It shows the live 3D dessert, a patience
+## ring that warms from mint to strawberry, and a medal when the order is ready.
 signal pressed
 var texture: Texture2D
 var patience = 100.0
+var shown_patience = 100.0
 var is_ready = false
-var bob = 0.0
+var ready_amount = 0.0
+var t = randf()*10.0
+var appear = 0.0
+var press = 0.0
+var hover = 0.0
+var guest: Node = null
+
+const C = Vector2(41,38)
+const R = 33.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	mouse_entered.connect(func(): hover = 1.0)
+	mouse_exited.connect(func(): hover = 0.0)
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		press = 1.0
 		pressed.emit()
 		accept_event()
 
-func _process(_delta: float) -> void:
+## Called when this bubble belongs to a newly seated guest.
+func replay() -> void:
+	appear = 0.0
+
+func _process(delta: float) -> void:
+	t += delta
+	if visible: appear = minf(1.0,appear+delta*2.6)
+	else: appear = 0.0
+	press = maxf(0.0,press-delta*4.0)
+	shown_patience = lerpf(shown_patience,patience,1.0-exp(-delta*6.0))
+	ready_amount = move_toward(ready_amount,1.0 if is_ready else 0.0,delta*3.0)
 	queue_redraw()
 
+func back_out(x: float) -> float:
+	var c1 = 2.2
+	return 1.0+(c1+1.0)*pow(x-1.0,3)+c1*pow(x-1.0,2)
+
 func _draw() -> void:
-	var s = StyleBoxFlat.new()
-	s.bg_color = Color("fff3d6")
-	s.set_corner_radius_all(27)
-	s.border_color = Color("c6a263")
-	s.set_border_width_all(2)
-	s.shadow_color = Color(0.15,0.12,0.08,0.24)
-	s.shadow_offset = Vector2(0,5)
-	s.shadow_size = 6
-	draw_style_box(s,Rect2(4,2,73,67))
-	draw_colored_polygon(PackedVector2Array([Vector2(32,67),Vector2(46,67),Vector2(38,79)]),Color("fff3d6"))
-	if texture: draw_texture_rect(texture,Rect2(6,-1,69,69),false)
-	var color = Color("91a96d") if patience > 40 else Color("cb885f")
-	draw_arc(Vector2(41,36),37,-PI/2,-PI/2+TAU*patience/100,40,color,3,true)
-	if is_ready:
-		draw_circle(Vector2(70,63),11,Color("597e5d"))
-		draw_polyline(PackedVector2Array([Vector2(65,63),Vector2(69,67),Vector2(76,59)]),Color("fff3d6"),2.5,true)
+	var p = clampf(shown_patience/100.0,0,1)
+	var urgent = p < 0.3
+	var s = back_out(appear)*(1.0-press*0.12)*(1.0+hover*0.06)
+	if urgent: s *= 1.0+sin(t*9.0)*0.03
+	var bob = sin(t*2.4)*3.0
+	var shake = Vector2(sin(t*41.0)*1.6,0) if urgent else Vector2.ZERO
+	draw_set_transform(C+Vector2(0,30)+shake,0,Vector2(s,s))
+	var o = Vector2(0,-30+bob)
+	# Trailing thought dots point at the guest.
+	UIKit.inked_circle(self,o+Vector2(-6,R+8),5.5,UIKit.CREAM,2.5)
+	UIKit.inked_circle(self,o+Vector2(-11,R+19),3.2,UIKit.CREAM,2.2)
+	# Bubble body with a soft drop shadow.
+	draw_circle(o+Vector2(0,5),R+6,Color(0.12,0.06,0.03,0.18))
+	draw_circle(o,R+3.5,UIKit.COCOA)
+	var ring_track = Color("eadcc3")
+	draw_circle(o,R,ring_track)
+	var warm = Color("7ccfaf").lerp(Color("f8c85e"),clampf((0.75-p)/0.35,0,1)).lerp(Color("f36f7f"),clampf((0.4-p)/0.25,0,1))
+	if p > 0.002: draw_arc(o,R-3.5,-PI/2,-PI/2+TAU*p,48,warm,7.0,true)
+	draw_circle(o,R-7.5,UIKit.COCOA)
+	draw_circle(o,R-9.5,UIKit.CREAM)
+	draw_circle(o+Vector2(0,-4),R-13,Color(1,1,1,0.55))
+	if texture: draw_texture_rect(texture,Rect2(o-Vector2(30,31),Vector2(60,60)),false)
+	# Gloss highlight.
+	draw_arc(o,R-12,-PI*0.86,-PI*0.6,10,Color(1,1,1,0.85),3.0,true)
+	if urgent:
+		var drop = o+Vector2(R-2,-R+6)
+		var a = 0.6+0.4*sin(t*8.0)
+		UIKit.inked_circle(self,drop,8.0,Color(1.0,0.45,0.5,a),2.0)
+		draw_string(UIKit.bold(),drop+Vector2(-3.2,5.6),"!",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color(1,1,1,a))
+	if ready_amount > 0.0:
+		var k = back_out(ready_amount)
+		var m = o+Vector2(R-4,R-8)
+		draw_set_transform(C+Vector2(0,30)+shake+m*s,sin(t*3.0)*0.08,Vector2(s,s)*k)
+		draw_circle(Vector2.ZERO,15,Color(1,0.95,0.6,0.35+0.2*sin(t*5)))
+		UIKit.inked_circle(self,Vector2.ZERO,11.5,Color("6cc49a"),2.6)
+		draw_circle(Vector2(0,-3),7,Color(1,1,1,0.25))
+		draw_polyline(PackedVector2Array([Vector2(-5.5,0),Vector2(-1.5,4.5),Vector2(6,-4.5)]),UIKit.WHITE,3.2,true)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)

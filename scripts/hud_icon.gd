@@ -1,49 +1,83 @@
 class_name BakeryIcon
 extends Control
+## Filled, ink-outlined pictograms drawn on a 54px grid and scaled to fit.
 
 var kind = "oven"
-var ink = Color("eddfbd")
+var ink = UIKit.COCOA
+var spin = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _draw() -> void:
-	var c = size/2
-	var w = 2.2
+	var k = minf(size.x,size.y)/54.0
+	draw_set_transform(size*0.5,spin,Vector2(k,k))
+	var w = 2.6
 	match kind:
-		"oven":
-			draw_style_box(outline(),Rect2(c-Vector2(14,13),Vector2(28,27)))
-			draw_line(c+Vector2(-13,-5),c+Vector2(13,-5),ink,w,true)
-			for x in [-8,0,8]: draw_circle(c+Vector2(x,-9),1.5,ink)
-			draw_line(c+Vector2(-7,1),c+Vector2(7,1),ink,w,true)
-		"upgrade":
-			draw_polyline(PackedVector2Array([c+Vector2(-15,-1),c+Vector2(0,-14),c+Vector2(15,-1)]),ink,w,true)
-			draw_polyline(PackedVector2Array([c+Vector2(-11,-2),c+Vector2(-11,13),c+Vector2(11,13),c+Vector2(11,-2)]),ink,w,true)
-			draw_line(c+Vector2(0,7),c+Vector2(0,-3),ink,w,true)
-			draw_line(c+Vector2(-5,2),c+Vector2(5,2),ink,w,true)
-		"gacha":
-			draw_arc(c+Vector2(0,-4),12,0,TAU,32,ink,w,true)
-			draw_line(c+Vector2(-10,-4),c+Vector2(10,-4),ink,w,true)
-			draw_polyline(PackedVector2Array([c+Vector2(-10,5),c+Vector2(-13,15),c+Vector2(13,15),c+Vector2(10,5)]),ink,w,true)
-			draw_circle(c+Vector2(0,10),2.5,ink)
-		"book":
-			draw_polyline(PackedVector2Array([c+Vector2(0,-10),c+Vector2(-14,-13),c+Vector2(-14,10),c+Vector2(0,13),c+Vector2(14,10),c+Vector2(14,-13),c+Vector2(0,-10),c+Vector2(0,13)]),ink,w,true)
 		"settings":
-			for i in range(3):
-				var y = -10+i*10
-				draw_line(c+Vector2(-13,y),c+Vector2(13,y),ink,w,true)
-				draw_circle(c+Vector2(-5 if i%2 == 0 else 6,y),3.5,ink)
+			var teeth = PackedVector2Array()
+			for i in range(48):
+				var a = TAU*i/48.0
+				var r = 17.0 if (i/3)%2 == 0 else 13.0
+				teeth.append(Vector2(cos(a),sin(a))*r)
+			UIKit.inked_polygon(self,teeth,Color("fff2d6"),w)
+			UIKit.inked_circle(self,Vector2.ZERO,6.0,Color("f590a0"),w)
 		"gift":
-			draw_rect(Rect2(c-Vector2(12,4),Vector2(24,18)),ink,false,w)
-			draw_rect(Rect2(c-Vector2(15,9),Vector2(30,6)),ink,false,w)
-			draw_line(c+Vector2(0,-9),c+Vector2(0,14),ink,w,true)
-			draw_arc(c+Vector2(-5,-12),5,0,TAU,16,ink,w,true)
-			draw_arc(c+Vector2(5,-12),5,0,TAU,16,ink,w,true)
+			body(Rect2(-13,-3,26,17),Color("f590a0"),w)
+			body(Rect2(-16,-10,32,8),Color("f7b0bf"),w)
+			draw_rect(Rect2(-2.5,-10,5,24),Color("fff3d8"))
+			draw_arc(Vector2(-6,-13),5,0,TAU,16,ink,w,true)
+			draw_arc(Vector2(6,-13),5,0,TAU,16,ink,w,true)
+		"oven":
+			body(Rect2(-16,-14,32,29),Color("3e8278"),w)
+			body(Rect2(-11,-3,22,13),Color("f8c85e"),w)
+			for x in [-8.0,0.0,8.0]: UIKit.inked_circle(self,Vector2(x,-9),2.0,Color("fff2d6"),1.5)
+		"staff":
+			UIKit.inked_circle(self,Vector2(-8,-10),7,UIKit.WHITE,w)
+			UIKit.inked_circle(self,Vector2(8,-10),7,UIKit.WHITE,w)
+			UIKit.inked_circle(self,Vector2(0,-14),8,UIKit.WHITE,w)
+			body(Rect2(-11,-8,22,16),UIKit.WHITE,w)
+			body(Rect2(-12,6,24,7),Color("f590a0"),w)
+		"decor":
+			var shade = PackedVector2Array([Vector2(-14,-2),Vector2(-8,-16),Vector2(8,-16),Vector2(14,-2)])
+			UIKit.inked_polygon(self,shade,Color("f8c85e"),w)
+			draw_line(Vector2(0,-2),Vector2(0,12),ink,w+1,true)
+			body(Rect2(-9,11,18,5),Color("3e8278"),w)
+			draw_circle(Vector2(0,1),3,Color(1,0.95,0.7))
+		"expansion":
+			UIKit.inked_circle(self,Vector2(0,-6),12,Color("7ccfaf"),w)
+			UIKit.inked_circle(self,Vector2(-8,0),8,Color("7ccfaf"),w)
+			UIKit.inked_circle(self,Vector2(8,0),8,Color("7ccfaf"),w)
+			draw_circle(Vector2(0,-6),10,Color("7ccfaf"))
+			body(Rect2(-2.5,4,5,12),Color("b98a5e"),w)
+			UIKit.inked_circle(self,Vector2(-5,-9),2.6,Color("f590a0"),1.4)
+			UIKit.inked_circle(self,Vector2(6,-4),2.6,Color("fff2d6"),1.4)
+		"lock":
+			draw_arc(Vector2(0,-5),8,PI,TAU,16,ink,w+2.5,true)
+			body(Rect2(-12,-4,24,19),Color("f8c85e"),w)
+			UIKit.inked_circle(self,Vector2(0,4),2.6,UIKit.COCOA,0)
+		"clock":
+			UIKit.inked_circle(self,Vector2.ZERO,15,UIKit.WHITE,w)
+			draw_line(Vector2.ZERO,Vector2(0,-9),ink,w,true)
+			draw_line(Vector2.ZERO,Vector2(7,3),ink,w,true)
+		"upgrade":
+			var roof = PackedVector2Array([Vector2(-17,-1),Vector2(0,-16),Vector2(17,-1)])
+			body(Rect2(-12,-3,24,18),Color("fff2d6"),w)
+			UIKit.inked_polygon(self,roof,Color("f590a0"),w)
+			body(Rect2(-4,4,8,11),Color("3e8278"),w)
+		"gacha":
+			UIKit.inked_circle(self,Vector2(0,-5),13,Color("bfe6d3"),w)
+			for p in [Vector2(-5,-8),Vector2(5,-4),Vector2(-2,0)]: draw_circle(p,3.5,Color("f590a0"))
+			body(Rect2(-12,7,24,9),Color("f590a0"),w)
+		"book":
+			var pages = PackedVector2Array([Vector2(0,-10),Vector2(-15,-13),Vector2(-15,11),Vector2(0,14),Vector2(15,11),Vector2(15,-13)])
+			UIKit.inked_polygon(self,pages,UIKit.WHITE,w)
+			draw_line(Vector2(0,-10),Vector2(0,14),ink,w,true)
+		"close":
+			draw_line(Vector2(-8,-8),Vector2(8,8),UIKit.WHITE,5.5,true)
+			draw_line(Vector2(8,-8),Vector2(-8,8),UIKit.WHITE,5.5,true)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
-func outline() -> StyleBoxFlat:
-	var s = StyleBoxFlat.new()
-	s.bg_color = Color.TRANSPARENT
-	s.border_color = ink
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(4)
-	return s
+func body(rect: Rect2, fill: Color, w: float) -> void:
+	draw_style_box(UIKit.box(ink,4+w),rect.grow(w))
+	draw_style_box(UIKit.box(fill,4),rect)

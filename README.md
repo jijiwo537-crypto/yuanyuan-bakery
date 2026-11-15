@@ -29,6 +29,11 @@ Godot 4.7.2 / GDScript / Metal Mobile。橫式、離線的 3D 甜點店經營遊
 - `scripts/bakery_world.gd`：模型、骨架動畫、導航、客人進出、門、鏡頭及照明。
 - `scripts/main.gd`：遊戲互動、操作提示與功能畫面。
 - `scripts/feedback.gd`：原創合成音效、音樂盒旋律與事件震動節奏。
+- `scripts/ui_kit.gd`：介面共用風格（奶油紙面、可可色描邊、色票、粗體字）與繪製工具。
+- `scripts/candy_button.gd`：有厚度、按下會下沉回彈的糖果按鈕；文字中的 `{coin}`、`{star}`、`{heart}` 會顯示成 3D 圖示。
+- `scripts/icon_studio.gd`：在同一個小 3D 舞台即時渲染金幣、甜星、禮物、愛心與三種甜點圖示（`shaders/icon_toon.gdshader`）。
+- `scripts/hud_widgets.gd`：等級徽章、滾動數字的貨幣條、心願標籤、連續款待橫幅、提示、緞帶標題、開關等 HUD 元件。
+- `scripts/order_bubble.gd`、`hud_meter.gd`、`bake_meter.gd`、`visual_fx.gd`：客人訂單泡泡（耐心環）、糖果進度條、攪拌儀表與彩紙／金幣飛入特效。
 
 存檔在 Godot 的 `user://bakery_v1.json`；Mac 位於 `~/Library/Application Support/Godot/app_userdata/圓圓的甜點店/`。每十秒、重要操作、失去焦點及退出時自動儲存；使用暫存檔替換和上一份備份。抽獎在演出前提交獎勵，避免退出重抽。員工離線收入最多八小時。
 

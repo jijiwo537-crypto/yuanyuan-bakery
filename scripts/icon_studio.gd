@@ -1,0 +1,179 @@
+class_name IconStudio
+extends SubViewport
+## One small 3D stage that renders every HUD icon side by side, so coins, stars,
+## gifts and desserts are real, lit, ink-outlined models that turn in place.
+## Each icon is an AtlasTexture region of this single render target.
+
+const CELL = 192
+const NAMES = ["pudding","strawberry","matcha","coin","star","gift","heart","coin_still","star_still"]
+static var instance: IconStudio
+var spinners: Array[Node3D] = []
+var textures := {}
+var t = 0.0
+var moving = true
+
+static func tex(name: String) -> Texture2D:
+	if instance == null: return null
+	return instance.textures.get(name)
+
+static func recipe(index: int) -> Texture2D:
+	return tex(NAMES[clampi(index,0,2)])
+
+func build(world: BakeryWorld) -> void:
+	instance = self
+	size = Vector2i(CELL*NAMES.size(),CELL)
+	transparent_bg = true
+	own_world_3d = true
+	msaa_3d = Viewport.MSAA_4X
+	render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var root = Node3D.new()
+	add_child(root)
+	var env = WorldEnvironment.new()
+	var e = Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0,0,0,0)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color("fff1da")
+	e.ambient_light_energy = 0.7
+	# Linear keeps the candy colours saturated; AgX would grey them out.
+	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.environment = e
+	root.add_child(env)
+	var light = DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-40,-35,0)
+	light.light_energy = 1.35
+	root.add_child(light)
+	var camera = Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 1.0
+	camera.rotation_degrees.x = -18
+	camera.position = Vector3(0,0.5+sin(deg_to_rad(18))*4.0,cos(deg_to_rad(18))*4.0)
+	root.add_child(camera)
+	BakeryWorld.InkCamera.install(camera,false,1.15)
+	for i in range(NAMES.size()):
+		var holder = Node3D.new()
+		holder.position = Vector3((i-(NAMES.size()-1)*0.5)*1.0,0.5,0)
+		root.add_child(holder)
+		var spin = Node3D.new()
+		holder.add_child(spin)
+		spinners.append(spin)
+		match NAMES[i]:
+			"pudding","strawberry","matcha":
+				var d = world.dessert(spin,Vector3(0,-0.3,0),i,0.98)
+				d.rotation.y = 0.5
+			"coin","coin_still": make_coin(world,spin)
+			"star","star_still": make_star(world,spin)
+			"gift": make_gift(world,spin)
+			"heart": make_heart(world,spin)
+		var atlas = AtlasTexture.new()
+		atlas.atlas = get_texture()
+		atlas.region = Rect2(i*CELL,0,CELL,CELL)
+		textures[NAMES[i]] = atlas
+
+func make_coin(world: BakeryWorld, spin: Node3D) -> void:
+	var face = Node3D.new()
+	face.rotation_degrees.x = 90
+	spin.add_child(face)
+	world.cylinder(face,Vector3.ZERO,0.37,0.1,"ffc93c").material_override = gloss("ffc93c")
+	var rim = world.ring(face,Vector3(0,0.0,0),0.345,"ffe27a")
+	rim.material_override = gloss("ffe27a")
+	rim.scale = Vector3(1,1.4,1)
+	world.cylinder(face,Vector3(0,0.0,0),0.27,0.115,"f7b52c").material_override = gloss("f7b52c")
+	for side in [1,-1]:
+		var mark = Label3D.new()
+		mark.text = "圓"
+		mark.font = UIKit.bold()
+		mark.font_size = 96
+		mark.pixel_size = 0.0036
+		mark.modulate = Color("a8620f")
+		mark.outline_size = 0
+		mark.double_sided = false
+		mark.position = Vector3(0,0,0.062*side)
+		mark.rotation.y = 0.0 if side == 1 else PI
+		spin.add_child(mark)
+
+func make_star(world: BakeryWorld, spin: Node3D) -> void:
+	var rim: Array[Vector3] = []
+	for i in range(10):
+		var r = 0.43 if i%2 == 0 else 0.21
+		var a = -PI/2+i*PI/5
+		rim.append(Vector3(cos(a)*r,-sin(a)*r,0))
+	spin.add_child(pillow(rim,0.17,"ff6f9f"))
+
+func make_gift(world: BakeryWorld, spin: Node3D) -> void:
+	var g = Node3D.new()
+	g.position.y = -0.2
+	g.scale = Vector3.ONE*0.95
+	spin.add_child(g)
+	var parts = [
+		[world.box(g,Vector3(0,0.2,0),Vector3(0.52,0.4,0.52),"f49aae"),"ff8fa8"],
+		[world.box(g,Vector3(0,0.43,0),Vector3(0.6,0.12,0.6),"f7b0bf"),"ffa9bb"],
+		[world.box(g,Vector3(0,0.24,0),Vector3(0.12,0.5,0.535),"fff3d8"),"fff6e2"],
+		[world.box(g,Vector3(0,0.24,0),Vector3(0.535,0.5,0.12),"fff3d8"),"fff6e2"],
+		[world.ball(g,Vector3(0,0.53,0),Vector3.ONE*0.09,"f0b94c"),"ffc93c"],
+	]
+	for side in [-1,1]:
+		var loop = world.ball(g,Vector3(0.11*side,0.56,0),Vector3(0.2,0.16,0.1),"f8c85e")
+		loop.rotation.z = -0.5*side
+		parts.append([loop,"ffd25e"])
+	for entry in parts: entry[0].material_override = gloss(entry[1])
+
+func make_heart(world: BakeryWorld, spin: Node3D) -> void:
+	var outline: Array[Vector3] = []
+	for i in range(40):
+		var t = TAU*i/40.0
+		var x = 16*pow(sin(t),3)
+		var y = 13*cos(t)-5*cos(2*t)-2*cos(3*t)-cos(4*t)
+		outline.append(Vector3(x,y+2.0,0)*0.024)
+	spin.add_child(pillow(outline,0.16,"f7506e"))
+
+## Puffs a closed 2D outline into a faceted, gem-like solid.
+func pillow(outline: Array[Vector3], depth: float, hex: String) -> MeshInstance3D:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var center = Vector3.ZERO
+	for p in outline: center += p
+	center /= outline.size()
+	for side in [1.0,-1.0]:
+		var tip = center+Vector3(0,0,depth*side)
+		for i in range(outline.size()):
+			var a = outline[i]
+			var b = outline[(i+1)%outline.size()]
+			var mid_a = a.lerp(tip,0.45)+Vector3(0,0,depth*0.35*side)
+			var mid_b = b.lerp(tip,0.45)+Vector3(0,0,depth*0.35*side)
+			var tris = [[mid_a,a,b],[mid_a,b,mid_b],[tip,mid_a,mid_b]]
+			for tri in tris:
+				if side > 0:
+					st.add_vertex(tri[0]); st.add_vertex(tri[2]); st.add_vertex(tri[1])
+				else:
+					st.add_vertex(tri[0]); st.add_vertex(tri[1]); st.add_vertex(tri[2])
+	st.generate_normals()
+	var node = MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.material_override = gloss(hex)
+	return node
+
+func gloss(hex: String) -> ShaderMaterial:
+	var m = ShaderMaterial.new()
+	m.shader = preload("res://shaders/icon_toon.gdshader")
+	m.set_shader_parameter("pigment",Color(hex))
+	return m
+
+func _process(delta: float) -> void:
+	if not moving: return
+	t += delta
+	for i in range(spinners.size()):
+		var s = spinners[i]
+		match NAMES[i]:
+			"coin": s.rotation.y = t*2.2
+			"coin_still": s.rotation.y = -0.35+sin(t*1.2)*0.12
+			"star_still": s.rotation.y = sin(t*1.4)*0.2
+			"star":
+				s.rotation.y = sin(t*1.6)*0.6
+				s.rotation.z = sin(t*1.1)*0.12
+			"gift":
+				s.rotation.y = 0.6+sin(t*1.3)*0.35
+			"heart":
+				s.rotation.y = sin(t*1.8)*0.5
+				s.scale = Vector3.ONE*(1.0+0.06*maxf(0,sin(t*5.0)))
+			_: s.rotation.y = t*0.7
