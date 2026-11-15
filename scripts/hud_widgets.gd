@@ -340,6 +340,7 @@ class ComboBanner extends Control:
 ## Day timer: day number, seconds left, and a sun that travels a track
 ## from morning to closing time along the bottom of the plate.
 class DayClock extends Control:
+	var holiday = false
 	var day = 1
 	var left = 60.0
 	var total = 60.0
@@ -353,7 +354,7 @@ class DayClock extends Control:
 		queue_redraw()
 	func _draw() -> void:
 		var w = 250.0
-		var rush = running and left <= 15.0
+		var rush = running and left <= 20.0
 		var face = Color("3e8278") if not rush else Color("e2566f").lerp(Color("f590a0"),0.5+0.5*sin(t*10))
 		var s = 1.0+(0.04*sin(t*10) if rush else 0.0)
 		var plate = Rect2(Vector2(-w*0.5,-34),Vector2(w,68))
@@ -361,9 +362,14 @@ class DayClock extends Control:
 		UIKit.candy(self,plate,22,face,face.darkened(0.35),5,3,0.8)
 		var f = UIKit.bold()
 		var label = "DAY %d" % day
+		if holiday:
+			var tag = Rect2(Vector2(-w*0.5+8,-58),Vector2(64,26))
+			draw_style_box(UIKit.box(UIKit.COCOA,15),tag.grow(2.5))
+			draw_style_box(UIKit.box(Color("f590a0"),13),tag)
+			draw_string(f,tag.position+Vector2(14,20),"假日",HORIZONTAL_ALIGNMENT_LEFT,-1,16,UIKit.WHITE)
 		draw_string_outline(f,Vector2(-w*0.5+20,6),label,HORIZONTAL_ALIGNMENT_LEFT,-1,24,7,UIKit.COCOA)
 		draw_string(f,Vector2(-w*0.5+20,6),label,HORIZONTAL_ALIGNMENT_LEFT,-1,24,UIKit.WHITE)
-		var secs = "%d" % ceili(left) if running else ("準備中" if left > 0 else "打烊")
+		var secs = ("%d:%02d" % [int(ceil(left))/60,int(ceil(left))%60]) if running else ("準備中" if left > 0 else "打烊")
 		var fs = 34 if running else 22
 		var ss = f.get_string_size(secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs)
 		var sp = Vector2(w*0.5-20-ss.x,10)

@@ -350,67 +350,110 @@ func set_weather(kind: String) -> void:
 func set_daytime(v: float) -> void:
 	daytime = clampf(v,0,1)
 
-func apply_light(delta: float) -> void:
-	weather_amount = move_toward(weather_amount,1.0,delta*0.4)
-	var d = daytime
-	# Keyframes: morning, late morning, noon, golden hour, dusk.
-	var keys = [
-		[0.0, Color("ffd7b8"),1.25,-12.0,-60.0,Color("e3d9e6"),Color("ffe7d1"),0.52],
-		[0.25,Color("fff1dc"),1.7,-24.0,-90.0,Color("dbe5e3"),Color("fff4dc"),0.5],
-		[0.5, Color("fff6e8"),1.85,-38.0,-110.0,Color("e2ebe8"),Color("fbf2df"),0.5],
-		[0.75,Color("ffbe7d"),1.45,-16.0,-135.0,Color("f2d2c0"),Color("ffc98f"),0.44],
-		[1.0, Color("7f74d6"),0.22,-6.0,-150.0,Color("55598f"),Color("33406e"),0.26],
-	]
+## Light keyframes across the working day (0 = opening, 1 = closing):
+## [time, sun colour, sun energy, pitch, yaw, ambient colour, ambient energy, sky top, sky horizon]
+const LIGHT_KEYS = [
+	[0.00,Color("ffd9b8"),1.35,-13.0,-97.0, Color("e6dbe4"),0.50,Color("9fc6e8"),Color("ffe2c4")],
+	[0.22,Color("fff2df"),1.75,-26.0,-102.0,Color("dfe7e4"),0.50,Color("8ec3e6"),Color("fdeccf")],
+	[0.45,Color("fff7ea"),1.90,-36.0,-108.0,Color("e2ebe8"),0.50,Color("86bfe6"),Color("fbf0dc")],
+	[0.62,Color("ffe2ac"),1.75,-24.0,-113.0,Color("efe2cd"),0.48,Color("9cc2de"),Color("ffdcaa")],
+	[0.74,Color("ffac66"),1.40,-11.0,-118.0,Color("f3cdb4"),0.44,Color("e9a58c"),Color("ffb26a")],
+	[0.83,Color("ff8a5c"),0.55,-4.0,-122.0, Color("c8b4d8"),0.38,Color("7b7ec6"),Color("f29a86")],
+	[0.91,Color("8c9cf0"),0.10,-1.0,-125.0, Color("7088c8"),0.33,Color("3f4f9a"),Color("7d86c9")],
+	[1.00,Color("5e6cc0"),0.00,0.0,-127.0,  Color("4a5a98"),0.28,Color("1a2456"),Color("33407a")],
+]
+var light_state := {}
+
+func sample_keys(d: float) -> Array:
 	var i = 0
-	while i < keys.size()-2 and d > keys[i+1][0]: i += 1
-	var a = keys[i]; var b = keys[i+1]
+	while i < LIGHT_KEYS.size()-2 and d > LIGHT_KEYS[i+1][0]: i += 1
+	var a = LIGHT_KEYS[i]
+	var b = LIGHT_KEYS[i+1]
 	var k = clampf((d-a[0])/(b[0]-a[0]),0,1)
-	var sun_col: Color = a[1].lerp(b[1],k)
-	var energy = lerpf(a[2],b[2],k)
-	var pitch = lerpf(a[3],b[3],k)
-	var yaw = lerpf(a[4],b[4],k)
-	var amb: Color = a[5].lerp(b[5],k)
-	var window: Color = a[6].lerp(b[6],k)
-	var amb_e = lerpf(a[7],b[7],k)
+	var out = [d]
+	for j in range(1,a.size()):
+		if a[j] is Color: out.append((a[j] as Color).lerp(b[j],k))
+		else: out.append(lerpf(a[j],b[j],k))
+	return out
+
+## Eases every lit value toward the keyframes so the day drifts imperceptibly.
+func eased(key: String, value, delta: float, rate: float = 1.2):
+	if not light_state.has(key): light_state[key] = value
+	var w = 1.0-exp(-delta*rate)
+	light_state[key] = light_state[key].lerp(value,w) if value is Color else lerpf(light_state[key],value,w)
+	return light_state[key]
+
+func apply_light(delta: float) -> void:
+	weather_amount = move_toward(weather_amount,1.0,delta*0.3)
+	var d = daytime
+	var key = sample_keys(d)
+	var sun_col: Color = key[1]
+	var energy: float = key[2]
+	var pitch: float = key[3]
+	var yaw: float = key[4]
+	var amb: Color = key[5]
+	var amb_e: float = key[6]
+	var sky_top: Color = key[7]
+	var sky_h: Color = key[8]
 	var gloom = 0.0 if weather == "sunny" else 0.45*weather_amount
-	if weather == "rain": sun_col = sun_col.lerp(Color("b9c6d6"),gloom); window = window.lerp(Color("9fb0c4"),gloom)
-	if weather == "snow": sun_col = sun_col.lerp(Color("e6eefc"),gloom); window = window.lerp(Color("e8f0fb"),gloom); amb = amb.lerp(Color("e6eef8"),gloom)
+	if weather == "rain":
+		sun_col = sun_col.lerp(Color("b9c6d6"),gloom); sky_top = sky_top.lerp(Color("8d9aab"),gloom*1.4); sky_h = sky_h.lerp(Color("aeb8c4"),gloom*1.4)
+	if weather == "snow":
+		sun_col = sun_col.lerp(Color("e6eefc"),gloom); amb = amb.lerp(Color("e6eef8"),gloom*0.6); sky_top = sky_top.lerp(Color("cfd9e6"),gloom*1.4); sky_h = sky_h.lerp(Color("eef2f7"),gloom*1.4)
 	energy *= 1.0-gloom*0.55
+	sun_col = eased("sun_col",sun_col,delta)
+	energy = eased("energy",energy,delta)
+	pitch = eased("pitch",pitch,delta)
+	yaw = eased("yaw",yaw,delta)
+	amb = eased("amb",amb,delta)
+	amb_e = eased("amb_e",amb_e,delta)
+	sky_top = eased("sky_top",sky_top,delta)
+	sky_h = eased("sky_h",sky_h,delta)
 	world.sun.light_color = sun_col
 	world.sun.light_energy = energy
+	world.sun.visible = energy > 0.01
 	world.sun.rotation_degrees = Vector3(pitch,yaw,0)
 	world.env.ambient_light_color = amb
 	world.env.ambient_light_energy = amb_e+gloom*0.12
-	world.env.background_color = window.darkened(0.35)
+	world.env.background_color = sky_h.lerp(sky_top,0.5).darkened(0.3)
+	# Window beams use the sun's real direction, colour and height.
+	if world.atmosphere:
+		var dir = -Basis.from_euler(Vector3(deg_to_rad(pitch),deg_to_rad(yaw),0)).z
+		var along = maxf(0.05,dir.x)
+		world.atmosphere.set_shader_parameter("sun_slope",Vector2(dir.z/along,-dir.y/along))
+		var beam = smoothstep(-2.5,-10.0,pitch)*clampf(energy/1.9,0,1)*(1.0-gloom*1.6)
+		world.atmosphere.set_shader_parameter("sun_strength",clampf(beam,0,1))
+		var tint = sun_col*1.5
+		world.atmosphere.set_shader_parameter("sun_tint",Vector3(tint.r,tint.g,tint.b))
+	var night = smoothstep(0.8,1.0,d)
 	var wm: ShaderMaterial = world.window_material
 	if wm:
-		var night = clampf((d-0.78)/0.22,0,1)
-		var sky_top = Color("8ec3e6").lerp(Color("f2a07a"),clampf((d-0.6)/0.25,0,1)*(1.0-night)).lerp(Color("1d2552"),night)
-		var sky_h = Color("fde7c4").lerp(Color("ffc58a"),clampf((d-0.6)/0.2,0,1)).lerp(Color("4d4a85"),night)
-		if weather == "rain": sky_top = sky_top.lerp(Color("8d9aab"),gloom*1.6); sky_h = sky_h.lerp(Color("aeb8c4"),gloom*1.6)
-		if weather == "snow": sky_top = sky_top.lerp(Color("cfd9e6"),gloom*1.6); sky_h = sky_h.lerp(Color("eef2f7"),gloom*1.6)
 		wm.set_shader_parameter("sky_top",sky_top)
 		wm.set_shader_parameter("sky_horizon",sky_h)
-		wm.set_shader_parameter("light_tint",sun_col.lerp(Color.WHITE,0.5))
-		wm.set_shader_parameter("brightness",lerpf(1.0,0.45,night))
+		wm.set_shader_parameter("lawn",Color("82b85a").lerp(Color("3d4f6e"),night*0.85).lerp(Color("c98a52"),smoothstep(0.66,0.8,d)*(1.0-night)*0.35))
+		wm.set_shader_parameter("light_tint",sun_col.lerp(Color.WHITE,0.4).lerp(Color("8a9ae0"),night))
+		wm.set_shader_parameter("brightness",lerpf(1.0,0.5,night))
 		wm.set_shader_parameter("night",night)
 		wm.set_shader_parameter("rain",weather_amount if weather == "rain" else 0.0)
 		wm.set_shader_parameter("snow",weather_amount if weather == "snow" else 0.0)
-	# Colour grade: golden hour warms and saturates, rain mutes, snow brightens.
-	var golden = clampf(1.0-absf(d-0.78)/0.15,0,1)
+	# Colour grade: golden afternoon warms, blue hour cools, rain mutes.
+	var golden = smoothstep(0.58,0.74,d)*(1.0-smoothstep(0.8,0.9,d))
+	var blue = smoothstep(0.82,0.95,d)
 	world.env.adjustment_enabled = true
-	world.env.adjustment_saturation = 1.0+0.22*golden-0.25*(gloom if weather == "rain" else 0.0)
-	world.env.adjustment_contrast = 1.0+0.06*golden+0.04*(gloom if weather == "rain" else 0.0)
-	world.env.adjustment_brightness = 1.0-0.25*clampf((d-0.85)/0.15,0,1)-0.14*(gloom if weather == "rain" else 0.0)+0.05*(gloom if weather == "snow" else 0.0)
+	world.env.adjustment_saturation = eased("sat",1.0+0.2*golden+0.08*blue-0.25*(gloom if weather == "rain" else 0.0),delta)
+	world.env.adjustment_contrast = eased("con",1.0+0.05*golden+0.05*blue,delta)
+	world.env.adjustment_brightness = eased("bri",1.0-0.2*blue-0.12*(gloom if weather == "rain" else 0.0)+0.05*(gloom if weather == "snow" else 0.0),delta)
 	if overlay:
 		overlay.material.set_shader_parameter("rain",weather_amount if weather == "rain" else 0.0)
 		overlay.material.set_shader_parameter("snow",weather_amount if weather == "snow" else 0.0)
-	var night = clampf((d-0.8)/0.2,0,1)
-	for lamp in world.lamp_materials: lamp.set_shader_parameter("lamp",float(lamp.get_meta("base_lamp",0.6))+1.2*night)
+	# Evening: lots of small warm lights instead of the big pendants.
+	if world.ambience: world.ambience.set_level(smoothstep(0.7,0.92,d)+(0.35*gloom if weather == "rain" else 0.0))
+	for lamp in world.lamp_materials: lamp.set_shader_parameter("lamp",float(lamp.get_meta("base_lamp",0.6))*(1.0-0.5*blue))
 	grass_mat.set_shader_parameter("snow",weather_amount if weather == "snow" else 0.0)
 	grass_mat.set_shader_parameter("wetness",weather_amount if weather == "rain" else 0.0)
 	grass_mat.set_shader_parameter("wind_strength",1.6 if weather == "rain" else 1.0)
-	grass_mat.set_shader_parameter("tint",Vector3(sun_col.r,sun_col.g,sun_col.b)*(0.75+0.25*energy/1.85))
+	var gt = sun_col.lerp(amb,0.5+0.5*night)
+	grass_mat.set_shader_parameter("tint",Vector3(gt.r,gt.g,gt.b)*(0.55+0.45*clampf(energy/1.85,0,1)))
 
 func _process(delta: float) -> void:
 	t += delta

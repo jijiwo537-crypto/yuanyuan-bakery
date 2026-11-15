@@ -5,6 +5,11 @@ uniform bool sunlight_enabled = true;
 uniform float moving = 1.0;
 uniform float stroke_pixels = 1.24;
 uniform vec4 ink : source_color = vec4(.115,.081,.114,1.);
+// Window light follows the real sun: its slope through the glass, colour and
+// strength are fed in every frame, so beams lengthen, warm and fade at dusk.
+uniform float sun_strength = 1.0;
+uniform vec3 sun_tint = vec3(1.48,1.04,.48);
+uniform vec2 sun_slope = vec2(.33,.385);
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
 // For a perspective plane, device depth is affine across screen space. The
 // second difference thus picks object boundaries while leaving broad slopes clean.
@@ -21,7 +26,7 @@ float aperture(vec2 p,vec2 half_size,float feather){
 float window_light(vec3 p,float time){
     float run=p.x+7.08;
     if(run < 0. || run>10.4) return 0.;
-    vec2 pane = vec2(p.z-.33*run,p.y+.385*run);
+    vec2 pane = vec2(p.z-sun_slope.x*run,p.y+sun_slope.y*run);
     float middle=abs(pane.x+4.)<abs(pane.x+1.1) ? -4. : -1.1;
     vec2 q=pane-vec2(middle,2.05);
     float softness=.055+.027*run;
@@ -36,7 +41,7 @@ void fragment(){
     vec2 dy=vec2(0.,stroke_pixels/VIEWPORT_SIZE.y);
     float contour=max(max(cut(uv,dx,depth),cut(uv,dy,depth)),.75*max(cut(uv,(dx+dy)*.73,depth),cut(uv,(dx-dy)*.73,depth)));
     float haze=0.;
-    if(sunlight_enabled && depth>.00001){
+    if(sunlight_enabled && sun_strength>.001 && depth>.00001){
         vec4 h=INV_PROJECTION_MATRIX*vec4(uv*2.-1.,depth,1.);
         vec3 surface=(INV_VIEW_MATRIX*vec4(h.xyz/h.w,1.)).xyz;
         vec3 eye=INV_VIEW_MATRIX[3].xyz;
@@ -58,9 +63,9 @@ void fragment(){
         }
         haze+=window_light(surface,clock)*.23;
     }
-    haze=clamp(haze,0.,.54);
+    haze=clamp(haze*sun_strength,0.,.54);
     float line=contour*.86;
     float opacity=line+haze*(1.-line);
-    ALBEDO=mix(vec3(1.48,1.04,.48),ink.rgb,line/max(opacity,.0001));
+    ALBEDO=mix(sun_tint,ink.rgb,line/max(opacity,.0001));
     ALPHA=opacity;
 }

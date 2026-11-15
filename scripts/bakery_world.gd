@@ -59,6 +59,7 @@ var env: Environment
 var window_material: ShaderMaterial
 var lamp_materials: Array = []
 var outdoor: Outdoor
+var ambience: Ambience
 var step_timer = 0.0
 var nav_origin = Vector2.ZERO
 var nav_cell = 0.15
@@ -413,6 +414,9 @@ func build_room() -> void:
 	fx = WorldFX.new()
 	add_child(fx)
 	build_upgrade_props()
+	ambience = Ambience.new()
+	add_child(ambience)
+	ambience.build(self)
 	outdoor = Outdoor.new()
 	add_child(outdoor)
 	outdoor.build(self)

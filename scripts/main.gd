@@ -66,7 +66,7 @@ var shop_badges := {}
 const SHOP_TITLES = {"whisk":"打蛋器","oven":"奶油烤箱","piping":"擠花袋","decor":"溫暖佈置","staff":"小幫手","expansion":"花園座位"}
 var gacha_ui: Control
 var day_time = 0.0
-const DAY_LENGTH = 60.0
+var day_length = 120.0
 var day_stats = {}
 var cooking_slot = -1
 var cooking_recipe = 0
@@ -477,7 +477,7 @@ func manager_arrived(action: String, index: int) -> void:
 			var result = state.deliver(index)
 			if not result.is_empty():
 				if is_instance_valid(guest): guest.set_meta("served",dish)
-				if day_running and DAY_LENGTH-day_time <= 15.0: state.data.coins += int(result.coins*0.5)
+				if day_running and day_length-day_time <= 20.0: state.data.coins += int(result.coins*0.5)
 				var gained = int(state.data.coins)-before_coins
 				var from = world_to_ui((guest.global_position if is_instance_valid(guest) else Vector3.ZERO)+Vector3(0,1.2,0))
 				served_fx(guest,from,result,gained)
@@ -1088,9 +1088,9 @@ func _process(delta: float) -> void:
 	boost_cooldown = maxf(0,boost_cooldown-delta)
 	if day_running:
 		day_time += delta
-		world.outdoor.set_daytime(day_time/DAY_LENGTH)
-		day_clock.left = maxf(0,DAY_LENGTH-day_time)
-		if day_time >= DAY_LENGTH: end_day()
+		world.outdoor.set_daytime(day_time/day_length)
+		day_clock.left = maxf(0,day_length-day_time)
+		if day_time >= day_length: end_day()
 	if day_running and not modal.visible:
 		# Patience only runs once the guest has sat down.
 		for i in range(mini(world.people.size(),state.data.patience.size())):
@@ -1190,12 +1190,18 @@ func show_day_start() -> void:
 	world.outdoor.set_daytime(0.0)
 	day_clock.day = int(state.data.day)
 	day_clock.running = false
-	day_clock.left = DAY_LENGTH
+	day_clock.left = day_length
 	var roll = state.rng.randf()
 	today_weather = "sunny" if roll < 0.6 or int(state.data.day) == 1 else ("rain" if roll < 0.8 else "snow")
 	world.outdoor.set_weather(today_weather)
-	var p = new_sheet("第 %d 天" % int(state.data.day),"今天是%s。賺到目標金幣就能拿到星星！" % WEATHER_NAMES[today_weather],520,600,true)
-	var goals = state.day_goals()
+	var holiday = state.is_holiday()
+	day_length = 180.0 if holiday else 120.0
+	day_clock.total = day_length
+	day_clock.left = day_length
+	day_clock.holiday = holiday
+	var weekday = ["週一","週二","週三","週四","週五","週六","週日"][(int(state.data.day)-1)%7]
+	var p = new_sheet("第 %d 天 · %s" % [int(state.data.day),weekday],("假日營業 3 分鐘，客人特別多！" if holiday else "營業 2 分鐘。")+"今天是%s。" % WEATHER_NAMES[today_weather],520,600,true)
+	var goals = state.day_goals(day_length)
 	for i in range(3):
 		var c = card(p,Rect2(40+i*180,110,160,170))
 		var stars = HUD.Pips.new()
@@ -1215,7 +1221,7 @@ func start_day() -> void:
 	day_running = true
 	day_time = 0.0
 	day_stats = {"earned":0,"served":0,"tips":0,"best":0,"perfect":0,"hearts":0}
-	goal_bar.reset(state.day_goals())
+	goal_bar.reset(state.day_goals(day_length))
 	day_clock.running = true
 	state.patience_rate = 100.0/24.0
 	state.data.combo = 0
@@ -1238,7 +1244,7 @@ func end_day() -> void:
 	pending_slot = -1
 	world.close_shop()
 	var stars = 0
-	for g in state.day_goals():
+	for g in state.day_goals(day_length):
 		if int(day_stats.get("earned",0)) >= g: stars += 1
 	day_stats.stars = stars
 	if stars == 3: state.data.three_stars = int(state.data.get("three_stars",0))+1

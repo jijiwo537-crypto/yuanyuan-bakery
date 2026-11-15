@@ -2,8 +2,8 @@ class_name GuestActor
 extends Node3D
 ## A guest with a small story: walk in, pull out a chair, hop up, tuck in,
 ## enjoy, then hop down and leave. All motion is procedural on `body` so the
-## static plush models still feel alive (hop gait for birds and frogs, waddle
-## for cats), with dust puffs on every footfall.
+## static plush models still feel alive: everyone strides on two feet, with
+## dust puffs on every footfall.
 
 signal footstep(pos: Vector3)
 signal done_eating(actor: GuestActor)
@@ -25,6 +25,50 @@ var leaving = false
 var last_contact = false
 var moving_amount = 0.0
 var stroll = false
+var step_rate = 4.6
+var leg_mats: Array = []
+
+## Swap each surface to the striding variant of the storybook shader.
+func setup_legs() -> void:
+	var walk_shader = preload("res://shaders/storybook_walk.gdshader")
+	var lowest = INF
+	var highest = -INF
+	for m in body.find_children("*","MeshInstance3D",true,false):
+		var a = m.get_aabb()
+		lowest = minf(lowest,a.position.y)
+		highest = maxf(highest,a.end.y)
+	var height = maxf(0.3,highest-lowest)
+	for m in body.find_children("*","MeshInstance3D",true,false):
+		for i in m.mesh.get_surface_count():
+			var src = m.get_surface_override_material(i)
+			if not src is ShaderMaterial: continue
+			var mat = ShaderMaterial.new()
+			mat.shader = walk_shader
+			for key in ["pigment","painted_vertices","glaze","nap","lamp"]:
+				var v = src.get_shader_parameter(key)
+				if v != null: mat.set_shader_parameter(key,v)
+			mat.set_shader_parameter("ground",lowest-m.position.y)
+			mat.set_shader_parameter("leg_height",height*0.24)
+			mat.set_shader_parameter("stride",height*0.075)
+			mat.set_shader_parameter("lift",height*0.05)
+			m.set_surface_override_material(i,mat)
+			leg_mats.append(mat)
+
+var feet: Array = []
+
+## Models built from parts (橘子) have real feet nodes to swing.
+func find_feet() -> void:
+	for m in body.find_children("Foot*","Node3D",true,false):
+		feet.append([m,m.position])
+
+func set_legs(phase_value: float, amount: float) -> void:
+	for f in feet:
+		var side = signf(f[1].x)
+		var sw = sin(phase_value)*side*amount
+		f[0].position = f[1]+Vector3(0,maxf(0,cos(phase_value)*side)*0.06*amount,sw*0.09)
+	for mat in leg_mats:
+		mat.set_shader_parameter("walk_phase",phase_value)
+		mat.set_shader_parameter("walk_amount",amount)
 var meal: Node3D
 var meal_time = 0.0
 const MEAL_LENGTH = 9.0
@@ -34,8 +78,12 @@ func setup(w: BakeryWorld, model: Node3D, kind: String) -> void:
 	world = w
 	body = model
 	add_child(body)
-	gait = "hop" if kind in ["riceball","laide"] else "waddle"
-	speed = 1.5 if gait == "hop" else 1.7
+	# Everyone walks on two feet; birds and frogs take quicker, shorter steps.
+	gait = "walk"
+	speed = 1.55 if kind in ["riceball","laide"] else 1.7
+	step_rate = 5.6 if kind in ["riceball","laide"] else 4.6
+	if kind in ["riceball","laide"]: setup_legs()
+	else: find_feet()
 	t = randf()*10.0
 
 func enter(path: Array, seat: Dictionary, wait: float) -> void:
@@ -197,6 +245,7 @@ func hop(delta: float) -> void:
 func walk(delta: float) -> void:
 	if route.is_empty():
 		moving_amount = move_toward(moving_amount,0,delta*5)
+		set_legs(phase,0.0)
 		if state == "exit" or stroll:
 			queue_free()
 			return
@@ -214,50 +263,30 @@ func walk(delta: float) -> void:
 		return
 	moving_amount = move_toward(moving_amount,1,delta*4)
 	var step = speed*delta
-	if gait == "hop":
-		# Hoppers only travel while airborne.
-		var s = fposmod(phase,1.0)
-		step *= 1.9 if s < 0.62 else 0.0
 	position += dir.normalized()*minf(step,dir.length())
 	position.y = ground_y
 	face(dir,delta,10)
 	if not stroll and position.distance_to(Vector3(-7.1,0.12,3.75)) < 1.6: world.door_open_request = true
 	pose_walk(delta)
 
+## Two-legged stride: legs swing (shader), body bobs twice per cycle,
+## sways side to side and leans into the walk.
 func pose_walk(delta: float) -> void:
-	if gait == "hop":
-		phase += delta*2.1
-		var s = fposmod(phase,1.0)
-		var contact = s >= 0.62
-		if s < 0.62:
-			var k = s/0.62
-			body.position = Vector3(0,sin(k*PI)*0.2,0)
-			var st = sin(k*PI)
-			body.scale = Vector3(1.0-0.07*st,1.0+0.12*st,1.0-0.07*st)
-			body.rotation.x = lerpf(-0.18,0.12,k)
-		else:
-			var k = (s-0.62)/0.38
-			body.position = Vector3.ZERO
-			var sq = sin(k*PI)
-			body.scale = Vector3(1.0+0.12*sq,1.0-0.16*sq,1.0+0.12*sq)
-			body.rotation.x = lerpf(0.12,-0.05,k)
-		body.rotation.z = 0
-		if contact and not last_contact: footstep.emit(global_position)
-		last_contact = contact
-	else:
-		phase += delta*speed*4.4
-		var s = sin(phase*PI)
-		body.position = Vector3(0,absf(s)*0.07,0)
-		body.rotation.z = s*0.13
-		body.rotation.x = 0.07
-		body.rotation.y = s*0.06
-		var bob = cos(phase*TAU)
-		body.scale = Vector3(1.0-0.03*bob,1.0+0.05*bob,1.0-0.03*bob)
-		var contact = absf(s) < 0.15
-		if contact and not last_contact: footstep.emit(global_position)
-		last_contact = contact
+	phase += delta*step_rate
+	var cyc = phase
+	set_legs(cyc,1.0)
+	var bob = absf(sin(cyc))
+	body.position = Vector3(0,bob*0.035,0)
+	body.rotation.z = sin(cyc)*0.07
+	body.rotation.x = 0.06
+	body.rotation.y = sin(cyc)*0.05
+	body.scale = Vector3(1.0+0.015*bob,1.0-0.025*bob,1.0+0.015*bob)
+	var contact = bob < 0.2
+	if contact and not last_contact: footstep.emit(global_position)
+	last_contact = contact
 
 func pose_idle(delta: float, amount: float) -> void:
+	if not leg_mats.is_empty() and moving_amount <= 0.01: set_legs(0.0,0.0)
 	var breathe = sin(t*2.2)*0.025*amount
 	var jump = happy*absf(sin(t*14.0))*0.16
 	body.position = body.position.lerp(Vector3(0,jump,0),1-exp(-delta*12))

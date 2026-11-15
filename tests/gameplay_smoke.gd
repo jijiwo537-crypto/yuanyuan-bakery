@@ -68,7 +68,7 @@ func run() -> void:
 		if game.state.data.served > 1: break
 	check(saw_bake and game.state.data.served == 2,"empty inventory triggers hands-on baking and delivery")
 	check(game.state.data.coins > 300,"service and perfect baking generate income")
-	game.day_time = 59.9
+	game.day_time = game.day_length - 0.1
 	await create_timer(0.5).timeout
 	check(not game.day_running and game.world.closed,"day closes after sixty seconds")
 	check(int(game.state.data.day) == 2,"closing advances to the next day")
