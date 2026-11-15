@@ -1,0 +1,68 @@
+class_name MiniHelper
+extends Node3D
+## A small Yuanyuan who works on their own: bakes simple desserts (no
+## mini-game, so no tips), carries them to guests, and wipes used tables.
+## The shop logic in main.gd hands out jobs; this node walks and animates.
+
+signal arrived(helper: MiniHelper)
+var world: BakeryWorld
+var animator: AnimationPlayer
+var route: Array = []
+var job := {}
+var busy_timer = 0.0
+var carry: Node3D
+var speed = 1.7
+var current = ""
+
+func setup(w: BakeryWorld, index: int) -> void:
+	world = w
+	var model = load("res://assets/models/yuanyuan_mobile.glb").instantiate()
+	model.scale = Vector3.ONE*0.46
+	add_child(model)
+	w.paint_model(model)
+	animator = model.find_child("AnimationPlayer",true,false)
+	if animator:
+		for clip in animator.get_animation_list(): animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	w.add_contact_shadow(self,Vector2(0.55,0.5))
+	position = Vector3(-4.2+index*0.6,0.12,-2.6)
+	carry = Node3D.new()
+	carry.position = Vector3(0,0.95,0)
+	add_child(carry)
+	play("idle")
+
+func play(clip: String) -> void:
+	if animator and current != clip and animator.has_animation(clip):
+		animator.play(clip,0.2)
+		current = clip
+
+func idle() -> bool:
+	return job.is_empty()
+
+func go(target: Vector3) -> void:
+	route = world.npc_route(position,target)
+	route.append(target)
+
+func hold(recipe: int) -> void:
+	for c in carry.get_children(): c.queue_free()
+	if recipe >= 0: world.dessert(carry,Vector3.ZERO,recipe,0.32)
+
+func _process(delta: float) -> void:
+	if busy_timer > 0:
+		busy_timer -= delta
+		if busy_timer <= 0: arrived.emit(self)
+		return
+	if route.is_empty():
+		if not job.is_empty() and job.get("moving",false):
+			job.moving = false
+			arrived.emit(self)
+		elif job.is_empty(): play("idle")
+		return
+	var goal: Vector3 = route[0]
+	var dir = goal-position
+	dir.y = 0
+	if dir.length() < 0.08:
+		route.pop_front()
+		return
+	position += dir.normalized()*minf(speed*delta,dir.length())
+	rotation.y = lerp_angle(rotation.y,atan2(dir.x,dir.z),1-exp(-delta*10))
+	play("walk")

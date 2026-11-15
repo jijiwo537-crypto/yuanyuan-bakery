@@ -28,6 +28,9 @@ var perfects = 0
 var done = false
 var recipe_color = Color("f8c85e")
 var intro = 0.0
+## A step only listens after its short "ready" beat and once any finger still
+## down from the previous step has lifted, so fast whisking never spills over.
+var armed = false
 var splash: Array = []
 var shake = 0.0
 
@@ -53,6 +56,7 @@ func begin_step() -> void:
 	holding = false
 	needle = 0.0
 	intro = 1.0
+	armed = false
 	need = maxi(4,9-int(tools.get("whisk",0)))
 
 func current() -> String:
@@ -66,10 +70,18 @@ func band() -> Vector2:
 	return Vector2(0.72-w*0.5,0.72+w*0.5)
 
 func _gui_input(event: InputEvent) -> void:
-	if done or intro > 0.55: return
 	var press = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
 	if not press: return
 	accept_event()
+	if done or intro > 0.0:
+		return
+	if not event.pressed:
+		if not armed:
+			armed = true
+			return
+	elif not armed:
+		if current() == "whisk": armed = true
+		else: return
 	match current():
 		"whisk":
 			if event.pressed:
@@ -131,7 +143,8 @@ func grade(g: int) -> void:
 func _process(delta: float) -> void:
 	if not visible: return
 	t += delta
-	intro = maxf(0,intro-delta*2.2)
+	intro = maxf(0,intro-delta*1.15)
+	if intro <= 0.0 and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): armed = true
 	verdict_t = maxf(0,verdict_t-delta*1.4)
 	shake = maxf(0,shake-delta*6)
 	for s in splash:
@@ -139,7 +152,7 @@ func _process(delta: float) -> void:
 		s.v.y += 600*delta
 		s.life -= delta
 	splash = splash.filter(func(s): return s.life > 0)
-	if not done and intro <= 0.55:
+	if not done and intro <= 0.0:
 		st += delta
 		match current():
 			"whisk":
@@ -253,6 +266,15 @@ func _draw() -> void:
 		draw_string_outline(f,Vector2(-vs.x*0.5,fs*0.35),verdict,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,12,Color(UIKit.COCOA,col.a))
 		draw_string(f,Vector2(-vs.x*0.5,fs*0.35),verdict,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,col)
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+	if intro > 0.0 and not done:
+		var c2 = Vector2(size.x*0.5,size.y*0.56)
+		draw_circle(c2,58,Color(1,0.98,0.94,0.85))
+		draw_arc(c2,52,-PI/2,-PI/2+TAU*intro,40,Color("f8c85e"),8,true)
+		var rd = "準備…"
+		var rs = f.get_string_size(rd,HORIZONTAL_ALIGNMENT_LEFT,-1,26)
+		draw_string_outline(f,c2+Vector2(-rs.x*0.5,10),rd,HORIZONTAL_ALIGNMENT_LEFT,-1,26,8,UIKit.CREAM)
+		draw_string(f,c2+Vector2(-rs.x*0.5,10),rd,HORIZONTAL_ALIGNMENT_LEFT,-1,26,UIKit.TEXT)
 
 func meter(rect: Rect2, k: float, color: Color, time_left: float) -> void:
 	draw_style_box(UIKit.box(UIKit.COCOA,rect.size.y*0.5+3),rect.grow(3))

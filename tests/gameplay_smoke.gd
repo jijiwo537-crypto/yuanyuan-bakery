@@ -62,7 +62,7 @@ func run() -> void:
 	for frame in range(300):
 		await create_timer(.1).timeout
 		game.day_time = 0.0
-		if game.minigame.visible and not game.minigame.done and game.minigame.intro <= 0.55:
+		if game.minigame.visible and not game.minigame.done and game.minigame.intro <= 0.0:
 			saw_bake = true
 			game.minigame.resolve(true,true)
 		if game.state.data.served > 1: break
@@ -70,7 +70,7 @@ func run() -> void:
 	check(game.state.data.coins > 300,"service and perfect baking generate income")
 	game.day_time = game.day_length - 0.1
 	await create_timer(0.5).timeout
-	check(not game.day_running and game.world.closed,"day closes after sixty seconds")
+	check(not game.day_running and game.world.closed,"day closes at closing time")
 	check(int(game.state.data.day) == 2,"closing advances to the next day")
 	game.close_sheet()
 	await RenderingServer.frame_post_draw

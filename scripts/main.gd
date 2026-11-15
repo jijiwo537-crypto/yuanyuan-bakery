@@ -63,7 +63,7 @@ var achievement_banner: HUD.AchievementBanner
 var clean_badges := {}
 var shop_ui: Control
 var shop_badges := {}
-const SHOP_TITLES = {"whisk":"打蛋器","oven":"奶油烤箱","piping":"擠花袋","decor":"溫暖佈置","staff":"小幫手","expansion":"花園座位"}
+const SHOP_TITLES = {"whisk":"打蛋器","oven":"奶油烤箱","piping":"擠花袋","decor":"溫暖佈置","minis":"小圓圓員工","expansion":"花園座位"}
 var gacha_ui: Control
 var day_time = 0.0
 var day_length = 120.0
@@ -388,7 +388,7 @@ func refresh() -> void:
 func place_pins() -> void:
 	for i in range(pins.size()):
 		var b: BakeryOrder = pins[i]
-		if i < world.people.size():
+		if i < world.people.size() and is_instance_valid(world.people[i]):
 			var person = world.people[i]
 			if b.guest != person:
 				b.guest = person
@@ -442,8 +442,9 @@ func reward_fly(pill: HUD.CurrencyPill, icon: String, from: Vector2, amount: int
 		else: pill.wiggle = 0.5)
 
 func request_order(slot: int) -> void:
-	if slot < 0 or slot >= state.data.orders.size(): return
-	if slot < world.people.size() and not world.people[slot].get_meta("seated",false): toast("客人正在入座，稍等一下喔"); return
+	if slot < 0 or slot >= state.data.orders.size() or int(state.data.guests[slot]) < 0: return
+	if slot >= world.people.size() or not is_instance_valid(world.people[slot]): return
+	if not world.people[slot].get_meta("seated",false): return
 	if is_instance_valid(conversation): conversation.queue_free()
 	pending_slot = slot
 	var recipe_index = int(state.data.orders[slot])
@@ -1046,6 +1047,7 @@ func world_tap(kind: String, index: int) -> void:
 
 func show_guest(index: int) -> void:
 	if is_instance_valid(conversation): conversation.queue_free()
+	if int(state.data.guests[index]) < 0: return
 	var who = state.catalog.characters[int(state.data.guests[index])]
 	conversation = panel(ui,Rect2(445,654,710,140),26,true)
 	var tag = HUD.Ribbon.new()
@@ -1078,7 +1080,7 @@ func scene_input(event: InputEvent) -> void:
 		if dragging: world.target_orbit = clampf(world.target_orbit-event.relative.x*0.003,-0.5,0.48)
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP: world.zoom = maxf(10.8,world.zoom-0.3)
-		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN: world.zoom = minf(16.8,world.zoom+0.3)
+		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN: world.zoom = minf(19.5,world.zoom+0.3)
 
 func toast(text: String) -> void:
 	toast_box.show_text(text)
@@ -1111,23 +1113,9 @@ func _process(delta: float) -> void:
 			waiting_for_bake = false
 			world.walk_to(Vector3(2.9,0.12,0.07),"prepare",pending_slot)
 	auto_timer += delta
-	if state.data.staff and day_running and auto_timer >= 1.4:
+	if day_running and auto_timer >= 0.4:
 		auto_timer = 0
-		for i in range(state.data.orders.size()):
-			if i == pending_slot: continue
-			var dish = int(state.data.orders[i])
-			if not state.serve(i).is_empty():
-				if i < world.people.size() and is_instance_valid(world.people[i]): world.people[i].set_meta("served",dish)
-				world.release_guest(i); refresh(); break
-		if not world.dirty_plates.is_empty() and randf() < 0.35:
-			var chair = world.dirty_plates[0]
-			if world.clean_plate(chair.index): gain_xp(3,world_to_ui(chair.home+Vector3(0,1.2,0)))
-		if state.data.job.is_empty():
-			for index in state.data.orders:
-				if int(state.data.stock[int(index)]) < 2:
-					state.bake(int(index))
-					world.sync(state)
-					break
+		dispatch_minis()
 	update_job()
 	var job_visible = not state.data.job.is_empty() and not modal.visible
 	if job_visible and not job_box.visible: UIKit.pop_in(job_box,0.0,0.5)
@@ -1226,7 +1214,7 @@ func start_day() -> void:
 	state.patience_rate = 100.0/24.0
 	state.data.combo = 0
 	state.data.combo_remaining = 0.0
-	for i in range(state.data.patience.size()): state.data.patience[i] = 100.0
+	state.begin_day()
 	world.open_shop()
 	feedback.fanfare()
 	fx.float_text(Vector2(800,330),"OPEN!",GOLD,72)
@@ -1399,8 +1387,8 @@ func exit_shop() -> void:
 func update_shop_badges() -> void:
 	for kind in shop_badges:
 		var b: HUD.UpgradeBadge = shop_badges[kind]
-		b.maxed = state.data.staff if kind == "staff" else int(state.data[kind]) >= 5
-		b.level = -1 if kind == "staff" else int(state.data[kind])
+		b.maxed = int(state.data.minis) >= 3 if kind == "minis" else int(state.data[kind]) >= 5
+		b.level = int(state.data[kind])
 		b.cost = state.upgrade_cost(kind)
 		b.affordable = state.data.coins >= b.cost
 	world.update_glow(state)
@@ -1409,7 +1397,7 @@ func place_shop_badges() -> void:
 	for kind in shop_badges:
 		var target: Node3D = world.shop_targets.get(kind)
 		if target == null: continue
-		var lift = {"whisk":1.0,"piping":1.0,"decor":1.0,"oven":2.3,"staff":2.4,"expansion":1.2}[kind]
+		var lift = {"whisk":1.0,"piping":1.0,"decor":1.0,"oven":2.3,"minis":1.7,"expansion":1.2}[kind]
 		shop_badges[kind].position = world_to_ui(target.global_position+Vector3(0,lift,0))-shop_badges[kind].size*Vector2(0.5,0.7)
 		shop_badges[kind].visible = not modal.visible
 
@@ -1435,3 +1423,92 @@ func shop_upgrade(kind: String) -> void:
 	update_shop_badges()
 	check_achievements()
 	state.save_game()
+
+# ------------------------------------------------------------ mini helpers
+var mini_claims := {}
+
+## Hands idle mini Yuanyuans the next job: tidy a table first, otherwise
+## bake and deliver for a seated guest nobody is already handling.
+func dispatch_minis() -> void:
+	for m in world.minis:
+		if not m.idle(): continue
+		if not m.arrived.is_connected(mini_arrived): m.arrived.connect(mini_arrived)
+		var picked = false
+		for chair in world.dirty_plates:
+			if mini_claims.has("plate%d" % chair.index): continue
+			mini_claims["plate%d" % chair.index] = m
+			m.job = {"kind":"clean","chair":chair.index,"moving":true}
+			m.go(chair.approach)
+			picked = true
+			break
+		if picked: continue
+		for s in range(state.data.orders.size()):
+			if s == pending_slot or s == cooking_slot or mini_claims.has("slot%d" % s): continue
+			if int(state.data.guests[s]) < 0 or s >= world.people.size() or not is_instance_valid(world.people[s]): continue
+			if not world.people[s].get_meta("seated",false): continue
+			var recipe = int(state.data.orders[s])
+			if state.level() < int(state.recipe(recipe).level): continue
+			mini_claims["slot%d" % s] = m
+			m.job = {"kind":"serve","slot":s,"recipe":recipe,"guest":world.people[s],"stage":"to_oven","moving":true}
+			m.go(Vector3(2.4+0.3*world.minis.find(m),0.12,0.25))
+			break
+
+func release_claim(m: MiniHelper) -> void:
+	for key in mini_claims.keys():
+		if mini_claims[key] == m: mini_claims.erase(key)
+	m.job = {}
+	m.hold(-1)
+
+func mini_arrived(m: MiniHelper) -> void:
+	var job = m.job
+	if job.is_empty(): return
+	match job.kind:
+		"clean":
+			if job.get("stage","") == "wiping":
+				if world.clean_plate(int(job.chair)):
+					gain_xp(3,world_to_ui(world.chairs[int(job.chair)].home+Vector3(0,1.2,0)))
+				release_claim(m)
+			else:
+				job.stage = "wiping"
+				m.play("bake")
+				m.busy_timer = 1.2
+		"serve":
+			match job.stage:
+				"to_oven":
+					job.stage = "baking"
+					m.play("bake")
+					world.fx.sparkle(m.position+Vector3(0,0.8,0),6)
+					m.busy_timer = 3.2
+				"baking":
+					var r = int(job.recipe)
+					if int(state.data.stock[r]) <= 0 and not state.craft(r,0).is_empty():
+						release_claim(m)
+						return
+					state.data.stock[r] -= 1
+					m.hold(r)
+					job.stage = "to_guest"
+					job.moving = true
+					m.go(world.service_point(int(job.slot)))
+				"to_guest":
+					var slot = int(job.slot)
+					var guest = job.guest
+					if slot < world.people.size() and world.people[slot] == guest and is_instance_valid(guest) and guest.get_meta("seated",false):
+						var before = int(state.data.coins)
+						var dish = int(state.data.orders[slot])
+						state.data.stock[dish] += 1
+						var result = state.serve(slot)
+						if not result.is_empty():
+							guest.set_meta("served",dish)
+							var from = world_to_ui(guest.global_position+Vector3(0,1.2,0))
+							fx.burst(from,GOLD,18)
+							reward_fly(coin_pill,"coin",from,int(state.data.coins)-before)
+							world.fx.hearts(guest.global_position+Vector3(0,1.4,0),2)
+							if day_running:
+								day_stats.earned = int(day_stats.get("earned",0))+int(state.data.coins)-before
+								day_stats.served = int(day_stats.get("served",0))+1
+								goal_bar.earned = day_stats.earned
+							world.release_guest(slot)
+							refresh()
+					else:
+						state.data.stock[int(job.recipe)] += 1
+					release_claim(m)

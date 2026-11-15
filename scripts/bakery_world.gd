@@ -60,6 +60,8 @@ var window_material: ShaderMaterial
 var lamp_materials: Array = []
 var outdoor: Outdoor
 var ambience: Ambience
+var shafts: LightShafts
+var river: River
 var step_timer = 0.0
 var nav_origin = Vector2.ZERO
 var nav_cell = 0.15
@@ -414,6 +416,11 @@ func build_room() -> void:
 	fx = WorldFX.new()
 	add_child(fx)
 	build_upgrade_props()
+	shafts = LightShafts.new()
+	add_child(shafts)
+	river = River.new()
+	add_child(river)
+	river.build(self)
 	ambience = Ambience.new()
 	add_child(ambience)
 	ambience.build(self)
@@ -437,7 +444,17 @@ func open_shop() -> void:
 	last_guests = []
 
 # ------------------------------------------------------------ upgrade shop
-const SHOP_KINDS = ["whisk","oven","piping","decor","staff","expansion"]
+const SHOP_KINDS = ["whisk","oven","piping","decor","minis","expansion"]
+var minis: Array = []
+var mini_ghost: Node3D
+
+func sync_minis(count: int) -> void:
+	while minis.size() < count:
+		var m = MiniHelper.new()
+		add_child(m)
+		m.setup(self,minis.size())
+		if is_instance_valid(fx): fx.sparkle(m.position+Vector3(0,0.6,0),30)
+		minis.append(m)
 var shop_targets := {}
 var shop_mode = false
 var glow_mat: ShaderMaterial
@@ -484,7 +501,14 @@ func build_upgrade_props() -> void:
 	add_child(decor_root)
 	shop_targets["decor"] = decor_root
 	shop_targets["oven"] = oven_node
-	shop_targets["staff"] = helper
+	mini_ghost = Node3D.new()
+	mini_ghost.position = Vector3(-4.6,0.12,-2.5)
+	add_child(mini_ghost)
+	var gm = load("res://assets/models/yuanyuan_mobile.glb").instantiate()
+	gm.scale = Vector3.ONE*0.46
+	mini_ghost.add_child(gm)
+	paint_model(gm)
+	shop_targets["minis"] = mini_ghost
 	ghost_pot = Node3D.new()
 	add_child(ghost_pot)
 	var pot = cylinder(ghost_pot,Vector3(0,0.24,0),0.13,0.28,"b38b63")
@@ -493,7 +517,7 @@ func build_upgrade_props() -> void:
 	for i in range(SHOP_KINDS.size()):
 		var target: Node3D = shop_targets[SHOP_KINDS[i]]
 		if target == null: continue
-		var size = Vector3(0.8,0.9,0.8) if SHOP_KINDS[i] in ["whisk","piping","decor","expansion"] else Vector3(1.4,1.6,1.3)
+		var size = Vector3(0.8,0.9,0.8) if SHOP_KINDS[i] in ["whisk","piping","decor","expansion","minis"] else Vector3(1.4,1.6,1.3)
 		var body = StaticBody3D.new()
 		var shape = CollisionShape3D.new()
 		var box_shape = BoxShape3D.new()
@@ -519,8 +543,11 @@ func refresh_upgrade_props(state: BakeryState) -> void:
 	var lvl = int(state.data.expansion)
 	ghost_pot.visible = shop_mode and lvl < 5
 	ghost_pot.position = Vector3(-2.0+lvl,0,3.5)
-	helper.visible = state.data.staff or shop_mode
-	set_ghost(helper,not state.data.staff)
+	helper.visible = false
+	mini_ghost.visible = shop_mode and int(state.data.minis) < 3
+	mini_ghost.position = Vector3(-4.2+int(state.data.minis)*0.6,0.12,-2.6)
+	set_ghost(mini_ghost,true)
+	sync_minis(int(state.data.minis))
 	set_ghost(ghost_pot,true)
 	# Tools gain a gold sheen at higher levels.
 	for kind in ["whisk","piping"]:
@@ -534,7 +561,7 @@ func set_ghost(root: Node3D, ghost: bool) -> void:
 		m.transparency = 0.55 if ghost else 0.0
 
 func shop_cost_ok(state: BakeryState, kind: String) -> bool:
-	var maxed = state.data.staff if kind == "staff" else int(state.data[kind]) >= 5
+	var maxed = int(state.data.minis) >= 3 if kind == "minis" else int(state.data[kind]) >= 5
 	return not maxed and state.data.coins >= state.upgrade_cost(kind)
 
 func set_shop_mode(on: bool, state: BakeryState) -> void:
@@ -597,7 +624,7 @@ func upgrade_fx(kind: String) -> void:
 	shake = 0.12
 
 func guest_kinds() -> Array:
-	return ["riceball","laide","orange"]
+	return ["riceball","laide","orange","anthony","mimi"]
 
 func build_chairs() -> void:
 	var layout = JSON.parse_string(FileAccess.get_file_as_string("res://data/layout.json"))
@@ -691,7 +718,7 @@ func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Nod
 	return root
 
 func sync(state: BakeryState) -> void:
-	helper.visible = state.data.staff or shop_mode
+	helper.visible = false
 	is_baking = not state.data.job.is_empty()
 	reduced_motion = not state.data.motion
 	if atmosphere: atmosphere.set_shader_parameter("moving",float(state.data.motion))
@@ -708,6 +735,10 @@ func sync(state: BakeryState) -> void:
 		for i in range(state.data.orders.size()):
 			if i < previous.size() and previous[i] == state.data.guests[i] and i < people.size(): continue
 			if i < people.size() and is_instance_valid(people[i]): send_guest_home(people[i])
+			if int(state.data.guests[i]) < 0:
+				if i < people.size(): people[i] = null
+				else: people.append(null)
+				continue
 			var who = state.catalog.characters[int(state.data.guests[i])%state.catalog.characters.size()]
 			var model = character(who.kind,who.color)
 			paint_model(model)

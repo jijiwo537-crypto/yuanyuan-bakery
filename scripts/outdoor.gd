@@ -22,6 +22,14 @@ var t = 0.0
 var reduced = false
 var lanes: Array = []
 var overlay: ColorRect
+var fireflies: Array = []
+var night_level = 0.0
+
+## Fireflies drift over the lawns the camera can see and along the stream.
+func random_firefly_spot() -> Vector3:
+	var zones = [Rect2(-14.5,-7,5,9),Rect2(-16,-12,8,5),Rect2(8,-13,6,6),Rect2(7.6,-8,2.6,14)]
+	var z: Rect2 = zones.pick_random()
+	return Vector3(randf_range(z.position.x,z.end.x),randf_range(0.3,1.6),randf_range(z.position.y,z.end.y))
 const DRIFT_MAX = 700
 
 func build(w: BakeryWorld) -> void:
@@ -29,12 +37,13 @@ func build(w: BakeryWorld) -> void:
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/outdoor.json"))
 	build_grass()
 	build_drift()
-	for i in range(5): butterflies.append(make_butterfly(i))
+	for i in range(4): butterflies.append(make_butterfly(i))
+	for i in range(46): fireflies.append({"p":random_firefly_spot(),"v":Vector3.ZERO,"phase":randf()*TAU,"seed":randf()})
 	for i in range(4): birds.append(make_bird(i))
+	# Neighbours stroll along the lawn behind the shop, clear of the stream
+	# on the left; the right side is kept clear so nobody walks through the railing.
 	lanes = [
-		[Vector3(-16,0.0,8.2),Vector3(16,0.0,8.2)],
-		[Vector3(8.3,0.0,-10),Vector3(8.3,0.0,11)],
-		[Vector3(-9.4,0.0,-9),Vector3(-9.4,0.0,11)],
+		[Vector3(-16.0,0.0,-11.6),Vector3(14.0,0.0,-12.4)],
 	]
 	for lane in lanes:
 		for p in lane: p.y = ground_at(p)
@@ -140,10 +149,6 @@ func spawn_ambient(delta: float) -> void:
 	var sun_up = clampf(1.0-absf(daytime-0.45)*2.2,0,1)
 	if randf() < delta*4.0*sun_up and weather == "sunny":
 		add_drift(WorldFX.MOTE,Vector3(randf_range(-6,-1),randf_range(0.6,2.6),randf_range(-4,4)),Vector3(randf_range(0.02,0.08),randf_range(-0.02,0.04),randf_range(-0.03,0.03)),6.0,0.08,Color(1,0.86,0.55,0.8),{"float":true})
-	# Fireflies in the evening garden.
-	if daytime > 0.75 and randf() < delta*2.5 and weather != "rain":
-		var g = data.grass.pick_random() if not data.grass.is_empty() else [8,0,6]
-		add_drift(WorldFX.MOTE,Vector3(g[0],0.4,g[2]),Vector3(0,0.05,0),5.0,0.12,Color(0.9,1,0.5,1),{"float":true,"blink":true})
 	match weather:
 		"rain":
 			for i in range(int(delta*260*weather_amount)+1):
@@ -199,6 +204,22 @@ func step_drift(delta: float) -> void:
 		drift.set_instance_custom_data(n,Color(d.k,d.rot,0,0))
 		n += 1
 	drifters = keep
+	# Fireflies: a soft yellow-green glow that pulses slowly as they wander.
+	night_level = move_toward(night_level,smoothstep(0.8,0.95,daytime)*(0.3 if weather == "rain" else 1.0),delta*0.3)
+	if night_level > 0.01:
+		for f in fireflies:
+			if n >= DRIFT_MAX: break
+			f.phase += delta
+			var wander = Vector3(sin(f.phase*0.7+f.seed*20.0),sin(f.phase*1.1+f.seed*9.0)*0.5,cos(f.phase*0.6+f.seed*13.0))
+			f.v = f.v.lerp(wander*0.45,delta*0.8)
+			f.p += f.v*delta
+			f.p.y = clampf(f.p.y,0.25,2.2)
+			if randf() < delta*0.05: f.p = random_firefly_spot()
+			var glow = pow(maxf(0.0,sin(f.phase*(1.4+f.seed)+f.seed*30.0)),3.0)
+			drift.set_instance_transform(n,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*(0.16+0.12*glow)),f.p))
+			drift.set_instance_color(n,Color(0.85,1.0,0.45,night_level*(0.25+0.75*glow)))
+			drift.set_instance_custom_data(n,Color(WorldFX.MOTE,0,0,0))
+			n += 1
 	drift.visible_instance_count = n
 
 # ---------------------------------------------------------------- creatures
@@ -234,8 +255,7 @@ func make_butterfly(i: int) -> Dictionary:
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pivot.add_child(inst)
 		wings.append([pivot,side])
-	var g = data.grass.pick_random() if not data.grass.is_empty() else [9,0,4]
-	root.position = Vector3(g[0],0.8,g[2])
+	root.position = random_firefly_spot()
 	return {"node":root,"wings":wings,"target":root.position,"phase":randf()*TAU,"rest":0.0}
 
 func make_bird(i: int) -> Dictionary:
@@ -275,8 +295,8 @@ func step_creatures(delta: float) -> void:
 			continue
 		var dir: Vector3 = b.target-node.position
 		if dir.length() < 0.3:
-			var g = data.grass.pick_random()
-			b.target = Vector3(g[0]+randf_range(-1,1),randf_range(0.35,1.5),g[2]+randf_range(-1,1))
+			var spot = random_firefly_spot()
+			b.target = Vector3(spot.x,randf_range(0.4,1.4),spot.z)
 			if randf() < 0.3: b.rest = randf_range(1,3)
 		node.position += dir.normalized()*delta*0.9+Vector3(0,sin(b.phase*7.0)*0.6*delta,0)
 		node.rotation.y = lerp_angle(node.rotation.y,atan2(dir.x,dir.z),delta*3)
@@ -321,6 +341,24 @@ func step_creatures(delta: float) -> void:
 func step_strollers(delta: float) -> void:
 	stroll_timer -= delta
 	strollers = strollers.filter(func(s): return is_instance_valid(s))
+	# 橘子 can't resist a butterfly: stop, reach up and jump. Never catches one.
+	for actor in strollers:
+		if actor.get_meta("kind","") != "orange" or actor.chase_time > 0 or actor.get_meta("chase_cool",0.0) > 0:
+			actor.set_meta("chase_cool",maxf(0,actor.get_meta("chase_cool",0.0)-delta))
+			continue
+		for b in butterflies:
+			var bp: Vector3 = b.node.global_position
+			if b.node.visible and Vector2(bp.x-actor.position.x,bp.z-actor.position.z).length() < 1.8:
+				actor.chase(b.node)
+				actor.set_meta("chase_cool",6.0)
+				# The butterfly flutters up and away just in time.
+				b.target = bp+Vector3(randf_range(-2.5,2.5),1.4,randf_range(-2.5,2.5))
+				b.rest = 0.0
+				break
+	# Every so often a butterfly drifts toward the lane where neighbours walk.
+	if randf() < delta*0.08 and not butterflies.is_empty():
+		var lane: Array = lanes[0]
+		butterflies.pick_random().target = lane[0].lerp(lane[1],randf())+Vector3(randf_range(-0.6,0.6),1.0,0)
 	if stroll_timer <= 0 and strollers.size() < 3:
 		stroll_timer = randf_range(5.0,11.0)
 		var lane: Array = lanes.pick_random()
@@ -333,6 +371,7 @@ func step_strollers(delta: float) -> void:
 		world.paint_model(model)
 		var actor = GuestActor.new()
 		actor.setup(world,model,kind)
+		actor.set_meta("kind",kind)
 		actor.stroll = true
 		actor.ground_y = a.y
 		actor.position = a
@@ -417,15 +456,15 @@ func apply_light(delta: float) -> void:
 	world.env.ambient_light_energy = amb_e+gloom*0.12
 	world.env.background_color = sky_h.lerp(sky_top,0.5).darkened(0.3)
 	# Window beams use the sun's real direction, colour and height.
-	if world.atmosphere:
-		var dir = -Basis.from_euler(Vector3(deg_to_rad(pitch),deg_to_rad(yaw),0)).z
-		var along = maxf(0.05,dir.x)
-		world.atmosphere.set_shader_parameter("sun_slope",Vector2(dir.z/along,-dir.y/along))
+	# Sunbeams are real geometry swept along the sun's own direction; the old
+	# screen-space haze is switched off.
+	if world.atmosphere: world.atmosphere.set_shader_parameter("sun_strength",0.0)
+	if world.shafts:
+		var dir = -world.sun.global_transform.basis.z
 		var beam = smoothstep(-2.5,-10.0,pitch)*clampf(energy/1.9,0,1)*(1.0-gloom*1.6)
-		world.atmosphere.set_shader_parameter("sun_strength",clampf(beam,0,1))
-		var tint = sun_col*1.5
-		world.atmosphere.set_shader_parameter("sun_tint",Vector3(tint.r,tint.g,tint.b))
+		world.shafts.update_beams(dir.normalized(),sun_col,clampf(beam,0,1))
 	var night = smoothstep(0.8,1.0,d)
+	if world.river: world.river.set_light(sky_h.lerp(sky_top,0.4),night)
 	var wm: ShaderMaterial = world.window_material
 	if wm:
 		wm.set_shader_parameter("sky_top",sky_top)

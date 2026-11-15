@@ -18,7 +18,7 @@ func fresh() -> void:
 	data = {"version":1,"coins":280,"stars":6,"xp":0,"served":0,"stock":[2,0,0],"job":{},"staff":false,"oven":0,"decor":0,"expansion":0,"orders":[0,0,0],"guests":[0,1,2],"collection":{},"equipped":"","draws":0,"pity_epic":0,"pity_legend":0,"pity_prism":0,"history":[],"last_seen":int(Time.get_unix_time_from_system()),"sound":true,"haptics":true,"motion":true,"day_claimed":"","tutorial":false}
 	data.merge({"cargo":[],"combo":0,"combo_remaining":0.0,"best_combo":0,"shift_served":0,"shift_claimed":false,"quality":0,"patience":[100.0,100.0,100.0],"lost":0})
 	data.merge({"day":1,"whisk":0,"piping":0,"affection":{},"best_day_stars":{}})
-	data.merge({"achievements":{},"perfects":0,"cleaned":0,"three_stars":0,"upgrades":0})
+	data.merge({"achievements":{},"perfects":0,"cleaned":0,"three_stars":0,"upgrades":0,"minis":0,"visits":{}})
 
 const ACHIEVEMENTS = [
 	["first_serve","第一位客人","送出第一份甜點","served",1,2],
@@ -107,10 +107,11 @@ func tick_service(delta: float) -> Array:
 	if data.combo_remaining <= 0: data.combo = 0
 	var lost_slots = []
 	for i in range(data.patience.size()):
+		if int(data.guests[i]) < 0: continue
 		data.patience[i] -= delta*patience_rate
 		if data.patience[i] <= 0:
 			data.patience[i] = 100.0
-			data.guests[i] = rng.randi_range(0,catalog.characters.size()-1)
+			data.guests[i] = pick_guest()
 			data.orders[i] = 0
 			data.combo = 0
 			data.lost += 1
@@ -124,8 +125,33 @@ func claim_shift() -> bool:
 	data.stars += 3
 	return true
 
+## Each guest visits at most twice a day; once everyone has been, seats
+## stay empty. Guests already sitting somewhere are not picked again.
+const MAX_VISITS = 2
+
+func begin_day() -> void:
+	data.visits = {}
+	for i in range(data.guests.size()): data.guests[i] = -1
+	for i in range(data.guests.size()):
+		data.guests[i] = pick_guest()
+		data.patience[i] = 100.0
+
+func pick_guest() -> int:
+	if not data.has("visits") or not data.visits is Dictionary: data.visits = {}
+	var options = []
+	for i in range(catalog.characters.size()):
+		var id = str(catalog.characters[i].id)
+		if int(data.visits.get(id,0)) >= MAX_VISITS: continue
+		if data.guests.has(i) or data.guests.has(float(i)): continue
+		options.append(i)
+	if options.is_empty(): return -1
+	var pick = options[rng.randi_range(0,options.size()-1)]
+	var key = str(catalog.characters[pick].id)
+	data.visits[key] = int(data.visits.get(key,0))+1
+	return pick
+
 func serve(slot: int) -> Dictionary:
-	if slot < 0 or slot >= data.orders.size(): return {}
+	if slot < 0 or slot >= data.orders.size() or int(data.guests[slot]) < 0: return {}
 	var index = int(data.orders[slot])
 	if int(data.stock[index]) <= 0: return {}
 	data.stock[index] -= 1
@@ -138,7 +164,7 @@ func pickup(index: int) -> bool:
 	return true
 
 func deliver(slot: int) -> Dictionary:
-	if slot < 0 or slot >= data.orders.size(): return {}
+	if slot < 0 or slot >= data.orders.size() or int(data.guests[slot]) < 0: return {}
 	var found = data.cargo.find(int(data.orders[slot]))
 	if found < 0: return {}
 	data.cargo.remove_at(found)
@@ -166,7 +192,7 @@ func complete_order(slot: int, manual: bool = true) -> Dictionary:
 	for r in catalog.recipes:
 		if level() >= int(r.level): unlocked = catalog.recipes.find(r) + 1
 	data.orders[slot] = rng.randi_range(0, unlocked - 1)
-	data.guests[slot] = rng.randi_range(0, catalog.characters.size() - 1)
+	data.guests[slot] = pick_guest()
 	if slot < data.patience.size(): data.patience[slot] = 100.0
 	return {"coins":earned,"slot":slot,"tip":tip,"combo":data.combo,"guest":guest_id,"affection":int(data.affection.get(guest_id,0)),"heart_level":affection_level(guest_id),"heart_up":affection_level(guest_id) > heart_before}
 
@@ -192,7 +218,7 @@ func craft(index: int, quality: int) -> String:
 ## Coins needed today for one, two and three stars.
 func day_goals(seconds: float = 120.0) -> Array:
 	var d = int(data.day)
-	var base = int((90 + d*25 + int(data.expansion)*30)*seconds/60.0)
+	var base = int((70 + d*18 + int(data.expansion)*25)*seconds/60.0*0.75)
 	return [base,int(base*1.7),int(base*2.5)]
 
 ## Every sixth and seventh day is a weekend: a longer, busier shift.
@@ -211,10 +237,20 @@ func upgrade_cost(kind: String) -> int:
 		"expansion": return 250 * (int(data.expansion) + 1)
 		"whisk": return 70 * (int(data.whisk) + 1)
 		"piping": return 80 * (int(data.piping) + 1)
+		"minis": return 150 * (int(data.get("minis",0)) + 1)
 	return 999999
 
 func upgrade(kind: String) -> String:
-	if kind not in ["staff","oven","decor","expansion","whisk","piping"]: return "無效的升級"
+	if kind not in ["staff","oven","decor","expansion","whisk","piping","minis"]: return "無效的升級"
+	if kind == "minis":
+		if int(data.minis) >= 3: return "已達最高等級"
+		var c = upgrade_cost(kind)
+		if data.coins < c: return "還差 %d 金幣" % (c - data.coins)
+		data.coins -= c
+		data.minis = int(data.minis)+1
+		data.staff = true
+		data.upgrades = int(data.get("upgrades",0))+1
+		return ""
 	if kind == "staff" and data.staff: return "小幫手已經到店囉"
 	if kind != "staff" and int(data[kind]) >= 5: return "已達最高等級"
 	var cost = upgrade_cost(kind)
@@ -225,7 +261,7 @@ func upgrade(kind: String) -> String:
 	else: data[kind] += 1
 	if kind == "expansion":
 		data.orders.append(0)
-		data.guests.append(rng.randi_range(0,catalog.characters.size()-1))
+		data.guests.append(pick_guest())
 		data.patience.append(100.0)
 	return ""
 
@@ -316,7 +352,7 @@ func valid_save(value: Variant) -> bool:
 	for n in value.orders:
 		if not (n is float or n is int) or n < 0 or n > 2: return false
 	for n in value.guests:
-		if not (n is float or n is int) or n < 0 or n > 3: return false
+		if not (n is float or n is int) or n < -1 or n > 99: return false
 	if value.has("patience"):
 		if not value.patience is Array or value.patience.size() != value.orders.size(): return false
 		for n in value.patience:
@@ -349,8 +385,9 @@ func load_game(path: String = "", now: int = -1) -> bool:
 	for i in range(data.patience.size()):
 		if not (data.patience[i] is float or data.patience[i] is int): data.patience[i] = 100.0
 	# Older saves may reference guest kinds that have since retired.
-	for i in range(data.guests.size()): data.guests[i] = int(data.guests[i]) % catalog.characters.size()
-	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism","day","whisk","piping","perfects","cleaned","three_stars","upgrades"]: data[key] = int(data[key])
+	for i in range(data.guests.size()): data.guests[i] = int(data.guests[i]) % catalog.characters.size() if int(data.guests[i]) >= 0 else -1
+	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism","day","whisk","piping","perfects","cleaned","three_stars","upgrades","minis"]: data[key] = int(data[key])
+	if data.staff and int(data.minis) == 0: data.minis = 1
 	if not data.achievements is Dictionary: data.achievements = {}
 	if not data.affection is Dictionary: data.affection = {}
 	if now < 0: now = int(Time.get_unix_time_from_system())

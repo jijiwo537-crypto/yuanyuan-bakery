@@ -25,6 +25,13 @@ var leaving = false
 var last_contact = false
 var moving_amount = 0.0
 var stroll = false
+var chase_time = 0.0
+var chase_target: Node3D
+
+## Stop and jump for a butterfly, paws up, a few times.
+func chase(target: Node3D) -> void:
+	chase_target = target
+	chase_time = 2.4
 var step_rate = 4.6
 var leg_mats: Array = []
 
@@ -80,10 +87,10 @@ func setup(w: BakeryWorld, model: Node3D, kind: String) -> void:
 	add_child(body)
 	# Everyone walks on two feet; birds and frogs take quicker, shorter steps.
 	gait = "walk"
-	speed = 1.55 if kind in ["riceball","laide"] else 1.7
-	step_rate = 5.6 if kind in ["riceball","laide"] else 4.6
-	if kind in ["riceball","laide"]: setup_legs()
-	else: find_feet()
+	speed = 1.55 if kind in ["riceball","laide","mimi"] else 1.7
+	step_rate = 5.4 if kind in ["riceball","laide","mimi"] else 4.4
+	find_feet()
+	if feet.is_empty(): setup_legs()
 	t = randf()*10.0
 
 func enter(path: Array, seat: Dictionary, wait: float) -> void:
@@ -140,6 +147,20 @@ func _process(delta: float) -> void:
 		visible = delay < 0.6 or state != "enter"
 		return
 	visible = true
+	if chase_time > 0:
+		chase_time -= delta
+		if is_instance_valid(chase_target): face(chase_target.global_position-global_position,delta,8)
+		var k = fposmod(chase_time,0.8)/0.8
+		var air = sin(k*PI)
+		body.position = Vector3(0,air*0.32,0)
+		body.scale = Vector3(1.0-0.08*air,1.0+0.16*air,1.0-0.08*air)
+		body.rotation.x = -0.35*air
+		body.rotation.z = sin(chase_time*9.0)*0.12
+		set_legs(0.0,0.0)
+		if chase_time <= 0:
+			body.position = Vector3.ZERO
+			body.scale = Vector3.ONE
+		return
 	match state:
 		"enter","exit": walk(delta)
 		"pull":
