@@ -384,6 +384,7 @@ class DayClock extends Control:
 	var total = 60.0
 	var running = false
 	var weather = "sunny"
+	var weekday = "週一"
 	var t = 0.0
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -393,37 +394,64 @@ class DayClock extends Control:
 	func _draw() -> void:
 		var h = size.y
 		var rush = running and left <= 20.0
-		var body = Rect2(Vector2(h*0.5,h*0.1),Vector2(size.x-h*0.5,h*0.8))
-		UIKit.hud_pill(self,body)
 		var f = UIKit.bold()
-		# Clock disc bulging left: weather glyph inside, a ring that fills as the day passes.
-		var c = Vector2(h*0.5,h*0.5)
-		var r = h*0.46
-		draw_circle(c+Vector2(0,4),r,Color(0.12,0.06,0.03,0.2))
-		var disc = Color("3e8278") if not rush else Color("e2566f").lerp(Color("f590a0"),0.5+0.5*sin(t*10))
-		UIKit.inked_circle(self,c,r,disc,3)
-		var k = clampf(1.0-left/maxf(total,1.0),0,1)
-		draw_arc(c,r-6,0,TAU,40,Color(0,0,0,0.18),5,true)
-		if k > 0.0: draw_arc(c,r-6,-PI/2,-PI/2+TAU*k,40,Color("ffd76a"),5,true)
-		draw_circle(c,r-10,Color("fff6e2"))
-		weather_icon(c,weather)
-		var y = body.position.y+body.size.y*0.5
-		var x = h*1.12
-		var label = "第 %d 天" % day
-		draw_string(f,Vector2(x,y+8),label,HORIZONTAL_ALIGNMENT_LEFT,-1,21,UIKit.TEXT)
-		x += f.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+10
-		for tag in (["假日"] if holiday else [])+(["尖峰"] if rush else []):
-			var tw = f.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+16
-			var tr = Rect2(Vector2(x,y-11),Vector2(tw,22))
-			draw_style_box(UIKit.box(Color("f590a0") if tag == "假日" else Color("ffb84d"),11),tr)
-			draw_string(f,tr.position+Vector2(8,16),tag,HORIZONTAL_ALIGNMENT_LEFT,-1,13,UIKit.WHITE)
-			x += tw+6
-		var secs = ("%d:%02d" % [int(ceil(left))/60,int(ceil(left))%60]) if running else ("準備中" if left > 0 else "打烊")
-		var fs = 25 if running else 18
+		var body = Rect2(Vector2(h*0.42,h*0.16),Vector2(size.x-h*0.42,h*0.7))
+		UIKit.hud_pill(self,body)
+		var mid = body.position.y+body.size.y*0.5
+		# Tear-off calendar page bulging from the left end, slightly tilted.
+		var cal = Rect2(Vector2(-h*0.34,-h*0.4),Vector2(h*0.68,h*0.8))
+		draw_set_transform(Vector2(h*0.46,h*0.5),-0.07+sin(t*1.3)*0.015,Vector2.ONE)
+		draw_style_box(UIKit.box(Color(0.12,0.06,0.03,0.22),12),Rect2(cal.position+Vector2(2,5),cal.size))
+		draw_style_box(UIKit.box(UIKit.COCOA,13),cal.grow(3))
+		draw_style_box(UIKit.box(Color("fffaf0"),11),cal)
+		var top = UIKit.box(Color("f36f7f") if holiday else Color("3e8278"),11)
+		top.corner_radius_bottom_left = 0
+		top.corner_radius_bottom_right = 0
+		var band = Rect2(cal.position,Vector2(cal.size.x,cal.size.y*0.3))
+		draw_style_box(top,band)
+		draw_line(Vector2(cal.position.x,band.end.y),Vector2(cal.end.x,band.end.y),Color(UIKit.COCOA,0.5),2)
+		for side in [-1,1]:
+			var ring = Vector2(cal.get_center().x+side*cal.size.x*0.24,cal.position.y+2)
+			draw_circle(ring+Vector2(0,3),4.5,Color(0,0,0,0.2))
+			draw_line(ring+Vector2(0,-7),ring+Vector2(0,5),Color("c9b38c"),4,true)
+			draw_line(ring+Vector2(0,-7),ring+Vector2(0,5),Color("fff3d0"),1.6,true)
+		var tag = "DAY"
+		var tw = f.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+		draw_string(f,Vector2(-tw*0.5,band.end.y-5),tag,HORIZONTAL_ALIGNMENT_LEFT,-1,12,UIKit.WHITE)
+		var num = str(day)
+		var ns = 30 if day < 100 else 22
+		var nw = f.get_string_size(num,HORIZONTAL_ALIGNMENT_LEFT,-1,ns).x
+		draw_string(f,Vector2(-nw*0.5,cal.end.y-9),num,HORIZONTAL_ALIGNMENT_LEFT,-1,ns,UIKit.COCOA)
+		# Dog-ear on the page corner.
+		draw_colored_polygon(PackedVector2Array([cal.end-Vector2(12,0),cal.end-Vector2(0,12),cal.end]),Color("e9d9bf"))
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+		# Weekday and weather, then the state of the day.
+		var x = h*1.0
+		draw_string(f,Vector2(x,mid-2),weekday,HORIZONTAL_ALIGNMENT_LEFT,-1,20,UIKit.TEXT)
+		var ww = f.get_string_size(weekday,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+		weather_icon(Vector2(x+ww+18,mid-8),weather)
+		var sub = ("營業中" if not rush else "最後衝刺！") if running else ("準備開店" if left > 0 else "打烊囉")
+		if holiday: sub = "假日 · "+sub
+		draw_string(f,Vector2(x,mid+19),sub,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("e2566f") if rush else UIKit.TEXT_MUTED)
+		# Time with a small progress dial.
+		var secs = ("%d:%02d" % [int(ceil(left))/60,int(ceil(left))%60]) if running else "--:--"
+		var fs = 27
 		var ss = f.get_string_size(secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs)
+		var sx = body.end.x-22-ss.x
+		var k = clampf(1.0-left/maxf(total,1.0),0,1)
+		var dial = Vector2(sx-22,mid)
+		draw_circle(dial,13,Color("efdcbc"))
+		if k > 0.0:
+			var pie = PackedVector2Array([dial])
+			for i in range(int(36*k)+1): pie.append(dial+Vector2(sin(TAU*k*i/maxf(1,int(36*k))),-cos(TAU*k*i/maxf(1,int(36*k))))*13)
+			if pie.size() > 2: draw_colored_polygon(pie,Color("e2566f") if rush else Color("f7a3b5"))
+		draw_arc(dial,13,0,TAU,32,UIKit.COCOA,2.4,true)
+		var hand = TAU*k
+		draw_line(dial,dial+Vector2(sin(hand),-cos(hand))*9,UIKit.COCOA,2.4,true)
+		draw_circle(dial,2.4,UIKit.COCOA)
 		var pulse = 1.0+(0.08*maxf(0,sin(t*10)) if rush else 0.0)
-		draw_set_transform(Vector2(body.end.x-20-ss.x*0.5,y),0,Vector2.ONE*pulse)
-		draw_string(f,Vector2(-ss.x*0.5,fs*0.36),secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color("e2566f") if rush else Color("c47a1e"))
+		draw_set_transform(Vector2(sx+ss.x*0.5,mid),0,Vector2.ONE*pulse)
+		draw_string(f,Vector2(-ss.x*0.5,fs*0.36),secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color("e2566f") if rush else (Color("c47a1e") if running else UIKit.TEXT_MUTED))
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 	func weather_icon(c: Vector2, kind: String) -> void:

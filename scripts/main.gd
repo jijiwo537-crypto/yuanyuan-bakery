@@ -87,6 +87,7 @@ func _ready() -> void:
 		state.data.tutorial = true
 		state.data.guests = [0,1,2]
 	else: state.load_game()
+	apply_fps()
 	feedback = BakeryFeedback.new()
 	add_child(feedback)
 	ui = Control.new()
@@ -110,6 +111,8 @@ func _ready() -> void:
 		add_child(benchmark)
 		benchmark.start(self)
 
+const OVERSCAN = 6.0
+
 func fit_playfield() -> void:
 	var extent = get_viewport().get_visible_rect().size
 	game_margin = (extent-Vector2(1600,900))*0.5
@@ -117,9 +120,11 @@ func fit_playfield() -> void:
 	ui.position = game_margin
 	ui.size = Vector2(1600,900)
 	render_scale = clampf(float(DisplayServer.window_get_size().y)/extent.y,1.0,1.04) if OS.get_name()=="iOS" else 1.0
-	viewport.size = Vector2i((extent*render_scale).round())
-	scene_rect.position = -game_margin
-	scene_rect.size = extent
+	# Overscan: the 3D picture reaches a few units past every screen edge, so
+	# no seam (clear colour or a filtered border pixel) can show on the sides.
+	viewport.size = Vector2i(((extent+Vector2(OVERSCAN,OVERSCAN)*2)*render_scale).round())
+	scene_rect.position = -game_margin-Vector2(OVERSCAN,OVERSCAN)
+	scene_rect.size = extent+Vector2(OVERSCAN,OVERSCAN)*2
 	# Keep the corner HUD inside the device's safe area (notch / Dynamic Island
 	# side and the rounded corners), measured in canvas units.
 	var inset = safe_insets(extent)
@@ -140,11 +145,12 @@ func safe_insets(extent: Vector2) -> Vector2:
 	var left = maxf(0.0,safe.position.x)*k
 	var right = maxf(0.0,window.x-safe.end.x)*k
 	# Landscape phones report the notch inset on both sides; keep it balanced.
-	var m = maxf(left,right)
+	# Half the inset: clear of the rounded corners without crowding inwards.
+	var m = maxf(left,right)*0.5
 	return Vector2(m,m)
 
 func world_to_ui(point: Vector3) -> Vector2:
-	return world.camera.unproject_position(point)/render_scale-game_margin
+	return world.camera.unproject_position(point)/render_scale-game_margin-Vector2(OVERSCAN,OVERSCAN)
 
 
 
@@ -288,20 +294,20 @@ func build_ui() -> void:
 	shop_card = HUD.ShopCard.new()
 	shop_card.position = Vector2(20,14)
 	shop_card.size = Vector2(400,80)
-	hud_left.append(shop_card)
+	# Level and goal stars stay out of sight during play: only the day bar shows.
+	shop_card.visible = false
 	ui.add_child(shop_card)
 	level_label = Label.new()
 	xp_bar = shop_card
 	level_badge = HUD.LevelBadge.new()
 	level_badge.position = Vector2(16,10)
-	hud_left.append(level_badge)
 	level_badge.size = Vector2(88,88)
+	level_badge.visible = false
 	ui.add_child(level_badge)
 	goal_bar = HUD.GoalBar.new()
 	goal_bar.position = Vector2(26,166)
-	hud_left.append(goal_bar)
 	goal_bar.size = Vector2(394,62)
-	goal_bar.star_reached.connect(func(i): feedback.fanfare(); fx.burst(goal_bar.position+Vector2(150+i*80,30),GOLD,24); fx.float_text(goal_bar.position+Vector2(200,0),"★"+str(i+1),GOLD,34))
+	goal_bar.visible = false
 	ui.add_child(goal_bar)
 	coin_pill = HUD.CurrencyPill.new()
 	coin_pill.icon = "coin"
@@ -329,8 +335,8 @@ func build_ui() -> void:
 	trophy.radius = 29
 	hud_right.append(trophy)
 	day_clock = HUD.DayClock.new()
-	day_clock.position = Vector2(26,102)
-	day_clock.size = Vector2(334,62)
+	day_clock.position = Vector2(26,18)
+	day_clock.size = Vector2(372,84)
 	hud_left.append(day_clock)
 	ui.add_child(day_clock)
 	combo_banner = HUD.ComboBanner.new()
@@ -437,7 +443,8 @@ func place_pins() -> void:
 				b.guest = person
 				b.replay()
 			b.position = world_to_ui(person.global_position+Vector3(0,1.9,0))-Vector2(41,76)
-			b.visible = not modal.visible and person.get_meta("seated",false)
+			# Only a real booking shows a bubble (and only those can be tapped).
+			b.visible = not modal.visible and person.get_meta("seated",false) and i < state.data.guests.size() and int(state.data.guests[i]) >= 0 and not person.has_meta("served")
 			b.patience = state.data.patience[i]
 		else: b.visible = false
 
@@ -1056,7 +1063,7 @@ func daily_gift() -> void:
 
 func show_settings() -> void:
 	active_tab = "settings"
-	var p = new_sheet("小店設定","進度每 10 秒及重要操作後自動儲存。",640)
+	var p = new_sheet("小店設定","進度每 10 秒及重要操作後自動儲存。",680)
 	for i in range(3):
 		var key = ["sound","haptics","motion"][i]
 		var title = ["音效與音樂盒","觸覺回饋","彈性動畫與漂浮光點"][i]
@@ -1068,9 +1075,30 @@ func show_settings() -> void:
 		toggle.size = Vector2(80,38)
 		toggle.toggled.connect(func(on): feedback.play("tap"); state.data[key] = on; state.save_game(); refresh())
 		row.add_child(toggle)
-	button(p,"匯入造型檔",Rect2(30,372,236,52),import_appearance,"sky",19)
-	button(p,"貼上造型碼",Rect2(284,372,236,52),paste_appearance,"sky",19)
-	label(p,"v0.2  ·  3D 橫式經營遊戲\n客人圖鑑：飯糰（長尾山雀）、萊得（青蛙）。\n員工離線收益每分鐘 12 金幣起，上限 8 小時。\n目前使用本機時間，無廣告與付費購買。",Rect2(36,450,480,150),15,MUTED)
+	# Frame rate: 120 is for ProMotion screens (iPhone 13 Pro and later Pro models).
+	var fps_row = card(p,Rect2(30,352,490,68))
+	label(fps_row,"畫面幀數",Rect2(22,10,160,48),21,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	var current = int(state.data.get("fps",60))
+	for j in range(3):
+		var v = [30,60,120][j]
+		var chosen = v == current
+		button(fps_row,"%d" % v,Rect2(196+j*96,12,86,44),func(): set_fps(v),"strawberry" if chosen else "sky",20,not chosen)
+	button(p,"匯入造型檔",Rect2(30,436,236,52),import_appearance,"sky",19)
+	button(p,"貼上造型碼",Rect2(284,436,236,52),paste_appearance,"sky",19)
+	label(p,"v0.2  ·  3D 橫式經營遊戲\n客人圖鑑：飯糰（長尾山雀）、萊得（青蛙）。\n員工離線收益每分鐘 12 金幣起，上限 8 小時。\n目前使用本機時間，無廣告與付費購買。",Rect2(36,500,480,130),15,MUTED)
+
+func apply_fps() -> void:
+	var fps = int(state.data.get("fps",60))
+	Engine.max_fps = fps
+	# Let the display run as fast as the chosen cap (vsync still paces frames).
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+
+func set_fps(v: int) -> void:
+	state.data.fps = v
+	apply_fps()
+	state.save_game()
+	toast("畫面幀數：每秒 %d 幀" % v + ("（需支援 ProMotion 的 Pro 機型）" if v == 120 else ""))
+	show_settings()
 
 func import_appearance() -> void:
 	var file := FileDialog.new()
@@ -1295,6 +1323,7 @@ func show_day_start() -> void:
 	var roll = state.rng.randf()
 	today_weather = "sunny" if roll < 0.6 or int(state.data.day) == 1 else ("rain" if roll < 0.8 else "snow")
 	day_clock.weather = today_weather
+	day_clock.weekday = ["星期一","星期二","星期三","星期四","星期五","星期六","星期日"][(int(state.data.day)-1)%7]
 	world.outdoor.set_weather(today_weather)
 	var holiday = state.is_holiday()
 	day_length = 180.0 if holiday else 120.0

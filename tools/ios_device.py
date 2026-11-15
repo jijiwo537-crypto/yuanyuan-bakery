@@ -47,6 +47,8 @@ if not args.existing_export:
         if not plist.get(key):plist.pop(key,None)
     for key in ['UISupportedInterfaceOrientations','UISupportedInterfaceOrientations~ipad']:
         plist[key]=['UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight']
+    # ProMotion: allow 120 Hz on iPhone 13 Pro and later Pro models.
+    plist['CADisableMinimumFrameDurationOnPhone']=True
     path.write_bytes(plistlib.dumps(plist,sort_keys=False))
 derived=root/'builds/DeviceBuild'
 run('xcodebuild','-project',out/'YuanYuan.xcodeproj','-scheme','YuanYuan','-configuration','Debug','-sdk','iphoneos','-destination','generic/platform=iOS','-derivedDataPath',derived,'-allowProvisioningUpdates',*(['DEVELOPMENT_TEAM='+args.team] if args.team else []),'build')

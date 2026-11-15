@@ -73,6 +73,7 @@ var step_timer = 0.0
 var nav_origin = Vector2.ZERO
 var nav_cell = 0.15
 var nav_size = Vector2i.ZERO
+const GLASS_LAYER = 2
 const ENTRANCE = Vector3(-6.55,0.12,3.75)
 const OUTSIDE = Vector3(-7.7,0.12,3.75)
 
@@ -191,10 +192,6 @@ func step_manager(delta: float) -> void:
 			arrived.emit(destination_action,destination_index)
 		return
 	manager.position = manager.position.move_toward(goal,delta*3.05)
-	step_timer += delta
-	if step_timer > 0.24 and is_instance_valid(fx):
-		step_timer = 0.0
-		fx.dust(manager.position,2)
 	manager.rotation.y = lerp_angle(manager.rotation.y,atan2(direction.x,direction.z),1-exp(-delta*11))
 	play_animation("walk")
 
@@ -341,6 +338,12 @@ func build_room() -> void:
 	for mesh in room.find_children("*","MeshInstance3D",true,false):
 		for i in mesh.mesh.get_surface_count():
 			var m = mesh.mesh.surface_get_material(i)
+			if m is StandardMaterial3D and "Bottle green glass" in m.resource_name:
+				# Display-case glass lives on its own render layer, so the pendant
+				# lamps can skip it entirely (no bright ring on the glass) while
+				# still lighting the desserts underneath.
+				mesh.layers = GLASS_LAYER
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if m is StandardMaterial3D and "Morning blue" in m.resource_name:
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if window_material == null:
@@ -955,6 +958,14 @@ func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Nod
 			straw2.rotation.z = 0.2
 	return root
 
+## True when a seat's actor no longer matches its booking (served, or the
+## booking is gone) even though the booking list itself looks unchanged.
+func seats_out_of_date(state: BakeryState) -> bool:
+	for i in range(mini(people.size(),state.data.guests.size())):
+		var p = people[i]
+		if p != null and is_instance_valid(p) and (p.has_meta("served") or int(state.data.guests[i]) < 0): return true
+	return false
+
 func sync(state: BakeryState) -> void:
 	state_ref = state
 	helper.visible = false
@@ -968,11 +979,16 @@ func sync(state: BakeryState) -> void:
 		carry_root.visible = not last_cargo.is_empty()
 		for i in range(last_cargo.size()): dessert(carry_root,Vector3(-0.18+i*0.18,0.04,0),int(last_cargo[i]),0.35)
 	for i in range(room_extra.get_child_count()): room_extra.get_child(i).visible = i < int(state.data.expansion)
-	if last_guests != state.data.guests and not closed:
+	if (last_guests != state.data.guests or seats_out_of_date(state)) and not closed:
 		var previous = last_guests.duplicate()
 		last_guests = state.data.guests.duplicate()
 		for i in range(state.data.orders.size()):
-			if i < previous.size() and previous[i] == state.data.guests[i] and i < people.size(): continue
+			var here: Node3D = people[i] if i < people.size() and is_instance_valid(people[i]) else null
+			# Unchanged only if the seat's actor really is that booking: a guest who
+			# was served (or a seat that is now empty) always moves on.
+			var same = i < previous.size() and int(previous[i]) == int(state.data.guests[i]) and i < people.size()
+			if same and here != null and (here.has_meta("served") or int(state.data.guests[i]) < 0): same = false
+			if same: continue
 			if i < people.size() and is_instance_valid(people[i]): send_guest_home(people[i])
 			if int(state.data.guests[i]) < 0:
 				if i < people.size(): people[i] = null
