@@ -34,7 +34,6 @@ var last_stock = -1
 var room_extra: Node3D
 var door: Node3D
 var departing: Array[Node3D] = []
-var seats = [Vector3(-2.5,0.12,2.4),Vector3(2.1,0.12,2.55),Vector3(-5.2,0.12,2.65),Vector3(-4.65,0.12,5.65),Vector3(4.65,0.12,5.65),Vector3(0,0.12,5.8),Vector3(5.2,0.12,0.0),Vector3(-5.1,0.12,-0.0)]
 var animator: AnimationPlayer
 var current_animation = ""
 var carry_root: Node3D
@@ -45,6 +44,16 @@ var destination_action = ""
 var destination_index = 0
 var path_marker: Node3D
 var is_cooking = false
+var chairs: Array = []
+var tables: Array = []
+var fx: WorldFX
+var door_open_request = false
+var step_timer = 0.0
+var nav_origin = Vector2.ZERO
+var nav_cell = 0.15
+var nav_size = Vector2i.ZERO
+const ENTRANCE = Vector3(-6.55,0.12,3.75)
+const OUTSIDE = Vector3(-7.7,0.12,3.75)
 
 func play_animation(clip: String) -> void:
 	if not is_instance_valid(animator) or current_animation == clip: return
@@ -52,50 +61,80 @@ func play_animation(clip: String) -> void:
 		animator.play(clip,0.18)
 		current_animation = clip
 
+## Walkable grid baked from the real meshes (tools/bake_nav.gd): every piece of
+## furniture is solid. Cells are then grown by one so bodies keep clearance.
 func build_navigation() -> void:
-	navigation.region = Rect2i(0,0,50,43)
-	navigation.cell_size = Vector2(0.29,0.29)
-	navigation.offset = Vector2(-7.1,-5.8)
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://data/navgrid.json"))
+	nav_origin = Vector2(data.origin[0],data.origin[1])
+	nav_cell = data.cell
+	nav_size = Vector2i(int(data.width),int(data.height))
+	var mask: String = data.solid
+	navigation.region = Rect2i(Vector2i.ZERO,nav_size)
+	navigation.cell_size = Vector2(nav_cell,nav_cell)
+	navigation.offset = nav_origin+Vector2(nav_cell,nav_cell)*0.5
 	navigation.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	navigation.update()
-	for x in range(50):
-		for y in range(43):
+	var raw = PackedByteArray()
+	raw.resize(nav_size.x*nav_size.y)
+	for y in range(nav_size.y):
+		for x in range(nav_size.x):
 			var p = navigation.get_point_position(Vector2i(x,y))
-			var blocked = absf(p.x) > 6.75 or p.y > 6.05 or p.y < -5.3
-			if p.y > -1.8 and p.y < 0.03 and p.x > -4 and p.x < 4.2: blocked = true
-			for center in [Vector2(-2.5,1.4),Vector2(2.1,1.55),Vector2(-5.2,1.65),Vector2(-4.65,4.65),Vector2(0,4.65),Vector2(4.65,4.65),Vector2(5.2,1.15),Vector2(-5.1,-1.15)]:
-				if p.distance_to(center) < 1.03: blocked = true
-			if p.y < -2.5 and p.y > -4 and absf(p.x-0.4) < 1.65: blocked = true
-			if p.distance_to(Vector2(3.45,3.03)) < 0.63 or p.distance_to(Vector2(-3.65,3.2)) < 0.55: blocked = true
-			navigation.set_point_solid(Vector2i(x,y),blocked)
+			var blocked = mask[y*nav_size.x+x] == "1"
+			if absf(p.x) > 6.7 or p.y > 6.0 or p.y < -5.3: blocked = true
+			raw[y*nav_size.x+x] = 1 if blocked else 0
+	for y in range(nav_size.y):
+		for x in range(nav_size.x):
+			var solid = false
+			for dy in range(-1,2):
+				for dx in range(-1,2):
+					var nx = x+dx
+					var ny = y+dy
+					if nx >= 0 and ny >= 0 and nx < nav_size.x and ny < nav_size.y and raw[ny*nav_size.x+nx] == 1: solid = true
+			navigation.set_point_solid(Vector2i(x,y),solid)
 	path_marker = Node3D.new()
 	add_child(path_marker)
 
 func nearest_cell(pos: Vector3) -> Vector2i:
+	var c = Vector2i(clampi(int(floor((pos.x-nav_origin.x)/nav_cell)),0,nav_size.x-1),clampi(int(floor((pos.z-nav_origin.y)/nav_cell)),0,nav_size.y-1))
+	if not navigation.is_point_solid(c): return c
 	var p = Vector2(pos.x,pos.z)
-	var best = Vector2i(17,17)
-	var distance = INF
-	for x in range(50):
-		for y in range(43):
-			var cell = Vector2i(x,y)
-			if navigation.is_point_solid(cell): continue
-			var d = navigation.get_point_position(cell).distance_squared_to(p)
-			if d < distance: distance = d; best = cell
-	return best
+	for r in range(1,40):
+		var best = Vector2i(-1,-1)
+		var distance = INF
+		for dy in range(-r,r+1):
+			for dx in range(-r,r+1):
+				if absi(dx) != r and absi(dy) != r: continue
+				var cell = c+Vector2i(dx,dy)
+				if cell.x < 0 or cell.y < 0 or cell.x >= nav_size.x or cell.y >= nav_size.y: continue
+				if navigation.is_point_solid(cell): continue
+				var d = navigation.get_point_position(cell).distance_squared_to(p)
+				if d < distance: distance = d; best = cell
+		if best.x >= 0: return best
+	return c
+
+func walkable(pos: Vector3) -> bool:
+	var c = Vector2i(int(floor((pos.x-nav_origin.x)/nav_cell)),int(floor((pos.z-nav_origin.y)/nav_cell)))
+	if c.x < 0 or c.y < 0 or c.x >= nav_size.x or c.y >= nav_size.y: return false
+	return not navigation.is_point_solid(c)
 
 func walk_to(pos: Vector3, action: String = "", index: int = 0) -> void:
 	path.clear()
-	for child in path_marker.get_children(): child.queue_free()
 	destination_action = action
 	destination_index = index
 	is_cooking = false
 	var points = navigation.get_id_path(nearest_cell(manager.position),nearest_cell(pos))
-	for id in points:
+	# Drop collinear grid points so the walk reads as a smooth line.
+	var last_dir = Vector2i.ZERO
+	for i in range(points.size()):
+		var id: Vector2i = points[i]
+		if i > 0 and i < points.size()-1:
+			var d = points[i+1]-id
+			if d == last_dir and i % 4 != 0: continue
+			last_dir = d
 		var point = navigation.get_point_position(id)
 		path.append(Vector3(point.x,0.12,point.y))
-	for i in range(0,path.size(),2):
-		var dot = cylinder(path_marker,path[i]+Vector3(0,0.01,0),0.035,0.012,"d9b779")
-		dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if path.is_empty(): path.append(manager.position)
+	if is_instance_valid(fx): fx.mark_destination(path.back())
 	play_animation("walk")
 
 func step_manager(delta: float) -> void:
@@ -104,14 +143,18 @@ func step_manager(delta: float) -> void:
 		return
 	var goal = path[0]
 	var direction = goal-manager.position
-	if direction.length() < 0.045:
+	if direction.length() < 0.06:
 		path.pop_front()
 		if path.is_empty():
-			for child in path_marker.get_children(): child.queue_free()
+			if is_instance_valid(fx): fx.clear_destination()
 			play_animation("idle")
 			arrived.emit(destination_action,destination_index)
 		return
 	manager.position = manager.position.move_toward(goal,delta*2.35)
+	step_timer += delta
+	if step_timer > 0.24 and is_instance_valid(fx):
+		step_timer = 0.0
+		fx.dust(manager.position,2)
 	manager.rotation.y = lerp_angle(manager.rotation.y,atan2(direction.x,direction.z),1-exp(-delta*11))
 	play_animation("walk")
 
@@ -248,9 +291,12 @@ func _ready() -> void:
 	update_camera()
 
 func build_room() -> void:
-	var room = load("res://assets/models/bakery.glb").instantiate()
+	# The shop shell has its chairs cut out (tools/split_chairs.gd); each chair
+	# is placed back as its own node so guests can pull it out.
+	var room = load("res://assets/models/bakery_shell.scn").instantiate()
 	add_child(room)
 	paint_model(room)
+	build_chairs()
 	for mesh in room.find_children("*","MeshInstance3D",true,false):
 		for i in mesh.mesh.get_surface_count():
 			var m = mesh.mesh.surface_get_material(i)
@@ -339,6 +385,60 @@ func build_room() -> void:
 		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(shadow)
 	build_navigation()
+	for chair in chairs:
+		var out_side = chair.home+chair.out*0.95
+		var options = [out_side,chair.home+chair.out*0.35+Vector3(0,0,0.8),chair.home+chair.out*0.35+Vector3(0,0,-0.8)]
+		chair.approach = options[0]
+		for o in options:
+			if walkable(o): chair.approach = o; break
+		chair.approach.y = 0.12
+	fx = WorldFX.new()
+	add_child(fx)
+
+func build_chairs() -> void:
+	var layout = JSON.parse_string(FileAccess.get_file_as_string("res://data/layout.json"))
+	var template = load("res://assets/models/chair.scn")
+	for t in layout.tables: tables.append(Vector3(t[0],0.12,t[1]))
+	for c in layout.chairs:
+		var node: Node3D = template.instantiate()
+		node.position = Vector3(c.x,0,c.z)
+		if int(c.side) != int(layout.template_side): node.rotation.y = PI
+		add_child(node)
+		paint_model(node)
+		var side = float(c.side)
+		chairs.append({"node":node,"home":Vector3(c.x,0,c.z),"out":Vector3(side,0,0),"inward":Vector3(-side,0,0),"top":float(c.top),"table":tables[int(c.table)],"table_index":int(c.table),"owner":-1,"approach":Vector3.ZERO})
+
+## Picks a free chair. Sometimes guests choose a table that already has
+## someone, so friends end up sharing.
+func choose_chair(slot: int) -> Dictionary:
+	var free: Array = []
+	var shared: Array = []
+	var empty_tables: Array = []
+	var used := {}
+	for c in chairs:
+		if c.owner >= 0: used[c.table_index] = used.get(c.table_index,0)+1
+	for c in chairs:
+		if c.owner >= 0: continue
+		free.append(c)
+		if used.get(c.table_index,0) == 1: shared.append(c)
+		elif used.get(c.table_index,0) == 0: empty_tables.append(c)
+	if free.is_empty(): return {}
+	var pick: Dictionary
+	if not shared.is_empty() and randf() < 0.4: pick = shared.pick_random()
+	elif not empty_tables.is_empty(): pick = empty_tables.pick_random()
+	else: pick = free.pick_random()
+	pick.owner = slot
+	return pick
+
+func free_chair(chair: Dictionary) -> void:
+	chair.owner = -1
+	chair.node.position = chair.home
+
+## Where the manager stands to serve this guest.
+func service_point(slot: int) -> Vector3:
+	if slot < people.size() and is_instance_valid(people[slot]) and not people[slot].chair.is_empty():
+		return people[slot].chair.approach
+	return Vector3(0,0.12,3.1)
 
 func flower(parent: Node3D, pos: Vector3, size: float) -> void:
 	cylinder(parent,pos-Vector3(0,size,0),0.012,size*2,"88a078")
@@ -397,20 +497,21 @@ func sync(state: BakeryState) -> void:
 		for i in range(state.data.orders.size()):
 			if i < previous.size() and previous[i] == state.data.guests[i] and i < people.size(): continue
 			if i < people.size() and is_instance_valid(people[i]): send_guest_home(people[i])
-			var who = state.catalog.characters[int(state.data.guests[i])]
-			var person = character(who.kind,who.color)
-			person.position = Vector3(-7.55,0.12,3.75)
-			person.set_meta("base",seats[i])
-			person.set_meta("seated",false)
-			person.set_meta("delay",i*1.25 if previous.is_empty() else 0.7)
+			var who = state.catalog.characters[int(state.data.guests[i])%state.catalog.characters.size()]
+			var model = character(who.kind,who.color)
+			paint_model(model)
+			var person = GuestActor.new()
+			person.setup(self,model,who.kind)
+			person.position = OUTSIDE+Vector3(-0.4,0,0)
+			person.footstep.connect(func(at): if is_instance_valid(fx): fx.dust(at,3))
 			customer_root.add_child(person)
-			paint_model(person)
-			add_contact_shadow(person,Vector2(0.75,0.63))
 			if i < people.size(): people[i] = person
 			else: people.append(person)
-			var route = npc_route(Vector3(-6.55,0.12,3.75),seats[i])
-			route.push_front(Vector3(-6.55,0.12,3.75))
-			person.set_meta("route",route)
+			var chair = choose_chair(i)
+			var route = [OUTSIDE,ENTRANCE]
+			route.append_array(npc_route(ENTRANCE,chair.approach if not chair.is_empty() else Vector3(0,0.12,3)))
+			if not chair.is_empty(): route.append(chair.approach)
+			person.enter(route,chair,i*1.4 if previous.is_empty() else 0.7)
 			hit(person,Vector3(0,0.8,0),Vector3(0.9,1.9,0.9),"guest",i)
 	var total_stock = int(state.data.stock[0])+int(state.data.stock[1])+int(state.data.stock[2])
 	if total_stock != last_stock:
@@ -554,38 +655,17 @@ func release_guest(slot: int) -> void:
 	if slot < last_guests.size(): last_guests[slot] = -1
 
 func send_guest_home(person: Node3D) -> void:
-	person.set_meta("route",npc_route(person.position,Vector3(-6.55,0.12,3.75))+[Vector3(-7.7,0.12,3.75)])
-	person.set_meta("seated",false)
-	person.set_meta("leaving",true)
-	for child in person.get_children():
-		if child is StaticBody3D: child.queue_free()
+	if not person is GuestActor: return
+	var start: Vector3 = person.chair.approach if not person.chair.is_empty() else person.position
+	var out = npc_route(start,ENTRANCE)
+	out.append_array([ENTRANCE,OUTSIDE,OUTSIDE+Vector3(-1.2,0,0.4)])
+	person.leave(out)
 	departing.append(person)
 
 func step_guests(delta: float) -> void:
-	var open_door = false
-	for actor in people+departing:
-		if not is_instance_valid(actor): continue
-		var delay: float = actor.get_meta("delay",0.0)
-		if delay > 0:
-			actor.set_meta("delay",delay-delta)
-			continue
-		var route: Array = actor.get_meta("route",[])
-		if not route.is_empty():
-			var dir: Vector3 = route[0]-actor.position
-			actor.position = actor.position.move_toward(route[0],delta*1.65)
-			actor.rotation.y = lerp_angle(actor.rotation.y,atan2(dir.x,dir.z),1-exp(-delta*9))
-			actor.position.y = 0.12+absf(sin(t*8))*0.028
-			if Vector2(dir.x,dir.z).length() < 0.07: route.pop_front()
-			actor.set_meta("route",route)
-			if actor.position.distance_to(Vector3(-7.1,0.12,3.75)) < 1.6: open_door = true
-		else:
-			if actor.get_meta("leaving",false): actor.queue_free()
-			else:
-				actor.set_meta("seated",true)
-				actor.position.y = 0.12+sin(t*2+actor.get_index())*0.016
-				actor.rotation.y = lerp_angle(actor.rotation.y,0.0,delta*2)
 	departing = departing.filter(func(actor): return is_instance_valid(actor) and not actor.is_queued_for_deletion())
-	if is_instance_valid(door): door.rotation.y = lerpf(door.rotation.y,-1.25 if open_door else 0.0,1-exp(-delta*4))
+	if is_instance_valid(door): door.rotation.y = lerpf(door.rotation.y,-1.25 if door_open_request else 0.0,1-exp(-delta*4))
+	door_open_request = false
 
 func build_sunlight() -> void:
 	atmosphere = InkCamera.install(camera,true,1.42)

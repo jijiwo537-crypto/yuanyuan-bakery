@@ -396,8 +396,7 @@ func request_order(slot: int) -> void:
 	feedback.play("tap")
 
 func guest_access(slot: int) -> Vector3:
-	if slot < world.people.size(): return world.people[slot].position+Vector3(0,0,0.68)
-	return Vector3(0,0.12,3.1)
+	return world.service_point(slot)
 
 func manager_arrived(action: String, index: int) -> void:
 	match action:

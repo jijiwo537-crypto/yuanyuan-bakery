@@ -56,7 +56,7 @@ func tick_service(delta: float) -> Array:
 		data.patience[i] -= delta/1.8
 		if data.patience[i] <= 0:
 			data.patience[i] = 100.0
-			data.guests[i] = rng.randi_range(0,3)
+			data.guests[i] = rng.randi_range(0,catalog.characters.size()-1)
 			data.orders[i] = 0
 			data.combo = 0
 			data.lost += 1
@@ -132,7 +132,7 @@ func upgrade(kind: String) -> String:
 	else: data[kind] += 1
 	if kind == "expansion":
 		data.orders.append(0)
-		data.guests.append(rng.randi_range(0,3))
+		data.guests.append(rng.randi_range(0,catalog.characters.size()-1))
 		data.patience.append(100.0)
 	return ""
 
@@ -255,6 +255,8 @@ func load_game(path: String = "", now: int = -1) -> bool:
 	data.patience.resize(data.orders.size())
 	for i in range(data.patience.size()):
 		if not (data.patience[i] is float or data.patience[i] is int): data.patience[i] = 100.0
+	# Older saves may reference guest kinds that have since retired.
+	for i in range(data.guests.size()): data.guests[i] = int(data.guests[i]) % catalog.characters.size()
 	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism"]: data[key] = int(data[key])
 	if now < 0: now = int(Time.get_unix_time_from_system())
 	var elapsed = clampi(now - int(data.last_seen), 0, 8 * 3600)
