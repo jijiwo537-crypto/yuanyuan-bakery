@@ -16,10 +16,12 @@ func run() -> void:
 	game.state.data.tutorial = true
 	root.add_child(game)
 	await create_timer(0.3).timeout
+	game.start_day()
 	check(game.world.animator != null and game.world.animator.has_animation("walk"),"rigged protagonist with walk animation")
 	var saw_door_open = false
 	for frame in range(250):
 		await create_timer(.1).timeout
+		game.day_time = 0.0
 		if absf(game.world.door.rotation.y)>.3: saw_door_open = true
 		if game.world.people[0].get_meta("seated",false): break
 	check(saw_door_open,"entrance door opens for customer")
@@ -30,6 +32,7 @@ func run() -> void:
 	var saw_walk = false
 	for frame in range(250):
 		await create_timer(.1).timeout
+		game.day_time = 0.0
 		if not game.state.data.cargo.is_empty(): saw_cargo = true
 		if game.world.current_animation == "walk": saw_walk = true
 		if game.state.data.served > 0: break
@@ -43,12 +46,17 @@ func run() -> void:
 	var saw_bake = false
 	for frame in range(300):
 		await create_timer(.1).timeout
-		if not game.state.data.job.is_empty():
+		game.day_time = 0.0
+		if game.minigame.visible and not game.minigame.done and game.minigame.intro <= 0.55:
 			saw_bake = true
-			game.rhythm_mix(true)
+			game.minigame.resolve(true,true)
 		if game.state.data.served > 1: break
-	check(saw_bake and game.state.data.served == 2,"empty inventory triggers baking and delivery")
-	check(game.state.data.coins > 310,"service and perfect mixing generate income")
+	check(saw_bake and game.state.data.served == 2,"empty inventory triggers hands-on baking and delivery")
+	check(game.state.data.coins > 300,"service and perfect baking generate income")
+	game.day_time = 59.9
+	await create_timer(0.5).timeout
+	check(not game.day_running and game.world.closed,"day closes after sixty seconds")
+	check(int(game.state.data.day) == 2,"closing advances to the next day")
 	game.close_sheet()
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://docs/restaurant.png")

@@ -233,51 +233,210 @@ class OpenSign extends Control:
 			draw_string(f,pos,subtitle,HORIZONTAL_ALIGNMENT_LEFT,-1,14,UIKit.CREAM)
 
 
+## Fighting-game style combo counter. Each hit punches the number in with a
+## skew; higher streaks add chromatic split, speed lines, flames, and from ten
+## on the whole thing becomes a living rainbow.
 class ComboBanner extends Control:
 	var combo = 0
 	var remaining = 0.0
+	var window = 22.0
 	var shown = 0.0
 	var t = 0.0
 	var pop = 0.0
+	var flames: Array = []
+	const TITLES = [[2,"NICE"],[4,"GREAT"],[7,"EXCELLENT"],[10,"AMAZING"],[15,"LEGENDARY"],[20,"GODLIKE"]]
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func set_combo(v: int, left: float) -> void:
-		if v > combo and v >= 2: pop = 1.0
+	func set_combo(v: int, left: float, total: float = 22.0) -> void:
 		combo = v
 		remaining = left
+		window = total
+	func hit(v: int) -> void:
+		combo = v
+		pop = 1.0
+	func title() -> String:
+		var out = ""
+		for tt in TITLES:
+			if combo >= tt[0]: out = tt[1]
+		return out
 	func _process(delta: float) -> void:
 		t += delta
 		shown = move_toward(shown,1.0 if combo >= 2 else 0.0,delta*4.0)
-		pop = maxf(0,pop-delta*2.2)
+		pop = maxf(0,pop-delta*2.6)
+		if combo >= 8 and randf() < delta*(10+combo):
+			flames.append({"p":Vector2(randf_range(-150,150),randf_range(10,30)),"life":0.7,"s":randf_range(8,16)})
+		for f in flames:
+			f.life -= delta
+			f.p.y -= delta*90
+			f.p.x += sin(t*9+f.s)*delta*20
+		flames = flames.filter(func(f): return f.life > 0)
 		queue_redraw()
+	func rainbow(i: int) -> Color:
+		return Color.from_hsv(fposmod(t*0.6+i*0.09,1.0),0.6,1.0)
 	func _draw() -> void:
 		if shown <= 0.01: return
-		var c = Vector2(size.x*0.5,size.y*0.5)
-		var s = shown*(1.0+0.35*pop*pop)
-		draw_set_transform(c,sin(t*2.0)*0.02,Vector2(s,s))
+		var c = Vector2(size.x*0.5,size.y*0.42)
+		var tier = clampi(combo/4,0,4)
+		var punch = pop*pop
+		var s = shown*(1.0+(0.5+0.12*tier)*punch)
+		var skew = -0.12*punch
+		var shake = Vector2(sin(t*70)*punch*(2+tier*2),cos(t*63)*punch*(2+tier*2))
 		var f = UIKit.bold()
-		var heat = clampf((combo-1)/4.0,0,1)
-		var fill = Color("f8c85e").lerp(Color("f590a0"),heat)
-		var txt = "連續款待"
-		var num = "×%d" % combo
-		var fs = 22
-		var nfs = 40
-		var tw = f.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
+		# Speed lines radiate on big hits.
+		if tier >= 1 and punch > 0.05:
+			for i in range(14+tier*4):
+				var a = TAU*i/(14+tier*4)+t
+				var r0 = 70+40*(1.0-punch)
+				var r1 = r0+40+tier*20
+				draw_line(c+Vector2(cos(a),sin(a)*0.5)*r0,c+Vector2(cos(a),sin(a)*0.5)*r1,Color(1,1,1,punch*0.7),3,true)
+		for fl in flames:
+			var k = fl.life/0.7
+			var col = Color(1,0.55+0.4*k,0.2,k*0.8) if combo < 10 else Color.from_hsv(fposmod(fl.s*0.1+t,1.0),0.7,1,k*0.8)
+			draw_colored_polygon(UIKit.heart_points(c+fl.p,fl.s*2*k),col)
+		draw_set_transform(c+shake,sin(t*2.0)*0.03,Vector2(s,s))
+		var num = str(combo)
+		var nfs = 54+tier*8
 		var nw = f.get_string_size(num,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs).x
-		var total = tw+nw+40
-		var x = -total*0.5
-		var heart = UIKit.heart_points(Vector2(x+14,-2),26*(1.0+0.12*sin(t*8.0)))
-		UIKit.inked_polygon(self,heart,Color("f2788f"),2.6)
-		draw_string_outline(f,Vector2(x+34,8),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,8,UIKit.COCOA)
-		draw_string(f,Vector2(x+34,8),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,UIKit.WHITE)
-		draw_string_outline(f,Vector2(x+40+tw,13),num,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs,10,UIKit.COCOA)
-		draw_string(f,Vector2(x+40+tw,13),num,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs,fill)
-		var bar = Rect2(Vector2(-total*0.4,24),Vector2(total*0.8,7))
-		draw_style_box(UIKit.box(UIKit.COCOA,5),bar.grow(2))
-		draw_style_box(UIKit.box(Color("eadcc3"),3.5),bar)
-		var k = clampf(remaining/22.0,0,1)
-		if k > 0: draw_style_box(UIKit.box(fill,3.5),Rect2(bar.position,Vector2(bar.size.x*k,bar.size.y)))
+		var x = -nw*0.5-20
+		var heat = clampf((combo-1)/9.0,0,1)
+		var fill = Color("ffe08a").lerp(Color("ff7a9a"),heat)
+		# Chromatic split behind the digits from tier 2.
+		if tier >= 2:
+			draw_string(f,Vector2(x-5,18),num,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs,Color(0.3,0.9,1.0,0.7))
+			draw_string(f,Vector2(x+5,22),num,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs,Color(1.0,0.3,0.6,0.7))
+		var cx = x
+		for i in range(num.length()):
+			var ch = num[i]
+			var cw = f.get_string_size(ch,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs).x
+			var wave = sin(t*8.0+i*1.3)*(4.0 if combo >= 10 else 0.0)
+			var col = rainbow(i) if combo >= 10 else fill
+			var pos = Vector2(cx+skew*30,20+wave)
+			draw_string_outline(f,pos,ch,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs,14,UIKit.COCOA)
+			draw_string(f,pos,ch,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs,col)
+			cx += cw
+		var hits = "HITS"
+		draw_string_outline(f,Vector2(cx+6,18),hits,HORIZONTAL_ALIGNMENT_LEFT,-1,22,8,UIKit.COCOA)
+		draw_string(f,Vector2(cx+6,18),hits,HORIZONTAL_ALIGNMENT_LEFT,-1,22,UIKit.WHITE)
+		var ttl = title()
+		if not ttl.is_empty():
+			var tfs = 22+tier*3
+			var tw = f.get_string_size(ttl,HORIZONTAL_ALIGNMENT_LEFT,-1,tfs).x
+			var tx = -tw*0.5
+			for i in range(ttl.length()):
+				var ch = ttl[i]
+				var col = rainbow(i) if combo >= 10 else Color("fff4d0")
+				var p = Vector2(tx,-nfs*0.62+sin(t*10+i)*(3.0 if combo >= 7 else 0.0))
+				draw_string_outline(f,p,ch,HORIZONTAL_ALIGNMENT_LEFT,-1,tfs,8,UIKit.COCOA)
+				draw_string(f,p,ch,HORIZONTAL_ALIGNMENT_LEFT,-1,tfs,col)
+				tx += f.get_string_size(ch,HORIZONTAL_ALIGNMENT_LEFT,-1,tfs).x
+		var bar = Rect2(Vector2(-110,34),Vector2(220,9))
+		draw_style_box(UIKit.box(UIKit.COCOA,6),bar.grow(2.5))
+		draw_style_box(UIKit.box(Color("eadcc3"),4.5),bar)
+		var k = clampf(remaining/maxf(window,0.1),0,1)
+		if k > 0: draw_style_box(UIKit.box(rainbow(0) if combo >= 10 else fill,4.5),Rect2(bar.position,Vector2(bar.size.x*k,bar.size.y)))
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+
+## Day timer: a sun (or moon) travels an arc from morning to closing time.
+class DayClock extends Control:
+	var day = 1
+	var left = 60.0
+	var total = 60.0
+	var running = false
+	var weather = "sunny"
+	var t = 0.0
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
+	func _draw() -> void:
+		var w = 230.0
+		var plate = Rect2(Vector2((size.x-w)*0.5,8),Vector2(w,64))
+		var rush = running and left <= 15.0
+		var face = Color("3e8278") if not rush else Color("e2566f").lerp(Color("f590a0"),0.5+0.5*sin(t*10))
+		var s = 1.0+(0.04*sin(t*10) if rush else 0.0)
+		draw_set_transform(plate.get_center(),0,Vector2.ONE*s)
+		plate.position -= plate.get_center()
+		UIKit.candy(self,plate,20,face,face.darkened(0.35),5,3,0.8)
+		var k = clampf(1.0-left/total,0,1)
+		var arc_c = plate.position+Vector2(w*0.5,62)
+		draw_arc(arc_c,54,-PI*0.92,-PI*0.08,30,Color(1,1,1,0.25),3,true)
+		var a = -PI*0.92+PI*0.84*k
+		var body = arc_c+Vector2(cos(a),sin(a))*54
+		var sun_col = Color("ffd76a").lerp(Color("ff9a5c"),clampf((k-0.6)/0.3,0,1))
+		if k > 0.85: UIKit.inked_circle(self,body,9,Color("fff6d8"),2)
+		else:
+			draw_circle(body,13+2*sin(t*4),Color(sun_col,0.35))
+			UIKit.inked_circle(self,body,9,sun_col,2)
+		var f = UIKit.bold()
+		var label = "DAY %d" % day
+		draw_string_outline(f,plate.position+Vector2(18,40),label,HORIZONTAL_ALIGNMENT_LEFT,-1,22,6,UIKit.COCOA)
+		draw_string(f,plate.position+Vector2(18,40),label,HORIZONTAL_ALIGNMENT_LEFT,-1,22,UIKit.WHITE)
+		var secs = "%d" % ceili(left) if running else ("準備中" if left > 0 else "打烊")
+		var ss = f.get_string_size(secs,HORIZONTAL_ALIGNMENT_LEFT,-1,30 if running else 20)
+		var sp = plate.position+Vector2(w-18-ss.x,43)
+		draw_string_outline(f,sp,secs,HORIZONTAL_ALIGNMENT_LEFT,-1,30 if running else 20,7,UIKit.COCOA)
+		draw_string(f,sp,secs,HORIZONTAL_ALIGNMENT_LEFT,-1,30 if running else 20,Color("fff4d0") if not rush else UIKit.WHITE)
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+		if rush:
+			var r = "尖峰時段 ×1.5"
+			var rs = f.get_string_size(r,HORIZONTAL_ALIGNMENT_LEFT,-1,18)
+			var rp = Vector2((size.x-rs.x)*0.5,size.y-2)
+			draw_string_outline(f,rp,r,HORIZONTAL_ALIGNMENT_LEFT,-1,18,6,UIKit.COCOA)
+			draw_string(f,rp,r,HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color.from_hsv(fposmod(t,1.0),0.5,1.0))
+
+
+## Today's earnings against the one, two and three star goals.
+class GoalBar extends Control:
+	var earned = 0.0
+	var shown = 0.0
+	var goals = [100,170,250]
+	var lit = [false,false,false]
+	var pops = [0.0,0.0,0.0]
+	var t = 0.0
+	signal star_reached(index: int)
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func reset(g: Array) -> void:
+		goals = g
+		earned = 0
+		shown = 0
+		lit = [false,false,false]
+	func _process(delta: float) -> void:
+		t += delta
+		shown = move_toward(shown,earned,maxf(absf(earned-shown)*delta*4,delta*20))
+		for i in range(3):
+			pops[i] = maxf(0,pops[i]-delta*2)
+			if not lit[i] and shown >= goals[i]:
+				lit[i] = true
+				pops[i] = 1.0
+				star_reached.emit(i)
+		queue_redraw()
+	func _draw() -> void:
+		var rect = Rect2(Vector2(10,8),Vector2(size.x-20,size.y-16))
+		UIKit.soft_shadow(self,rect,14,0.7,5)
+		draw_style_box(UIKit.box(UIKit.COCOA,17),rect.grow(3))
+		draw_style_box(UIKit.box(UIKit.CREAM,14),rect)
+		var bar = Rect2(rect.position+Vector2(46,rect.size.y*0.5-7),Vector2(rect.size.x-70,14))
+		draw_style_box(UIKit.box(UIKit.COCOA,9),bar.grow(2.5))
+		draw_style_box(UIKit.box(Color("8a6652"),7),bar)
+		var top = float(goals[2])
+		var k = clampf(shown/top,0,1)
+		if k > 0: draw_style_box(UIKit.box(Color("f8c85e"),7),Rect2(bar.position,Vector2(maxf(14,bar.size.x*k),bar.size.y)))
+		var tex = IconStudio.tex("coin_still")
+		if tex: draw_texture_rect(tex,Rect2(rect.position+Vector2(-8,-6),Vector2(56,56)),false)
+		for i in range(3):
+			var x = bar.position.x+bar.size.x*float(goals[i])/top
+			var p = Vector2(minf(x,bar.end.x-4),bar.get_center().y)
+			var s = 1.0+0.8*pops[i]
+			var col = Color("f8c85e") if lit[i] else Color("eadcc3")
+			if lit[i]: draw_circle(p,16*s,Color(1,0.9,0.5,0.25+0.15*sin(t*5+i)))
+			UIKit.inked_polygon(self,UIKit.star_points(p,13*s,6*s),col,2.2)
+		var f = UIKit.bold()
+		var txt = "%d" % int(shown)
+		draw_string_outline(f,bar.position+Vector2(8,12),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14,4,UIKit.COCOA)
+		draw_string(f,bar.position+Vector2(8,12),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14,UIKit.WHITE)
 
 
 ## Pill toast that springs up from below and drifts away.
@@ -413,3 +572,25 @@ class Dot extends Control:
 		var s = 1.0+0.15*maxf(0,sin(t*5.0))
 		UIKit.inked_circle(self,c,8*s,Color("f2566e"),2.5)
 		draw_circle(c+Vector2(-2,-2.5),2.4,Color(1,1,1,0.7))
+
+
+## A large result star that bursts in when earned.
+class BigStar extends Control:
+	var lit = false
+	var t = 0.0
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
+	func _draw() -> void:
+		var c = size*0.5
+		var r = minf(size.x,size.y)*0.46
+		if lit:
+			for i in range(12):
+				var a = TAU*i/12.0+t*0.6
+				draw_line(c+Vector2(cos(a),sin(a))*r*0.9,c+Vector2(cos(a),sin(a))*r*1.35,Color(1,0.9,0.5,0.5),4,true)
+			draw_circle(c,r*1.05,Color(1,0.92,0.55,0.3+0.1*sin(t*4)))
+		UIKit.inked_polygon(self,UIKit.star_points(c+Vector2(0,4),r,r*0.48),Color(0,0,0,0.12),0.01)
+		UIKit.inked_polygon(self,UIKit.star_points(c,r,r*0.48),Color("f8c85e") if lit else Color("eadcc3"),4.0)
+		if lit: draw_colored_polygon(UIKit.star_points(c+Vector2(-r*0.15,-r*0.2),r*0.35,r*0.16),Color(1,1,1,0.55))

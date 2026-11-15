@@ -73,6 +73,23 @@ func _draw() -> void:
 			var pages = PackedVector2Array([Vector2(0,-10),Vector2(-15,-13),Vector2(-15,11),Vector2(0,14),Vector2(15,11),Vector2(15,-13)])
 			UIKit.inked_polygon(self,pages,UIKit.WHITE,w)
 			draw_line(Vector2(0,-10),Vector2(0,14),ink,w,true)
+		"whisk":
+			draw_line(Vector2(0,16),Vector2(0,2),ink,w+5,true)
+			draw_line(Vector2(0,16),Vector2(0,2),Color("c9a27a"),w+1,true)
+			for wire in [-1.0,-0.4,0.4,1.0]:
+				var pts = PackedVector2Array()
+				for i in range(13):
+					var a = PI*i/12.0
+					pts.append(Vector2(wire*9*sin(a),2+(-cos(a)-1)*10))
+				draw_polyline(pts,ink,w+1.5,true)
+				draw_polyline(pts,Color("e8edf0"),w-0.6,true)
+		"piping":
+			var bag = PackedVector2Array([Vector2(-13,-14),Vector2(13,-14),Vector2(3,10),Vector2(-3,10)])
+			UIKit.inked_polygon(self,bag,Color("f590a0"),w)
+			var tip = PackedVector2Array([Vector2(-4,9),Vector2(4,9),Vector2(0,17)])
+			UIKit.inked_polygon(self,tip,Color("e8edf0"),w)
+			UIKit.inked_circle(self,Vector2(-6,-16),5,UIKit.WHITE,2)
+			UIKit.inked_circle(self,Vector2(3,-17),6,UIKit.WHITE,2)
 		"close":
 			draw_line(Vector2(-8,-8),Vector2(8,8),UIKit.WHITE,5.5,true)
 			draw_line(Vector2(8,-8),Vector2(-8,8),UIKit.WHITE,5.5,true)

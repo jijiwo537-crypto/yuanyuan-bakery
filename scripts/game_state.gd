@@ -17,6 +17,7 @@ func _init() -> void:
 func fresh() -> void:
 	data = {"version":1,"coins":280,"stars":6,"xp":0,"served":0,"stock":[2,0,0],"job":{},"staff":false,"oven":0,"decor":0,"expansion":0,"orders":[0,0,0],"guests":[0,1,2],"collection":{},"equipped":"","draws":0,"pity_epic":0,"pity_legend":0,"pity_prism":0,"history":[],"last_seen":int(Time.get_unix_time_from_system()),"sound":true,"haptics":true,"motion":true,"day_claimed":"","tutorial":false}
 	data.merge({"cargo":[],"combo":0,"combo_remaining":0.0,"best_combo":0,"shift_served":0,"shift_claimed":false,"quality":0,"patience":[100.0,100.0,100.0],"lost":0})
+	data.merge({"day":1,"whisk":0,"piping":0,"affection":{},"best_day_stars":{}})
 
 func level() -> int:
 	return 1 + int(sqrt(float(data.xp) / 24.0))
@@ -48,12 +49,15 @@ func tick(delta: float) -> bool:
 		return true
 	return false
 
+## Patience drains this many points per second (100 = full patience).
+var patience_rate = 1.0/1.8
+
 func tick_service(delta: float) -> Array:
 	data.combo_remaining = maxf(0,float(data.combo_remaining)-delta)
 	if data.combo_remaining <= 0: data.combo = 0
 	var lost_slots = []
 	for i in range(data.patience.size()):
-		data.patience[i] -= delta/1.8
+		data.patience[i] -= delta*patience_rate
 		if data.patience[i] <= 0:
 			data.patience[i] = 100.0
 			data.guests[i] = rng.randi_range(0,catalog.characters.size()-1)
@@ -92,12 +96,15 @@ func deliver(slot: int) -> Dictionary:
 
 func complete_order(slot: int, manual: bool = true) -> Dictionary:
 	var index = int(data.orders[slot])
+	var guest_id = str(catalog.characters[int(data.guests[slot]) % catalog.characters.size()].id)
+	var heart_before = affection_level(guest_id)
 	if manual:
-		data.combo = mini(5,data.combo+1)
-		data.combo_remaining = 22.0
+		data.combo = mini(99,data.combo+1)
+		data.combo_remaining = combo_window()
 		data.best_combo = maxi(data.best_combo,data.combo)
+		data.affection[guest_id] = int(data.affection.get(guest_id,0)) + (2 if int(data.quality) >= 6 else 1)
 	var earned = int(recipe(index).price) + data.decor * 3
-	var tip = (data.combo-1)*2 + data.quality if manual else 0
+	var tip = int((data.combo-1)*1.5) + data.quality + (affection_level(guest_id)-1)*2 if manual else 0
 	if manual: data.quality = 0
 	earned += tip
 	data.coins += earned
@@ -111,7 +118,35 @@ func complete_order(slot: int, manual: bool = true) -> Dictionary:
 	data.orders[slot] = rng.randi_range(0, unlocked - 1)
 	data.guests[slot] = rng.randi_range(0, catalog.characters.size() - 1)
 	if slot < data.patience.size(): data.patience[slot] = 100.0
-	return {"coins":earned,"slot":slot,"tip":tip,"combo":data.combo}
+	return {"coins":earned,"slot":slot,"tip":tip,"combo":data.combo,"guest":guest_id,"affection":int(data.affection.get(guest_id,0)),"heart_level":affection_level(guest_id),"heart_up":affection_level(guest_id) > heart_before}
+
+## Seconds a combo survives between deliveries.
+func combo_window() -> float:
+	return 22.0 if patience_rate < 1.0 else 10.0
+
+func affection_level(id: String) -> int:
+	return 1 + int(data.affection.get(id,0)) / 5
+
+## Hands-on baking: the mini-game already happened, so the dessert is ready now.
+func craft(index: int, quality: int) -> String:
+	if index < 0 or index >= catalog.recipes.size(): return "找不到這份食譜"
+	var r = recipe(index)
+	if level() < int(r.level): return "店鋪 Lv.%d 解鎖" % r.level
+	var rescue = index == 0 and data.coins < 2 and int(data.stock[0])+int(data.stock[1])+int(data.stock[2]) == 0
+	if data.coins < int(r.cost) and not rescue: return "金幣不足"
+	data.coins -= 0 if rescue else int(r.cost)
+	data.stock[index] += 1
+	data.quality = mini(9,int(data.quality)+quality)
+	return ""
+
+## Coins needed today for one, two and three stars.
+func day_goals() -> Array:
+	var d = int(data.day)
+	var base = 90 + d*25 + int(data.expansion)*30
+	return [base,int(base*1.7),int(base*2.5)]
+
+func steps_for(index: int) -> Array:
+	return [["whisk","oven"],["whisk","oven","piping"],["whisk","piping","oven"]][clampi(index,0,2)]
 
 func upgrade_cost(kind: String) -> int:
 	match kind:
@@ -119,10 +154,12 @@ func upgrade_cost(kind: String) -> int:
 		"oven": return 90 * (int(data.oven) + 1)
 		"decor": return 110 * (int(data.decor) + 1)
 		"expansion": return 250 * (int(data.expansion) + 1)
+		"whisk": return 70 * (int(data.whisk) + 1)
+		"piping": return 80 * (int(data.piping) + 1)
 	return 999999
 
 func upgrade(kind: String) -> String:
-	if kind not in ["staff","oven","decor","expansion"]: return "無效的升級"
+	if kind not in ["staff","oven","decor","expansion","whisk","piping"]: return "無效的升級"
 	if kind == "staff" and data.staff: return "小幫手已經到店囉"
 	if kind != "staff" and int(data[kind]) >= 5: return "已達最高等級"
 	var cost = upgrade_cost(kind)
@@ -257,7 +294,8 @@ func load_game(path: String = "", now: int = -1) -> bool:
 		if not (data.patience[i] is float or data.patience[i] is int): data.patience[i] = 100.0
 	# Older saves may reference guest kinds that have since retired.
 	for i in range(data.guests.size()): data.guests[i] = int(data.guests[i]) % catalog.characters.size()
-	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism"]: data[key] = int(data[key])
+	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism","day","whisk","piping"]: data[key] = int(data[key])
+	if not data.affection is Dictionary: data.affection = {}
 	if now < 0: now = int(Time.get_unix_time_from_system())
 	var elapsed = clampi(now - int(data.last_seen), 0, 8 * 3600)
 	if data.staff:

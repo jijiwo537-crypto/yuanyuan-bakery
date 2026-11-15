@@ -48,6 +48,8 @@ var chairs: Array = []
 var tables: Array = []
 var fx: WorldFX
 var door_open_request = false
+var shake = 0.0
+var closed = true
 var sun: DirectionalLight3D
 var env: Environment
 var window_material: ShaderMaterial
@@ -410,6 +412,18 @@ func build_room() -> void:
 	add_child(outdoor)
 	outdoor.build(self)
 
+## Closing time: everyone finishes up and heads home; nobody new comes in.
+func close_shop() -> void:
+	closed = true
+	for p in people:
+		if is_instance_valid(p) and not p.get_meta("leaving",false): send_guest_home(p)
+	people.clear()
+	last_guests = []
+
+func open_shop() -> void:
+	closed = false
+	last_guests = []
+
 func guest_kinds() -> Array:
 	return ["riceball","laide","orange"]
 
@@ -509,7 +523,7 @@ func sync(state: BakeryState) -> void:
 		carry_root.visible = not last_cargo.is_empty()
 		for i in range(last_cargo.size()): dessert(carry_root,Vector3(-0.18+i*0.18,0.04,0),int(last_cargo[i]),0.35)
 	for i in range(room_extra.get_child_count()): room_extra.get_child(i).visible = i < int(state.data.expansion)
-	if last_guests != state.data.guests:
+	if last_guests != state.data.guests and not closed:
 		var previous = last_guests.duplicate()
 		last_guests = state.data.guests.duplicate()
 		for i in range(state.data.orders.size()):
@@ -614,6 +628,8 @@ func update_camera() -> void:
 	var a = 0.16 + orbit
 	camera.position = Vector3(sin(a)*15.6,12.1,cos(a)*15.6)
 	camera.look_at(Vector3(0,0.62,0.1))
+	camera.h_offset = randf_range(-1,1)*shake
+	camera.v_offset = randf_range(-1,1)*shake
 	camera.fov = zoom*2.0 - reveal_power*0.5
 
 func pick(point: Vector2) -> void:
@@ -627,6 +643,7 @@ func pick(point: Vector2) -> void:
 func _process(delta: float) -> void:
 	t += delta
 	orbit = lerpf(orbit,target_orbit,1-exp(-delta*8))
+	shake = move_toward(shake,0.0,delta*0.9)
 	update_camera()
 	var movement = 0.0 if reduced_motion else 1.0
 	step_manager(delta)

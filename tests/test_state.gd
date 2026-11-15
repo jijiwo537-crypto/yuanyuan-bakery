@@ -94,7 +94,7 @@ func _initialize() -> void:
 	s.pickup(0)
 	s.data.quality = 6
 	delivered = s.deliver(1)
-	check(delivered.tip == 8 and s.data.combo == 2,"timed service combo and mixing quality tip")
+	check(delivered.tip == 7 and s.data.combo == 2,"timed service combo and mixing quality tip")
 	s.tick_service(23)
 	check(s.data.combo == 0,"combo expires after inactivity")
 	s.data.patience[0] = 0.1

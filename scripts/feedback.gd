@@ -51,3 +51,74 @@ func anticipation(duration: float) -> void:
 			player.finished.connect(player.queue_free)
 			player.play()
 		if enabled_haptics: Input.vibrate_handheld(8+i*3,0.2+i*.1)
+
+var tone_cache: Dictionary = {}
+
+func cached_tone(frequency: float, length: float) -> AudioStreamWAV:
+	var key = "%d:%d" % [int(frequency),int(length*100)]
+	if not tone_cache.has(key): tone_cache[key] = tone(frequency,length)
+	return tone_cache[key]
+
+func blip(frequency: float, length: float = 0.18, volume: float = -8.0, delay: float = 0.0) -> void:
+	if not enabled_sound: return
+	if delay > 0: await get_tree().create_timer(delay,true,false,true).timeout
+	var player = AudioStreamPlayer.new()
+	player.stream = cached_tone(frequency,length)
+	player.volume_db = volume
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
+
+## A percussive thump: a fast pitch drop with noise, like a hit landing.
+func hit_stream(weight: float) -> AudioStreamWAV:
+	var key = "hit:%d" % int(weight*10)
+	if tone_cache.has(key): return tone_cache[key]
+	var stream = AudioStreamWAV.new()
+	stream.mix_rate = 22050
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	var length = 0.16+0.1*weight
+	var bytes = PackedByteArray()
+	bytes.resize(int(22050*length)*2)
+	var phase = 0.0
+	for i in range(bytes.size()/2):
+		var t = float(i)/22050.0
+		var f = lerpf(220.0+120*weight,60.0,minf(1.0,t*14.0))
+		phase += f*TAU/22050.0
+		var env = pow(maxf(0.0,1.0-t/length),3.0)
+		var noise = (randf()*2.0-1.0)*maxf(0.0,1.0-t*30.0)*0.6
+		var sample = (sin(phase)*0.9+noise)*env*0.32
+		bytes.encode_s16(i*2,int(clampf(sample,-1,1)*32767))
+	stream.data = bytes
+	tone_cache[key] = stream
+	return stream
+
+## Combo landing: the thump gets heavier and the chime climbs a semitone per
+## step, gaining a third and a fifth as the streak grows.
+func combo(n: int) -> void:
+	var tier = clampi(n/4,0,4)
+	if enabled_sound:
+		var p = AudioStreamPlayer.new()
+		p.stream = hit_stream(tier/4.0)
+		p.volume_db = -6+tier
+		add_child(p)
+		p.finished.connect(p.queue_free)
+		p.play()
+		var root = 523.25*pow(2.0,minf(n-1,24)/12.0)
+		blip(root,0.25,-9)
+		if n >= 4: blip(root*1.26,0.25,-11,0.03)
+		if n >= 8: blip(root*1.5,0.3,-11,0.06)
+		if n >= 12: blip(root*2.0,0.4,-12,0.09)
+		if n >= 16:
+			for k in range(4): blip(root*pow(1.26,k)*2.0,0.15,-14,0.12+k*0.05)
+	if enabled_haptics:
+		Input.vibrate_handheld(18+tier*12,0.6+tier*0.1)
+		if tier >= 2:
+			await get_tree().create_timer(0.07,true,false,true).timeout
+			Input.vibrate_handheld(25+tier*10,1.0)
+
+func fanfare() -> void:
+	for k in range(4): blip([659.25,783.99,1046.5,1318.5][k],0.22,-8,k*0.08)
+	if enabled_haptics: Input.vibrate_handheld(40,0.8)
+
+func buzz(strength: float = 0.5, ms: int = 15) -> void:
+	if enabled_haptics: Input.vibrate_handheld(ms,strength)

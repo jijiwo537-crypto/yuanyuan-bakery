@@ -53,6 +53,16 @@ var waiting_for_bake = false
 var patience_bars: Array = []
 var job_box: Control
 var rhythm: BakingRhythm
+var minigame: MiniGame
+var day_clock: HUD.DayClock
+var goal_bar: HUD.GoalBar
+var flash: ColorRect
+var day_running = false
+var day_time = 0.0
+const DAY_LENGTH = 60.0
+var day_stats = {}
+var cooking_slot = -1
+var cooking_recipe = 0
 var action_label: Label
 var prize_camera: Camera3D
 
@@ -79,6 +89,7 @@ func _ready() -> void:
 	refresh()
 	if state.offline_reward > 0: call_deferred("welcome_back")
 	elif not state.data.tutorial: call_deferred("show_intro")
+	else: call_deferred("show_day_start")
 	get_tree().auto_accept_quit = false
 	if measuring:
 		var benchmark=preload("res://scripts/device_frame_sample.gd").new()
@@ -220,16 +231,17 @@ func build_ui() -> void:
 	# HUD stays in the corners. Everything in the shop is directly touchable.
 	var plate = panel(ui,Rect2(78,30,340,78),22,false)
 	label(plate,"圓圓的甜點店",Rect2(44,5,200,36),23,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-	level_label = label(plate,"初心小店",Rect2(200,7,124,32),14,MUTED,HORIZONTAL_ALIGNMENT_RIGHT,0,true)
+	level_label = Label.new()
 	xp_bar = progress(plate,Rect2(46,44,276,18),GOLD)
 	level_badge = HUD.LevelBadge.new()
 	level_badge.position = Vector2(20,18)
 	level_badge.size = Vector2(100,100)
 	ui.add_child(level_badge)
-	mission = HUD.MissionTag.new()
-	mission.position = Vector2(34,126)
-	mission.size = Vector2(384,42)
-	ui.add_child(mission)
+	goal_bar = HUD.GoalBar.new()
+	goal_bar.position = Vector2(30,116)
+	goal_bar.size = Vector2(392,58)
+	goal_bar.star_reached.connect(func(i): feedback.fanfare(); fx.burst(goal_bar.position+Vector2(150+i*80,30),GOLD,24); fx.float_text(goal_bar.position+Vector2(200,0),"★"+str(i+1),GOLD,34))
+	ui.add_child(goal_bar)
 	coin_pill = HUD.CurrencyPill.new()
 	coin_pill.icon = "coin"
 	coin_pill.position = Vector2(1086,26)
@@ -249,18 +261,17 @@ func build_ui() -> void:
 	gift_dot.position = Vector2(42,-12)
 	gift_dot.size = Vector2(28,28)
 	gift.add_child(gift_dot)
-	float_label(ui,"每日心意",Rect2(1420,182,110,24),14)
-	var sign = HUD.OpenSign.new()
-	sign.position = Vector2(650,12)
-	sign.size = Vector2(300,92)
-	sign.subtitle = "午後 · 微風與奶油香"
-	ui.add_child(sign)
+	day_clock = HUD.DayClock.new()
+	day_clock.position = Vector2(650,4)
+	day_clock.size = Vector2(300,104)
+	ui.add_child(day_clock)
 	combo_banner = HUD.ComboBanner.new()
-	combo_banner.position = Vector2(560,108)
-	combo_banner.size = Vector2(480,70)
+	combo_banner.position = Vector2(560,118)
+	combo_banner.size = Vector2(480,130)
 	ui.add_child(combo_banner)
 	action_label = float_label(ui,"",Rect2(450,758,700,44),24,GOLD)
-	info_label = float_label(ui,"輕點地板移動 · 輕點客人，圓圓會親自端送甜點",Rect2(410,842,780,30),15,Color(1,0.97,0.9,0.92))
+	action_label.visible = false
+	info_label = Label.new()
 	var job = panel(ui,Rect2(1250,771,304,116),24,false)
 	job_box = job
 	var disc = HUD.Disc.new()
@@ -272,11 +283,15 @@ func build_ui() -> void:
 	job_bar = progress(job,Rect2(106,42,184,18),PINK)
 	bake_button = button(job,"攪拌加速",Rect2(106,68,184,38),func(): boost() if not state.data.job.is_empty() else show_bake(),"honey",17)
 	rhythm = BakingRhythm.new()
-	rhythm.position = Vector2(650,598)
-	rhythm.size = Vector2(300,152)
 	rhythm.visible = false
-	rhythm.mixed.connect(rhythm_mix)
-	ui.add_child(rhythm)
+	minigame = MiniGame.new()
+	minigame.position = Vector2(560,592)
+	minigame.size = Vector2(480,250)
+	minigame.visible = false
+	minigame.feedback = feedback
+	minigame.finished.connect(minigame_done)
+	minigame.step_result.connect(func(perfect): if perfect: fx.burst(minigame.position+Vector2(240,110),GOLD,16))
+	ui.add_child(minigame)
 	fx = BakeryFX.new()
 	fx.size = Vector2(1600,900)
 	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -287,6 +302,13 @@ func build_ui() -> void:
 	modal.z_index = 10
 	modal.visible = false
 	ui.add_child(modal)
+	flash = ColorRect.new()
+	flash.size = Vector2(1600,900)
+	flash.position = -game_margin
+	flash.color = Color(1,1,1,0)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash.z_index = 40
+	ui.add_child(flash)
 	toast_box = HUD.Toast.new()
 	toast_box.position = Vector2(300,178)
 	toast_box.size = Vector2(1000,80)
@@ -306,9 +328,6 @@ func refresh() -> void:
 	var span = state.next_xp()-floor_xp
 	xp_bar.value = float(state.data.xp-floor_xp)/float(span)*100
 	xp_bar.caption = "%d / %d" % [state.data.xp-floor_xp,span]
-	mission.show_pips = not state.data.shift_claimed
-	mission.done = mini(state.data.shift_served,6)
-	mission.text = "開店心願  %d / 6" % mini(state.data.shift_served,6) if not state.data.shift_claimed else ("小幫手正在照顧小店" if state.data.staff else "心願達成 · 最高連續 ×%d" % state.data.best_combo)
 	gift_dot.visible = state.data.day_claimed != Time.get_date_string_from_system(true)
 	# Bubbles persist per seat so their pop-in and ready medal animate once.
 	while pins.size() > state.data.orders.size(): pins.pop_back().queue_free()
@@ -415,28 +434,19 @@ func manager_arrived(action: String, index: int) -> void:
 				refresh()
 				world.walk_to(guest_access(index),"deliver",index)
 				action_label.text = "端好囉，送去給客人！"
-			elif not state.data.job.is_empty():
-				waiting_for_bake = true
-				world.is_cooking = true
-				action_label.text = "等待出爐 · 抓準節奏攪拌"
 			else:
-				start_bake(recipe_index)
-				waiting_for_bake = true
-				world.is_cooking = true
-				action_label.text = "親手完成甜點，抓準金色區域！"
+				start_minigame(recipe_index,index)
 		"deliver":
 			var before_coins = int(state.data.coins)
 			var before_stars = int(state.data.stars)
+			var guest: Node3D = world.people[index] if index < world.people.size() else null
 			var result = state.deliver(index)
 			if not result.is_empty():
-				feedback.play("coin")
-				var from = world_to_ui(world.people[mini(index,world.people.size()-1)].position+Vector3(0,1,0))
-				fx.burst(from,GOLD,30)
-				toast("款待 ×%d · +%d 金幣 · 小費 %d" % [result.combo,result.coins,result.tip])
-				if state.claim_shift():
-					toast("開店心願完成！ 50 金幣 + 3 甜星")
-					fx.burst(mission.position+Vector2(300,20),PINK,40)
-				reward_fly(coin_pill,"coin",from,int(state.data.coins)-before_coins)
+				if day_running and DAY_LENGTH-day_time <= 15.0: state.data.coins += int(result.coins*0.5)
+				var gained = int(state.data.coins)-before_coins
+				var from = world_to_ui((guest.global_position if is_instance_valid(guest) else Vector3.ZERO)+Vector3(0,1.2,0))
+				served_fx(guest,from,result,gained)
+				reward_fly(coin_pill,"coin",from,gained)
 				reward_fly(star_pill,"star",from+Vector2(20,-10),int(state.data.stars)-before_stars)
 				world.release_guest(index)
 				state.save_game()
@@ -445,27 +455,89 @@ func manager_arrived(action: String, index: int) -> void:
 			waiting_for_bake = false
 			action_label.text = ""
 		"cook":
-			world.is_cooking = true
-			start_bake(index)
-			action_label.text = "抓準金色區域，輕點攪拌"
-		"watch":
-			world.is_cooking = true
-			action_label.text = "抓準金色區域，輕點攪拌"
+			start_minigame(index,-1)
 
 func rhythm_mix(perfect: bool) -> void:
-	if state.data.job.is_empty() or boost_cooldown > 0: return
-	boost_cooldown = 0.22
-	if perfect:
-		state.data.quality = mini(9,int(state.data.quality)+3)
-		toast("PERFECT！香甜小費 +3")
-		state.data.job.remaining = maxf(0.05,state.data.job.remaining-0.7)
-		feedback.play("upgrade")
-		fx.burst(rhythm.position+Vector2(150,40),GOLD,14)
-		fx.float_text(rhythm.position+Vector2(150,-20),"+3 小費",GOLD,26)
-	else:
-		state.data.job.remaining = maxf(0.05,state.data.job.remaining-0.2)
-		feedback.play("bake")
+	pass
+
+func can_craft(index: int) -> bool:
+	var r = state.recipe(index)
+	if state.level() < int(r.level): toast("店鋪 Lv.%d 解鎖" % r.level); return false
+	var stock = int(state.data.stock[0])+int(state.data.stock[1])+int(state.data.stock[2])
+	if state.data.coins < int(r.cost) and not (index == 0 and stock == 0): toast("金幣不足"); feedback.play("error"); return false
+	return true
+
+## The manager is at the oven: play the recipe's tool steps by hand.
+func start_minigame(index: int, slot: int) -> void:
+	if minigame.visible or not can_craft(index):
+		pending_slot = -1
+		return
+	cooking_slot = slot
+	cooking_recipe = index
+	world.is_cooking = true
+	minigame.start(state.steps_for(index),{"whisk":state.data.whisk,"oven":state.data.oven,"piping":state.data.piping},Color(state.recipe(index).color))
+	UIKit.pop_in(minigame,0.0,0.6)
+
+func minigame_done(quality: int, perfects: int) -> void:
+	world.is_cooking = false
+	var error = state.craft(cooking_recipe,quality)
+	if not error.is_empty(): toast(error); return
+	if day_running: day_stats.perfect = int(day_stats.get("perfect",0))+perfects
+	# Bake success: the dessert pops out of the oven in a ring of sparkles.
+	var oven = world_to_ui(Vector3(3.0,1.6,-1.2))
+	fx.burst(oven,GOLD,30+perfects*12)
+	fx.float_text(oven+Vector2(0,-40),"完成！" if perfects < 2 else "完美出爐！",GOLD,38+perfects*4)
+	fx.fly(IconStudio.NAMES[cooking_recipe],oven,oven+Vector2(0,-60),1,func(): pass)
+	world.fx.sparkle(Vector3(3.0,1.4,-1.2),16+perfects*8)
+	feedback.fanfare()
 	refresh()
+	if cooking_slot >= 0 and cooking_slot < state.data.orders.size() and state.pickup(int(state.data.orders[cooking_slot])):
+		refresh()
+		world.walk_to(guest_access(cooking_slot),"deliver",cooking_slot)
+	cooking_slot = -1
+	state.save_game()
+
+## Serving a guest: dessert lands, guest beams, hearts and coins fly, and a
+## combo lands like a hit in a fighting game.
+func served_fx(guest: Node3D, from: Vector2, result: Dictionary, gained: int) -> void:
+	feedback.play("coin")
+	fx.burst(from,GOLD,30)
+	if guest is GuestActor: guest.celebrate()
+	if is_instance_valid(guest):
+		world.fx.hearts(guest.global_position+Vector3(0,1.4,0),3+mini(int(result.combo),6))
+		world.fx.sparkle(guest.global_position+Vector3(0,1.0,0),12)
+	fx.float_text(from+Vector2(70,-60),"♥ +%d" % (2 if int(result.tip) >= 6 else 1),Color("ff7d98"),28)
+	if result.heart_up:
+		var who = state.catalog.characters[0]
+		for c in state.catalog.characters:
+			if c.id == result.guest: who = c
+		toast("%s 的好感度提升到 Lv.%d！" % [who.name,result.heart_level])
+		fx.burst(from,Color("ff7d98"),60)
+		fx.float_text(from+Vector2(0,-110),"好感度 Lv.%d" % result.heart_level,Color("ff7d98"),40)
+		if is_instance_valid(guest): world.fx.hearts(guest.global_position+Vector3(0,1.6,0),14)
+	if day_running:
+		day_stats.earned = int(day_stats.get("earned",0))+gained
+		day_stats.served = int(day_stats.get("served",0))+1
+		day_stats.tips = int(day_stats.get("tips",0))+int(result.tip)
+		day_stats.best = maxi(int(day_stats.get("best",0)),int(result.combo))
+		if result.heart_up: day_stats.hearts = int(day_stats.get("hearts",0))+1
+		goal_bar.earned = day_stats.earned
+	if int(result.combo) >= 2: combo_hit(int(result.combo),from)
+
+func combo_hit(n: int, at: Vector2) -> void:
+	var tier = clampi(n/4,0,4)
+	combo_banner.hit(n)
+	feedback.combo(n)
+	world.shake = 0.06+0.07*tier
+	flash.color = Color(1,1,1,0.12+0.06*tier) if n < 10 else Color.from_hsv(randf(),0.4,1.0,0.3)
+	flash.create_tween().tween_property(flash,"color:a",0.0,0.25+0.05*tier)
+	for k in range(1+tier):
+		fx.burst(at+Vector2(randf_range(-60,60),randf_range(-40,20)),Color.from_hsv(randf(),0.5,1.0) if n >= 10 else GOLD,14+tier*8)
+	if n >= 3 and state.data.motion:
+		# Hit-stop: a sliver of frozen time sells the impact.
+		Engine.time_scale = 0.05
+		await get_tree().create_timer(0.035+0.02*tier,true,false,true).timeout
+		Engine.time_scale = 1.0
 
 func start_bake(index: int) -> void:
 	var error = state.bake(index)
@@ -586,38 +658,40 @@ func show_bake() -> void:
 
 func show_upgrades() -> void:
 	active_tab = "upgrade"
-	var p = new_sheet("經營小店","讓小店，慢慢成為喜歡的樣子。",720)
-	chip(p,Rect2(200,76,150,32),"%d" % state.data.coins,"coin")
-	var kinds = ["staff","oven","decor","expansion"]
-	var titles = ["雇用小幫手","升級奶油烤箱","溫暖的小角落","花園座位擴建"]
-	var desc = ["自動製作出餐，離線也能賺金幣。","每級縮短製作時間 18%。","每份訂單每級多賺 3 金幣。","增加一位客人與門前花景。"]
-	var discs = [Color("fde3a8"),Color("bfe6d3"),Color("f9d3da"),Color("cfe8f3")]
-	for i in range(4):
+	var p = new_sheet("下班採買","用今天賺到的金幣，升級工具與小店。",640,1000,true)
+	chip(p,Rect2(425,80,150,32),"%d" % state.data.coins,"coin")
+	var kinds = ["whisk","oven","piping","decor","staff","expansion"]
+	var titles = {"whisk":"打蛋器","oven":"奶油烤箱","piping":"擠花袋","decor":"溫暖佈置","staff":"雇用小幫手","expansion":"花園座位"}
+	var desc = {"whisk":"攪拌需要的點擊次數更少。","oven":"金色區域更寬，指針更慢。","piping":"目標區更寬，擠花更好控制。","decor":"每份訂單多賺 3 金幣。","staff":"營業時自動製作與出餐。","expansion":"多一位客人，目標也更高。"}
+	var discs = {"whisk":Color("f9d3da"),"oven":Color("bfe6d3"),"piping":Color("fde3a8"),"decor":Color("f9d3da"),"staff":Color("fde3a8"),"expansion":Color("cfe8f3")}
+	for i in range(kinds.size()):
 		var kind: String = kinds[i]
 		var maxed: bool = state.data.staff if kind == "staff" else int(state.data[kind]) >= 5
-		var c = card(p,Rect2(25,122+i*146,500,130))
+		var c = card(p,Rect2(30+(i%2)*480,128+(i/2)*140,460,124))
 		var disc = HUD.Disc.new()
-		disc.color = discs[i]
-		disc.position = Vector2(16,20)
+		disc.color = discs[kind]
+		disc.position = Vector2(14,16)
 		disc.size = Vector2(90,90)
 		c.add_child(disc)
 		var icon = BakeryIcon.new()
 		icon.kind = kind
-		icon.position = Vector2(26,28)
+		icon.position = Vector2(24,24)
 		icon.size = Vector2(70,70)
 		c.add_child(icon)
-		label(c,titles[i],Rect2(122,10,360,34),22,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-		label(c,desc[i],Rect2(122,44,366,26),15,MUTED)
+		label(c,titles[kind],Rect2(118,8,330,34),22,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		label(c,desc[kind],Rect2(118,40,330,26),15,MUTED)
 		if kind == "staff":
-			label(c,"已到店 ♡" if maxed else "尚未雇用",Rect2(122,84,160,32),16,Color("3f8f74") if maxed else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+			label(c,"已到店 ♡" if maxed else "尚未雇用",Rect2(118,80,150,32),16,Color("3f8f74") if maxed else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		else:
 			var pips = HUD.Pips.new()
 			pips.count = int(state.data[kind])
-			pips.position = Vector2(118,84)
+			pips.position = Vector2(114,80)
 			pips.size = Vector2(130,32)
 			c.add_child(pips)
-		var b = button(c,"已完成" if maxed else "{coin}%d  升級" % state.upgrade_cost(kind),Rect2(298,80,186,42),func(): buy_upgrade(kind),"honey",18)
+		var b = button(c,"已完成" if maxed else "{coin}%d" % state.upgrade_cost(kind),Rect2(290,74,152,42),func(): buy_upgrade(kind),"honey",19)
 		b.disabled = maxed or state.data.coins < state.upgrade_cost(kind)
+	if not day_running:
+		button(p,"開始第 %d 天" % int(state.data.day),Rect2(330,560,340,62),show_day_start,"strawberry",24)
 
 func buy_upgrade(kind: String) -> void:
 	var error = state.upgrade(kind)
@@ -926,14 +1000,14 @@ func store_appearance(appearance: Dictionary) -> void:
 func show_intro() -> void:
 	active_tab = "intro"
 	var p = new_sheet("小店開門了，圓圓。","把幸福做成甜點，送給每一位來到這裡的朋友。",600,620,true)
-	var lines = ["輕點地板，讓圓圓走到你想去的地方。","輕點客人的訂單，親自取餐、端盤與送餐。","製作時抓準攪拌節奏，賺取完美小費。","連續款待賺加成，完成心願收集更多驚喜。"]
+	var lines = ["每天營業 60 秒，從早上忙到傍晚。","輕點客人的訂單，圓圓會親手製作、端盤送餐。","打蛋器、烤箱、擠花袋，抓準時機做出完美甜點。","連續款待越多越瘋狂，打烊後用金幣升級小店。"]
 	var tags = ["heart","pudding","coin","star"]
 	for i in range(4):
 		var row = card(p,Rect2(40,104+i*82,540,68))
 		tex_icon(row,IconStudio.tex(tags[i]),Rect2(4,-6,80,80))
 		label(row,lines[i],Rect2(86,8,440,52),19,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		if state.data.motion: UIKit.pop_in(row,0.15+i*0.08,0.7)
-	var go = button(p,"開始今天的營業",Rect2(90,460,440,76),func(): state.data.tutorial = true; close_sheet(),"strawberry",26)
+	var go = button(p,"開始今天的營業",Rect2(90,460,440,76),func(): state.data.tutorial = true; show_day_start(),"strawberry",26)
 	go.breathe = state.data.motion
 
 func welcome_back() -> void:
@@ -942,22 +1016,19 @@ func welcome_back() -> void:
 	tex_icon(p,IconStudio.tex("coin"),Rect2(120,118,120,120))
 	var amount = label(p,"+%d" % state.offline_reward,Rect2(240,128,260,100),56,GOLD,HORIZONTAL_ALIGNMENT_LEFT,12)
 	UIKit.pop_in(amount,0.2,0.4)
-	button(p,"今天也一起加油",Rect2(80,300,440,72),close_sheet,"mint",24)
+	button(p,"今天也一起加油",Rect2(80,300,440,72),show_day_start,"mint",24)
 
 func world_tap(kind: String, index: int) -> void:
 	match kind:
 		"bake":
-			if not state.data.job.is_empty():
-				if world.is_cooking: boost()
-				else: world.walk_to(Vector3(2.9,0.12,0.07),"watch")
-			else: show_bake()
+			if not minigame.visible: show_bake()
 		"collection": show_collection()
 		"gacha": show_gacha()
 		"upgrade": show_upgrades()
 		"guest": show_guest(index)
 		"manager":
-			toast("圓圓：今天也把幸福，做成甜點送給你。")
 			feedback.play("tap")
+			world.fx.hearts(world.manager.position+Vector3(0,1.6,0),3)
 			var tw = world.manager.create_tween().set_trans(Tween.TRANS_SINE)
 			tw.tween_property(world.manager,"scale",Vector3.ONE*1.09,0.14)
 			tw.tween_property(world.manager,"scale",Vector3.ONE,0.3)
@@ -1004,7 +1075,12 @@ func toast(text: String) -> void:
 func _process(delta: float) -> void:
 	if not is_instance_valid(world): return
 	boost_cooldown = maxf(0,boost_cooldown-delta)
-	if not modal.visible:
+	if day_running:
+		day_time += delta
+		world.outdoor.set_daytime(day_time/DAY_LENGTH)
+		day_clock.left = maxf(0,DAY_LENGTH-day_time)
+		if day_time >= DAY_LENGTH: end_day()
+	if day_running and not modal.visible:
 		var expired = state.tick_service(delta)
 		if not expired.is_empty():
 			if expired.has(pending_slot): pending_slot = -1; waiting_for_bake = false
@@ -1020,7 +1096,7 @@ func _process(delta: float) -> void:
 			waiting_for_bake = false
 			world.walk_to(Vector3(2.9,0.12,0.07),"prepare",pending_slot)
 	auto_timer += delta
-	if state.data.staff and auto_timer >= 1.4:
+	if state.data.staff and day_running and auto_timer >= 1.4:
 		auto_timer = 0
 		for i in range(state.data.orders.size()):
 			if i == pending_slot: continue
@@ -1036,10 +1112,7 @@ func _process(delta: float) -> void:
 	if job_visible and not job_box.visible: UIKit.pop_in(job_box,0.0,0.5)
 	job_box.visible = job_visible
 	job_box.position = world_to_ui(Vector3(3.1,2.2,-1.0))-Vector2(152,72)
-	var rhythm_visible = world.is_cooking and not state.data.job.is_empty() and not modal.visible
-	if rhythm_visible and not rhythm.visible: UIKit.pop_in(rhythm,0.0,0.6)
-	rhythm.visible = rhythm_visible
-	combo_banner.set_combo(int(state.data.combo),float(state.data.combo_remaining))
+	combo_banner.set_combo(int(state.data.combo),float(state.data.combo_remaining),state.combo_window())
 	place_pins()
 	save_timer += delta
 	if save_timer > 10: save_timer = 0; state.save_game()
@@ -1083,3 +1156,93 @@ func make_recipe_icons() -> void:
 	icons.build(world)
 	for index in range(3): recipe_icons.append(IconStudio.recipe(index))
 
+# ------------------------------------------------------------------ day loop
+const WEATHER_NAMES = {"sunny":"晴天","rain":"雨天","snow":"下雪"}
+var today_weather = "sunny"
+
+func show_day_start() -> void:
+	active_tab = "day"
+	world.close_shop()
+	world.outdoor.set_daytime(0.0)
+	day_clock.day = int(state.data.day)
+	day_clock.running = false
+	day_clock.left = DAY_LENGTH
+	var roll = state.rng.randf()
+	today_weather = "sunny" if roll < 0.6 or int(state.data.day) == 1 else ("rain" if roll < 0.8 else "snow")
+	world.outdoor.set_weather(today_weather)
+	var p = new_sheet("第 %d 天" % int(state.data.day),"今天是%s。賺到目標金幣就能拿到星星！" % WEATHER_NAMES[today_weather],520,600,true)
+	var goals = state.day_goals()
+	for i in range(3):
+		var c = card(p,Rect2(40+i*180,110,160,170))
+		var stars = HUD.Pips.new()
+		stars.total = i+1
+		stars.count = i+1
+		stars.position = Vector2(80-(i+1)*12,18)
+		stars.size = Vector2(150,34)
+		c.add_child(stars)
+		chip(c,Rect2(22,74,116,34),"%d" % goals[i],"coin")
+		label(c,["及格","很棒","完美"][i],Rect2(0,118,160,36),19,MUTED,HORIZONTAL_ALIGNMENT_CENTER,0,true)
+		if state.data.motion: UIKit.pop_in(c,0.1+i*0.08,0.6)
+	var go = button(p,"開店！",Rect2(130,330,340,90),start_day,"strawberry",34)
+	go.breathe = state.data.motion
+
+func start_day() -> void:
+	close_sheet()
+	day_running = true
+	day_time = 0.0
+	day_stats = {"earned":0,"served":0,"tips":0,"best":0,"perfect":0,"hearts":0}
+	goal_bar.reset(state.day_goals())
+	day_clock.running = true
+	state.patience_rate = 100.0/24.0
+	state.data.combo = 0
+	state.data.combo_remaining = 0.0
+	for i in range(state.data.patience.size()): state.data.patience[i] = 100.0
+	world.open_shop()
+	feedback.fanfare()
+	fx.float_text(Vector2(800,330),"OPEN!",GOLD,72)
+	fx.burst(Vector2(800,330),PINK,50)
+	refresh()
+
+func end_day() -> void:
+	day_running = false
+	day_clock.running = false
+	day_clock.left = 0
+	state.patience_rate = 1.0/1.8
+	minigame.visible = false
+	world.is_cooking = false
+	state.data.cargo = []
+	pending_slot = -1
+	world.close_shop()
+	var stars = 0
+	for g in state.day_goals():
+		if int(day_stats.get("earned",0)) >= g: stars += 1
+	day_stats.stars = stars
+	state.data.day = int(state.data.day)+1
+	state.save_game()
+	feedback.fanfare()
+	fx.float_text(Vector2(800,360),"打烊囉！",GOLD,70)
+	refresh()
+	await get_tree().create_timer(1.6).timeout
+	show_results()
+
+func show_results() -> void:
+	active_tab = "results"
+	var p = new_sheet("今日成績","辛苦了！圓圓今天也很努力。",640,620,true)
+	var stars = int(day_stats.get("stars",0))
+	for i in range(3):
+		var star = HUD.BigStar.new()
+		star.lit = i < stars
+		star.position = Vector2(150+i*110,84+(0 if i == 1 else 18))
+		star.size = Vector2(100,100)
+		p.add_child(star)
+		if i < stars and state.data.motion:
+			UIKit.pop_in(star,0.3+i*0.35,0.1)
+			get_tree().create_timer(0.3+i*0.35).timeout.connect(func(): feedback.blip(784.0*pow(1.26,i),0.3,-6); fx.burst(p.position+Vector2(220+i*100,130),GOLD,30))
+	var rows = [["今日營收","%d" % int(day_stats.get("earned",0)),"coin"],["服務客人","%d 位" % int(day_stats.get("served",0)),""],["最高連續","%d HITS" % int(day_stats.get("best",0)),""],["完美步驟","%d 次" % int(day_stats.get("perfect",0)),""],["好感度提升","%d 次" % int(day_stats.get("hearts",0)),"heart"]]
+	for i in range(rows.size()):
+		var r = card(p,Rect2(60,220+i*62,500,52))
+		label(r,rows[i][0],Rect2(20,6,240,40),19,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		var v = label(r,rows[i][1],Rect2(240,4,240,44),22,Color("c47a1e"),HORIZONTAL_ALIGNMENT_RIGHT,0,true)
+		if state.data.motion: UIKit.pop_in(r,1.2+i*0.1,0.8)
+	button(p,"下班採買",Rect2(60,548,240,64),show_upgrades,"honey",24)
+	button(p,"開始第 %d 天" % int(state.data.day),Rect2(320,548,240,64),show_day_start,"strawberry",22)
