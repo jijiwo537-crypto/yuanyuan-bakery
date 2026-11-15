@@ -27,13 +27,15 @@ def run(name, args, timeout=300):
 if "--exports-only" not in sys.argv:
     run("import", [engine,"--headless","--path",root,"--editor","--import","--quit"])
     run("state", [engine,"--headless","--path",root,"--script","res://tests/test_state.gd"])
+    run("appearance", [engine,"--headless","--path",root,"--script","res://tests/test_appearance.gd"])
+    run("guest_portraits",[engine,"--path",root,"--script","res://tests/guest_portraits.gd"])
     run("gameplay", [engine,"--path",root,"--resolution","1600x900","--script","res://tests/gameplay_smoke.gd"])
     run("visual", [engine,"--path",root,"--resolution","1600x900","--script","res://tests/visual_smoke.gd"])
     run("hero_profile", [engine,"--path",root,"--script","res://tests/hero_profile.gd"])
     run("beauty", [engine,"--path",root,"--resolution","1600x900","--script","res://tests/beauty.gd"])
 else:
     record = root / "docs/validation.json"
-    results = [r for r in json.loads(record.read_text()) if r["check"] in ["import","state","gameplay","visual","hero_profile","beauty"]]
+    results = [r for r in json.loads(record.read_text()) if r["check"] in ["import","state","appearance","guest_portraits","gameplay","visual","hero_profile","beauty"]]
 run("macos_export", [engine,"--headless","--path",root,"--export-release","macOS",root/"builds/macos/YuanYuan.app"])
 run("macos_adhoc_sign", ["codesign","--force","--deep","--sign","-",root/"builds/macos/YuanYuan.app"])
 run("macos_signature_verify", ["codesign","--verify","--deep","--strict",root/"builds/macos/YuanYuan.app"])

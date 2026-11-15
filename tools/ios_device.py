@@ -6,6 +6,7 @@ parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('device',help='Paired device name or identifier from xcrun devicectl list devices')
 parser.add_argument('--team',help='Override the team in the export preset')
 parser.add_argument('--existing-export',action='store_true',help='Use current builds/ios Xcode project')
+parser.add_argument('--install-only',action='store_true',help='Install without bringing the game to the foreground')
 args=parser.parse_args()
 def run(*cmd):subprocess.run([str(x) for x in cmd],check=True,cwd=root)
 out=root/'builds/ios'
@@ -25,4 +26,4 @@ if not args.existing_export:
 derived=root/'builds/DeviceBuild'
 run('xcodebuild','-project',out/'YuanYuan.xcodeproj','-scheme','YuanYuan','-configuration','Debug','-sdk','iphoneos','-destination','generic/platform=iOS','-derivedDataPath',derived,'-allowProvisioningUpdates',*(['DEVELOPMENT_TEAM='+args.team] if args.team else []),'build')
 run('xcrun','devicectl','device','install','app','--device',args.device,derived/'Build/Products/Debug-iphoneos/YuanYuan.app')
-run('xcrun','devicectl','device','process','launch','--terminate-existing','--device',args.device,'org.abai.yuanyuan')
+if not args.install_only: run('xcrun','devicectl','device','process','launch','--terminate-existing','--device',args.device,'org.abai.yuanyuan')

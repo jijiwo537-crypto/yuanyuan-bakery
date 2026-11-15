@@ -2,42 +2,52 @@
   {
     "check": "import",
     "passed": true,
-    "seconds": 3.0
+    "seconds": 3.77
   },
   {
     "check": "state",
     "passed": true,
-    "seconds": 0.45
+    "seconds": 0.46
+  },
+  {
+    "check": "appearance",
+    "passed": true,
+    "seconds": 0.36
+  },
+  {
+    "check": "guest_portraits",
+    "passed": true,
+    "seconds": 5.07
   },
   {
     "check": "gameplay",
     "passed": true,
-    "seconds": 16.81
+    "seconds": 16.88
   },
   {
     "check": "visual",
     "passed": true,
-    "seconds": 15.94
+    "seconds": 13.81
   },
   {
     "check": "hero_profile",
     "passed": true,
-    "seconds": 3.39
+    "seconds": 2.57
   },
   {
     "check": "beauty",
     "passed": true,
-    "seconds": 23.14
+    "seconds": 22.5
   },
   {
     "check": "macos_export",
     "passed": true,
-    "seconds": 5.46
+    "seconds": 4.78
   },
   {
     "check": "macos_adhoc_sign",
     "passed": true,
-    "seconds": 0.74
+    "seconds": 0.91
   },
   {
     "check": "macos_signature_verify",
@@ -47,11 +57,11 @@
   {
     "check": "ios_export",
     "passed": true,
-    "seconds": 6.69
+    "seconds": 5.91
   },
   {
     "check": "ios_xcode_build",
     "passed": true,
-    "seconds": 10.13
+    "seconds": 9.93
   }
 ]
