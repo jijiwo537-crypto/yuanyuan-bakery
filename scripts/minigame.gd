@@ -79,34 +79,44 @@ func _gui_input(event: InputEvent) -> void:
 				if feedback:
 					feedback.blip(520.0*pow(2.0,taps/12.0*2.0),0.08,-12)
 					feedback.buzz(0.35,10)
-				if taps >= need: resolve(st < 1.7, st < 3.0)
+				if taps >= need: grade(4 if st < 1.3 else (3 if st < 1.8 else (2 if st < 2.4 else 1)))
 		"oven":
 			if event.pressed:
-				var a = absf(fposmod(needle_angle_norm(),1.0)-0.5)
-				resolve(a < zone_half(), a < zone_half()*2.4)
+				var a = absf(needle_angle_norm()-0.5)/zone_half()
+				grade(4 if a < 1.0 else (3 if a < 1.7 else (2 if a < 2.6 else (1 if a < 3.8 else 0))))
 		"piping":
 			if event.pressed: holding = true
 			elif holding:
 				holding = false
 				var b = band()
-				resolve(fill >= b.x and fill <= b.y, fill >= b.x-0.1 and fill <= b.y+0.1)
+				var off = absf(fill-(b.x+b.y)*0.5)/((b.y-b.x)*0.5)
+				grade(4 if off < 1.0 else (3 if off < 1.6 else (2 if off < 2.4 else (1 if off < 3.4 else 0))))
 
 func needle_angle_norm() -> float:
 	# 0..1 sweep where 0.5 is straight up.
 	return 0.5+0.5*sin(needle)
 
+const GRADES = ["MISS","OK","GOOD","GREAT","PERFECT!"]
+const GRADE_COLORS = [Color("c9b8a8"),Color("9fd3ea"),Color("7ccfaf"),Color("f590a0"),Color("f8c85e")]
+var verdict_grade = 0
+
+## Kept for callers that only know perfect / good.
 func resolve(perfect: bool, good: bool) -> void:
-	var q = 3 if perfect else (1 if good else 0)
-	quality += q
+	grade(4 if perfect else (2 if good else 0))
+
+func grade(g: int) -> void:
+	var perfect = g == 4
+	quality += [0,1,1,2,3][g]
 	if perfect: perfects += 1
-	verdict = "PERFECT!" if perfect else ("GOOD" if good else "MISS")
-	verdict_good = perfect
+	verdict = GRADES[g]
+	verdict_grade = g
+	verdict_good = g >= 3
 	verdict_t = 1.0
-	UIKit.punch(self,0.07 if perfect else 0.03,0.3)
+	UIKit.punch(self,0.03+0.012*g,0.3)
 	step_result.emit(perfect)
 	if feedback:
-		if perfect: feedback.fanfare()
-		elif good: feedback.play("bake")
+		if g >= 3: feedback.fanfare()
+		elif g >= 1: feedback.blip(523.25*pow(1.26,g),0.16,-9)
 		else: feedback.play("error")
 	step += 1
 	if step >= steps.size():
@@ -133,7 +143,7 @@ func _process(delta: float) -> void:
 		st += delta
 		match current():
 			"whisk":
-				if st > 3.4: resolve(false,taps >= need-2)
+				if st > 3.4: grade(1 if taps >= need-2 else 0)
 			"oven":
 				needle += delta*(3.4-0.15*int(tools.get("oven",0)))
 			"piping":
@@ -142,7 +152,7 @@ func _process(delta: float) -> void:
 					if feedback and int(t*20)%3 == 0: feedback.buzz(0.2,6)
 				if fill >= 1.05 and holding:
 					holding = false
-					resolve(false,false)
+					grade(0)
 	queue_redraw()
 
 func _draw() -> void:
@@ -234,8 +244,8 @@ func _draw() -> void:
 		draw_string(f,hp,hint,HORIZONTAL_ALIGNMENT_LEFT,-1,20,UIKit.TEXT)
 	if verdict_t > 0:
 		var k = 1.0-verdict_t
-		var fs = 44 if verdict_good else 30
-		var col = Color("f8c85e") if verdict_good else (Color("7ccfaf") if verdict == "GOOD" else Color("c9b8a8"))
+		var fs = [28,30,34,40,46][verdict_grade]
+		var col = GRADE_COLORS[verdict_grade]
 		col.a = minf(1.0,verdict_t*2.5)
 		var vs = f.get_string_size(verdict,HORIZONTAL_ALIGNMENT_LEFT,-1,fs)
 		var sc = 1.0+0.8*maxf(0,1.0-k*6.0)

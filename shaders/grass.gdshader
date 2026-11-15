@@ -1,7 +1,9 @@
 shader_type spatial;
 // Individual grass blades. Each bends from the root with layered wind gusts;
 // snow frosts the tips. Colour comes from the painted ground under it.
-render_mode cull_disabled, shadows_disabled, ambient_light_disabled;
+// Drawn in the transparent pass (alpha 1, depth written) so the ink outline
+// pass, which reads the opaque depth, leaves the grass soft and unlined.
+render_mode cull_disabled, shadows_disabled, ambient_light_disabled, depth_draw_always, blend_mix;
 uniform float wind_strength = 1.0;
 uniform float snow = 0.0;
 uniform float wetness = 0.0;
@@ -22,7 +24,8 @@ void vertex(){
     VERTEX.y -= bend*bend*0.6;
 }
 void fragment(){
-    vec3 root = base_col*vec3(0.55,0.62,0.5);
+    // Shadow gathers at the roots so the blades read as a dense, soft mass.
+    vec3 root = base_col*vec3(0.32,0.4,0.3);
     vec3 tip = mix(base_col*1.25+vec3(0.06,0.08,0.0), vec3(0.95,0.97,1.0), snow*smoothstep(0.45,0.9,h));
     vec3 c = mix(root, tip, smoothstep(0.0,1.0,h));
     c *= tint*(1.0 - wetness*0.18);
@@ -30,4 +33,5 @@ void fragment(){
     ROUGHNESS = mix(0.9,0.35,wetness);
     SPECULAR = 0.1 + wetness*0.4;
     BACKLIGHT = vec3(0.25,0.3,0.1)*h;
+    ALPHA = 1.0;
 }

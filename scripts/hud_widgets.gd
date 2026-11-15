@@ -155,7 +155,7 @@ class CurrencyPill extends Control:
 		draw_set_transform(pos+Vector2(sz.x*0.5,-fs*0.36),0,Vector2.ONE*(1.0+0.15*wiggle))
 		draw_string(f,Vector2(-sz.x*0.5,fs*0.36),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,tc)
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-		var tex = IconStudio.tex(icon)
+		var tex = IconStudio.tex(icon+"_still") if icon in ["coin","star"] else IconStudio.tex(icon)
 		var s = h*1.08*(1.0+0.18*wiggle)
 		if tex: draw_texture_rect(tex,Rect2(Vector2(h*0.5-s*0.5,h*0.5-s*0.52),Vector2(s,s)),false)
 		if gain_t > 0 and gain != 0:
@@ -337,7 +337,8 @@ class ComboBanner extends Control:
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 
-## Day timer: a sun (or moon) travels an arc from morning to closing time.
+## Day timer: day number, seconds left, and a sun that travels a track
+## from morning to closing time along the bottom of the plate.
 class DayClock extends Control:
 	var day = 1
 	var left = 60.0
@@ -351,33 +352,33 @@ class DayClock extends Control:
 		t += delta
 		queue_redraw()
 	func _draw() -> void:
-		var w = 230.0
-		var plate = Rect2(Vector2((size.x-w)*0.5,8),Vector2(w,64))
+		var w = 250.0
 		var rush = running and left <= 15.0
 		var face = Color("3e8278") if not rush else Color("e2566f").lerp(Color("f590a0"),0.5+0.5*sin(t*10))
 		var s = 1.0+(0.04*sin(t*10) if rush else 0.0)
-		draw_set_transform(plate.get_center(),0,Vector2.ONE*s)
-		plate.position -= plate.get_center()
-		UIKit.candy(self,plate,20,face,face.darkened(0.35),5,3,0.8)
-		var k = clampf(1.0-left/total,0,1)
-		var arc_c = plate.position+Vector2(w*0.5,62)
-		draw_arc(arc_c,54,-PI*0.92,-PI*0.08,30,Color(1,1,1,0.25),3,true)
-		var a = -PI*0.92+PI*0.84*k
-		var body = arc_c+Vector2(cos(a),sin(a))*54
-		var sun_col = Color("ffd76a").lerp(Color("ff9a5c"),clampf((k-0.6)/0.3,0,1))
-		if k > 0.85: UIKit.inked_circle(self,body,9,Color("fff6d8"),2)
-		else:
-			draw_circle(body,13+2*sin(t*4),Color(sun_col,0.35))
-			UIKit.inked_circle(self,body,9,sun_col,2)
+		var plate = Rect2(Vector2(-w*0.5,-34),Vector2(w,68))
+		draw_set_transform(Vector2(size.x*0.5,46),0,Vector2.ONE*s)
+		UIKit.candy(self,plate,22,face,face.darkened(0.35),5,3,0.8)
 		var f = UIKit.bold()
 		var label = "DAY %d" % day
-		draw_string_outline(f,plate.position+Vector2(18,40),label,HORIZONTAL_ALIGNMENT_LEFT,-1,22,6,UIKit.COCOA)
-		draw_string(f,plate.position+Vector2(18,40),label,HORIZONTAL_ALIGNMENT_LEFT,-1,22,UIKit.WHITE)
+		draw_string_outline(f,Vector2(-w*0.5+20,6),label,HORIZONTAL_ALIGNMENT_LEFT,-1,24,7,UIKit.COCOA)
+		draw_string(f,Vector2(-w*0.5+20,6),label,HORIZONTAL_ALIGNMENT_LEFT,-1,24,UIKit.WHITE)
 		var secs = "%d" % ceili(left) if running else ("準備中" if left > 0 else "打烊")
-		var ss = f.get_string_size(secs,HORIZONTAL_ALIGNMENT_LEFT,-1,30 if running else 20)
-		var sp = plate.position+Vector2(w-18-ss.x,43)
-		draw_string_outline(f,sp,secs,HORIZONTAL_ALIGNMENT_LEFT,-1,30 if running else 20,7,UIKit.COCOA)
-		draw_string(f,sp,secs,HORIZONTAL_ALIGNMENT_LEFT,-1,30 if running else 20,Color("fff4d0") if not rush else UIKit.WHITE)
+		var fs = 34 if running else 22
+		var ss = f.get_string_size(secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs)
+		var sp = Vector2(w*0.5-20-ss.x,10)
+		draw_string_outline(f,sp,secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,8,UIKit.COCOA)
+		draw_string(f,sp,secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color("fff4d0") if not rush else UIKit.WHITE)
+		# Sun track.
+		var k = clampf(1.0-left/total,0,1)
+		var track = Rect2(Vector2(-w*0.5+22,20),Vector2(w-44,6))
+		draw_style_box(UIKit.box(Color(0,0,0,0.25),3),track)
+		draw_style_box(UIKit.box(Color("ffd76a").lerp(Color("ff9a5c"),k),3),Rect2(track.position,Vector2(track.size.x*k,6)))
+		var body = track.position+Vector2(track.size.x*k,3)
+		if k > 0.85: UIKit.inked_circle(self,body,8,Color("fff6d8"),2)
+		else:
+			draw_circle(body,12+2*sin(t*4),Color(1,0.85,0.4,0.35))
+			UIKit.inked_circle(self,body,8,Color("ffd76a").lerp(Color("ff9a5c"),k),2)
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 		if rush:
 			var r = "尖峰時段 ×1.5"
@@ -594,3 +595,145 @@ class BigStar extends Control:
 		UIKit.inked_polygon(self,UIKit.star_points(c+Vector2(0,4),r,r*0.48),Color(0,0,0,0.12),0.01)
 		UIKit.inked_polygon(self,UIKit.star_points(c,r,r*0.48),Color("f8c85e") if lit else Color("eadcc3"),4.0)
 		if lit: draw_colored_polygon(UIKit.star_points(c+Vector2(-r*0.15,-r*0.2),r*0.35,r*0.16),Color(1,1,1,0.55))
+
+
+## Floating tag over an upgradable object in the after-hours shop.
+class UpgradeBadge extends Control:
+	signal chosen
+	var title = ""
+	var level = 0
+	var max_level = 5
+	var cost = 0
+	var affordable = false
+	var maxed = false
+	var t = randf()*5.0
+	var pop = 0.0
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			chosen.emit()
+			accept_event()
+	func celebrate() -> void:
+		pop = 1.0
+	func _process(delta: float) -> void:
+		t += delta
+		pop = maxf(0,pop-delta*2)
+		queue_redraw()
+	func _draw() -> void:
+		var bob = sin(t*2.6)*4.0
+		var s = 1.0+0.25*pop*pop
+		draw_set_transform(Vector2(size.x*0.5,size.y*0.5+bob),0,Vector2.ONE*s)
+		var w = size.x
+		var r = Rect2(Vector2(-w*0.5,-34),Vector2(w,68))
+		var gold = affordable and not maxed
+		var glow = 0.5+0.5*sin(t*4.2)
+		if gold: draw_style_box(UIKit.box(Color(1,0.8,0.35,0.35*glow),26),r.grow(8+4*glow))
+		var frame = Color("f8c85e").lerp(Color("fff1b8"),glow) if gold else UIKit.COCOA
+		draw_style_box(UIKit.box(frame,24),r.grow(4))
+		draw_style_box(UIKit.box(UIKit.CREAM,21),r)
+		var f = UIKit.bold()
+		var tw = f.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
+		draw_string(f,Vector2(-tw*0.5,-10),title,HORIZONTAL_ALIGNMENT_LEFT,-1,17,UIKit.TEXT)
+		var line = "MAX" if maxed else ("Lv.%d" % level if level >= 0 else "")
+		if maxed:
+			var mw = f.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+			draw_string(f,Vector2(-mw*0.5,18),line,HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("c47a1e"))
+		else:
+			var tex = IconStudio.tex("coin_still")
+			var cs = "%d" % cost
+			var cw = f.get_string_size(cs,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+			var x = -(cw+34)*0.5
+			if tex: draw_texture_rect(tex,Rect2(Vector2(x-6,0),Vector2(34,34)),false)
+			draw_string(f,Vector2(x+28,24),cs,HORIZONTAL_ALIGNMENT_LEFT,-1,18,UIKit.TEXT if affordable else Color("c25a5a"))
+		# Bouncing up-arrow promises the next level.
+		if not maxed:
+			var ay = -52-absf(sin(t*4.0))*8.0
+			var col = Color("7ccfaf") if gold else Color("c9b8a8")
+			var arrow = PackedVector2Array([Vector2(0,ay-16),Vector2(14,ay),Vector2(6,ay),Vector2(6,ay+12),Vector2(-6,ay+12),Vector2(-6,ay),Vector2(-14,ay)])
+			UIKit.inked_polygon(self,arrow,col,2.5)
+			if level >= 0:
+				var nxt = "Lv.%d → %d" % [level,level+1]
+				var nw = f.get_string_size(nxt,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+				draw_string_outline(f,Vector2(20,ay+6),nxt,HORIZONTAL_ALIGNMENT_LEFT,-1,15,5,UIKit.COCOA)
+				draw_string(f,Vector2(20,ay+6),nxt,HORIZONTAL_ALIGNMENT_LEFT,-1,15,UIKit.WHITE)
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+
+## Sparkly bubble over a used plate, inviting a tap to tidy up.
+class CleanBadge extends Control:
+	signal chosen
+	var t = randf()*5.0
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			chosen.emit()
+			accept_event()
+	func _process(delta: float) -> void:
+		t += delta
+		queue_redraw()
+	func _draw() -> void:
+		var c = size*0.5+Vector2(0,sin(t*3.0)*3)
+		draw_circle(c+Vector2(0,4),24,Color(0.1,0.05,0.02,0.18))
+		UIKit.inked_circle(self,c,21,Color("dff3ff"),3)
+		draw_circle(c+Vector2(-6,-7),6,Color(1,1,1,0.8))
+		for i in range(3):
+			var a = t*1.5+i*TAU/3
+			var p = c+Vector2(cos(a),sin(a))*11
+			draw_colored_polygon(UIKit.star_points(p,6+2*sin(t*5+i),2.0,4,t),Color(1,0.95,0.6))
+		UIKit.inked_polygon(self,PackedVector2Array([c+Vector2(-12,6),c+Vector2(8,-10),c+Vector2(12,-6),c+Vector2(-8,10)]),Color("9fd3ea"),2.0)
+
+
+## Achievement unlocked: a medal swings in with a shimmer.
+class AchievementBanner extends Control:
+	var queue: Array = []
+	var current = []
+	var life = 0.0
+	var t = 0.0
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func push(a: Array) -> void:
+		queue.append(a)
+	func _process(delta: float) -> void:
+		t += delta
+		life = maxf(0,life-delta)
+		if life <= 0 and not queue.is_empty():
+			current = queue.pop_front()
+			life = 3.2
+			t = 0.0
+		queue_redraw()
+	func _draw() -> void:
+		if life <= 0 or current.is_empty(): return
+		var appear = clampf(t/0.4,0,1)
+		var k = 1.0+2.7*pow(appear-1.0,3)+1.7*pow(appear-1.0,2)
+		modulate.a = clampf(life/0.4,0,1)
+		var w = 520.0
+		var r = Rect2(Vector2((size.x-w)*0.5,-90+100*k),Vector2(w,92))
+		UIKit.soft_shadow(self,r,30,1.0,8)
+		draw_style_box(UIKit.box(UIKit.COCOA,33),r.grow(3))
+		draw_style_box(UIKit.box(Color("fff4d6"),30),r)
+		var sweep = fposmod(t*0.7,1.6)-0.3
+		if sweep > 0 and sweep < 1:
+			var x = r.position.x+r.size.x*sweep
+			draw_colored_polygon(PackedVector2Array([Vector2(x,r.position.y+3),Vector2(x+40,r.position.y+3),Vector2(x+10,r.end.y-3),Vector2(x-30,r.end.y-3)]),Color(1,1,1,0.5))
+		var m = r.position+Vector2(52,46)
+		var swing = sin(t*6.0)*0.25*exp(-t*1.5)
+		draw_set_transform(m,swing,Vector2.ONE)
+		for i in range(14):
+			var a = TAU*i/14.0+t
+			draw_line(Vector2(cos(a),sin(a))*30,Vector2(cos(a),sin(a))*42,Color(1,0.85,0.4,0.6),3,true)
+		UIKit.inked_circle(self,Vector2.ZERO,28,Color("f8c85e"),3)
+		UIKit.inked_polygon(self,UIKit.star_points(Vector2.ZERO,16,7),Color("fff1b8"),2)
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+		var f = UIKit.bold()
+		draw_string(f,r.position+Vector2(100,32),"成就達成！",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color("c47a1e"))
+		draw_string(f,r.position+Vector2(100,64),str(current[1]),HORIZONTAL_ALIGNMENT_LEFT,-1,26,UIKit.TEXT)
+		var reward = "+%d" % int(current[5])
+		var tex = IconStudio.tex("star_still")
+		var rw = f.get_string_size(reward,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
+		if tex: draw_texture_rect(tex,Rect2(r.end-Vector2(rw+70,74),Vector2(48,48)),false)
+		draw_string_outline(f,r.end-Vector2(rw+22,34),reward,HORIZONTAL_ALIGNMENT_LEFT,-1,24,6,UIKit.COCOA)
+		draw_string(f,r.end-Vector2(rw+22,34),reward,HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("ff8fb3"))

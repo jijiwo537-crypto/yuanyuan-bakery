@@ -59,6 +59,11 @@ var goal_bar: HUD.GoalBar
 var flash: ColorRect
 var day_running = false
 var gacha: GachaShow
+var achievement_banner: HUD.AchievementBanner
+var clean_badges := {}
+var shop_ui: Control
+var shop_badges := {}
+const SHOP_TITLES = {"whisk":"打蛋器","oven":"奶油烤箱","piping":"擠花袋","decor":"溫暖佈置","staff":"小幫手","expansion":"花園座位"}
 var gacha_ui: Control
 var day_time = 0.0
 const DAY_LENGTH = 60.0
@@ -87,6 +92,7 @@ func _ready() -> void:
 	ui.theme = theme
 	build_ui()
 	fit_playfield()
+	world.refresh_upgrade_props(state)
 	get_viewport().size_changed.connect(fit_playfield)
 	refresh()
 	if state.offline_reward > 0: call_deferred("welcome_back")
@@ -226,6 +232,25 @@ func build_ui() -> void:
 	weather.material = wmat
 	ui.add_child(weather)
 	world.outdoor.overlay = weather
+	# Soft shade behind the HUD so it reads as one layer over the shop.
+	for spec in [[0.0,230.0,true],[740.0,160.0,false]]:
+		var band = TextureRect.new()
+		var grad = Gradient.new()
+		grad.set_color(0,Color(0.12,0.06,0.04,0.42 if spec[2] else 0.0))
+		grad.set_color(1,Color(0.12,0.06,0.04,0.0 if spec[2] else 0.32))
+		var gt = GradientTexture2D.new()
+		gt.gradient = grad
+		gt.fill_from = Vector2(0,0)
+		gt.fill_to = Vector2(0,1)
+		gt.width = 4
+		gt.height = 64
+		band.texture = gt
+		band.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		band.stretch_mode = TextureRect.STRETCH_SCALE
+		band.position = Vector2(-400,spec[0]-(200 if spec[2] else 0))
+		band.size = Vector2(2400,spec[1]+200)
+		band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui.add_child(band)
 	world.tapped.connect(world_tap)
 	world.ground_tapped.connect(func(point): pending_slot = -1; waiting_for_bake = false; world.walk_to(point); action_label.text = "")
 	world.arrived.connect(manager_arrived)
@@ -263,6 +288,8 @@ func build_ui() -> void:
 	gift_dot.position = Vector2(42,-12)
 	gift_dot.size = Vector2(28,28)
 	gift.add_child(gift_dot)
+	var trophy = icon_button(ui,"trophy",Vector2(1444,198),show_achievements,"成就")
+	trophy.radius = 29
 	day_clock = HUD.DayClock.new()
 	day_clock.position = Vector2(650,4)
 	day_clock.size = Vector2(300,104)
@@ -311,6 +338,10 @@ func build_ui() -> void:
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flash.z_index = 40
 	ui.add_child(flash)
+	achievement_banner = HUD.AchievementBanner.new()
+	achievement_banner.size = Vector2(1600,200)
+	achievement_banner.z_index = 60
+	ui.add_child(achievement_banner)
 	toast_box = HUD.Toast.new()
 	toast_box.position = Vector2(300,178)
 	toast_box.size = Vector2(1000,80)
@@ -442,8 +473,10 @@ func manager_arrived(action: String, index: int) -> void:
 			var before_coins = int(state.data.coins)
 			var before_stars = int(state.data.stars)
 			var guest: Node3D = world.people[index] if index < world.people.size() else null
+			var dish = int(state.data.orders[index])
 			var result = state.deliver(index)
 			if not result.is_empty():
+				if is_instance_valid(guest): guest.set_meta("served",dish)
 				if day_running and DAY_LENGTH-day_time <= 15.0: state.data.coins += int(result.coins*0.5)
 				var gained = int(state.data.coins)-before_coins
 				var from = world_to_ui((guest.global_position if is_instance_valid(guest) else Vector3.ZERO)+Vector3(0,1.2,0))
@@ -458,6 +491,13 @@ func manager_arrived(action: String, index: int) -> void:
 			action_label.text = ""
 		"cook":
 			start_minigame(index,-1)
+		"clean":
+			if world.clean_plate(index):
+				feedback.play("upgrade")
+				world.play_animation("happy")
+				gain_xp(5,world_to_ui(world.chairs[index].home+Vector3(0,1.2,0)))
+				state.data.cleaned = int(state.data.get("cleaned",0))+1
+				check_achievements()
 
 func rhythm_mix(perfect: bool) -> void:
 	pass
@@ -485,6 +525,7 @@ func minigame_done(quality: int, perfects: int) -> void:
 	var error = state.craft(cooking_recipe,quality)
 	if not error.is_empty(): toast(error); return
 	if day_running: day_stats.perfect = int(day_stats.get("perfect",0))+perfects
+	state.data.perfects = int(state.data.get("perfects",0))+perfects
 	# Bake success: the dessert pops out of the oven in a ring of sparkles.
 	var oven = world_to_ui(Vector3(3.0,1.6,-1.2))
 	fx.burst(oven,GOLD,30+perfects*12)
@@ -497,6 +538,7 @@ func minigame_done(quality: int, perfects: int) -> void:
 		refresh()
 		world.walk_to(guest_access(cooking_slot),"deliver",cooking_slot)
 	cooking_slot = -1
+	check_achievements()
 	state.save_game()
 
 ## Serving a guest: dessert lands, guest beams, hearts and coins fly, and a
@@ -525,6 +567,7 @@ func served_fx(guest: Node3D, from: Vector2, result: Dictionary, gained: int) ->
 		if result.heart_up: day_stats.hearts = int(day_stats.get("hearts",0))+1
 		goal_bar.earned = day_stats.earned
 	if int(result.combo) >= 2: combo_hit(int(result.combo),from)
+	check_achievements()
 
 func combo_hit(n: int, at: Vector2) -> void:
 	var tier = clampi(n/4,0,4)
@@ -801,6 +844,7 @@ func play_gacha(item: Dictionary, preview: bool) -> void:
 
 func gacha_result() -> void:
 	reveal_locked = false
+	check_achievements()
 	var item = gacha.item
 	var tier = clampi(int(item.rarity),0,4)
 	var r = state.catalog.rarities[tier]
@@ -987,6 +1031,12 @@ func world_tap(kind: String, index: int) -> void:
 		"gacha": show_gacha()
 		"upgrade": show_upgrades()
 		"guest": show_guest(index)
+		"shop":
+			if active_tab == "shop": shop_upgrade(BakeryWorld.SHOP_KINDS[index])
+		"dirty":
+			if index >= 0 and index < world.chairs.size():
+				world.walk_to(world.chairs[index].approach,"clean",index)
+				feedback.play("tap")
 		"manager":
 			feedback.play("tap")
 			world.fx.hearts(world.manager.position+Vector3(0,1.6,0),3)
@@ -1042,6 +1092,10 @@ func _process(delta: float) -> void:
 		day_clock.left = maxf(0,DAY_LENGTH-day_time)
 		if day_time >= DAY_LENGTH: end_day()
 	if day_running and not modal.visible:
+		# Patience only runs once the guest has sat down.
+		for i in range(mini(world.people.size(),state.data.patience.size())):
+			var person = world.people[i]
+			if not is_instance_valid(person) or not person.get_meta("seated",false): state.data.patience[i] = 100.0
 		var expired = state.tick_service(delta)
 		if not expired.is_empty():
 			if expired.has(pending_slot): pending_slot = -1; waiting_for_bake = false
@@ -1061,7 +1115,13 @@ func _process(delta: float) -> void:
 		auto_timer = 0
 		for i in range(state.data.orders.size()):
 			if i == pending_slot: continue
-			if not state.serve(i).is_empty(): world.release_guest(i); refresh(); break
+			var dish = int(state.data.orders[i])
+			if not state.serve(i).is_empty():
+				if i < world.people.size() and is_instance_valid(world.people[i]): world.people[i].set_meta("served",dish)
+				world.release_guest(i); refresh(); break
+		if not world.dirty_plates.is_empty() and randf() < 0.35:
+			var chair = world.dirty_plates[0]
+			if world.clean_plate(chair.index): gain_xp(3,world_to_ui(chair.home+Vector3(0,1.2,0)))
 		if state.data.job.is_empty():
 			for index in state.data.orders:
 				if int(state.data.stock[int(index)]) < 2:
@@ -1075,6 +1135,8 @@ func _process(delta: float) -> void:
 	job_box.position = world_to_ui(Vector3(3.1,2.2,-1.0))-Vector2(152,72)
 	combo_banner.set_combo(int(state.data.combo),float(state.data.combo_remaining),state.combo_window())
 	place_pins()
+	place_clean_badges()
+	place_shop_badges()
 	save_timer += delta
 	if save_timer > 10: save_timer = 0; state.save_game()
 	if is_instance_valid(reveal_item) and state.data.motion:
@@ -1122,6 +1184,7 @@ const WEATHER_NAMES = {"sunny":"晴天","rain":"雨天","snow":"下雪"}
 var today_weather = "sunny"
 
 func show_day_start() -> void:
+	exit_shop()
 	active_tab = "day"
 	world.close_shop()
 	world.outdoor.set_daytime(0.0)
@@ -1178,6 +1241,8 @@ func end_day() -> void:
 	for g in state.day_goals():
 		if int(day_stats.get("earned",0)) >= g: stars += 1
 	day_stats.stars = stars
+	if stars == 3: state.data.three_stars = int(state.data.get("three_stars",0))+1
+	check_achievements()
 	state.data.day = int(state.data.day)+1
 	state.save_game()
 	feedback.fanfare()
@@ -1205,5 +1270,162 @@ func show_results() -> void:
 		label(r,rows[i][0],Rect2(20,6,240,40),19,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		var v = label(r,rows[i][1],Rect2(240,4,240,44),22,Color("c47a1e"),HORIZONTAL_ALIGNMENT_RIGHT,0,true)
 		if state.data.motion: UIKit.pop_in(r,1.2+i*0.1,0.8)
-	button(p,"下班採買",Rect2(60,548,240,64),show_upgrades,"honey",24)
+	button(p,"下班採買",Rect2(60,548,240,64),enter_shop,"honey",24)
 	button(p,"開始第 %d 天" % int(state.data.day),Rect2(320,548,240,64),show_day_start,"strawberry",22)
+
+func gain_xp(amount: int, at: Vector2) -> void:
+	var before = state.level()
+	state.data.xp = int(state.data.xp)+amount
+	fx.float_text(at,"+%d EXP" % amount,Color("9fe0ff"),30)
+	fx.burst(at,Color("9fe0ff"),12)
+	xp_bar.pulse()
+	if state.level() > before:
+		feedback.fanfare()
+		fx.float_text(Vector2(800,380),"LEVEL UP!  Lv.%d" % state.level(),GOLD,56)
+		fx.burst(Vector2(800,380),GOLD,70)
+	refresh()
+
+# ------------------------------------------------------------ achievements
+func check_achievements() -> void:
+	var fresh = state.check_achievements()
+	for a in fresh:
+		achievement_banner.push(a)
+		feedback.fanfare()
+	if not fresh.is_empty():
+		refresh()
+		state.save_game()
+
+func show_achievements() -> void:
+	active_tab = "achievements"
+	var done = state.data.achievements.size()
+	var p = new_sheet("成就","已達成 %d / %d" % [done,BakeryState.ACHIEVEMENTS.size()],780,1000,true)
+	var scroll = ScrollContainer.new()
+	scroll.position = Vector2(24,92)
+	scroll.size = Vector2(952,660)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(scroll)
+	var pad = MarginContainer.new()
+	for side in ["left","top","bottom"]: pad.add_theme_constant_override("margin_"+side,6)
+	scroll.add_child(pad)
+	var grid = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation",18)
+	grid.add_theme_constant_override("v_separation",16)
+	pad.add_child(grid)
+	for a in BakeryState.ACHIEVEMENTS:
+		var unlocked = state.data.achievements.has(a[0])
+		var c = card(grid,Rect2(0,0,452,112),Color("f8c85e") if unlocked else Color.TRANSPARENT)
+		if not unlocked: c.fill = Color("f6efe4")
+		var medal = HUD.BigStar.new()
+		medal.lit = unlocked
+		medal.position = Vector2(14,14)
+		medal.size = Vector2(84,84)
+		c.add_child(medal)
+		label(c,a[1],Rect2(108,8,250,34),21,INK if unlocked else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		label(c,a[2],Rect2(108,40,330,26),15,MUTED)
+		var value = mini(state.achievement_value(a[3]),int(a[4]))
+		var bar = progress(c,Rect2(110,76,220,16),GOLD if unlocked else PINK)
+		bar.value = float(value)/float(a[4])*100.0
+		bar.caption = "%d / %d" % [value,int(a[4])]
+		chip(c,Rect2(346,70,90,30),"+%d" % int(a[5]),"star")
+
+# ------------------------------------------------------------ plates
+func place_clean_badges() -> void:
+	var live := {}
+	for chair in world.dirty_plates:
+		live[chair.index] = chair
+		if not clean_badges.has(chair.index):
+			var b = HUD.CleanBadge.new()
+			b.size = Vector2(52,52)
+			var index = chair.index
+			b.chosen.connect(func(): world_tap("dirty",index))
+			ui.add_child(b)
+			ui.move_child(b,scene_rect.get_index()+1)
+			UIKit.pop_in(b,0.0,0.3)
+			clean_badges[chair.index] = b
+	for index in clean_badges.keys():
+		var b: Control = clean_badges[index]
+		if not live.has(index):
+			b.queue_free()
+			clean_badges.erase(index)
+			continue
+		var plate: Node3D = live[index].dirty
+		if is_instance_valid(plate): b.position = world_to_ui(plate.global_position+Vector3(0,0.55,0))-b.size*0.5
+		b.visible = not modal.visible
+
+# ------------------------------------------------------------ after-hours shop
+func enter_shop() -> void:
+	close_sheet()
+	active_tab = "shop"
+	world.set_shop_mode(true,state)
+	if is_instance_valid(shop_ui): shop_ui.queue_free()
+	shop_ui = Control.new()
+	shop_ui.size = Vector2(1600,900)
+	shop_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(shop_ui)
+	ui.move_child(shop_ui,fx.get_index())
+	var title = HUD.Ribbon.new()
+	title.text = "下班採買"
+	title.font_px = 30
+	title.size = Vector2(320,58)
+	title.position = Vector2(640,724)
+	shop_ui.add_child(title)
+	UIKit.pop_in(title,0.0,0.4)
+	var go = button(shop_ui,"開始第 %d 天" % int(state.data.day),Rect2(620,800,360,74),show_day_start,"strawberry",26)
+	go.breathe = state.data.motion
+	shop_badges.clear()
+	for kind in BakeryWorld.SHOP_KINDS:
+		var badge = HUD.UpgradeBadge.new()
+		badge.size = Vector2(150,120)
+		badge.title = SHOP_TITLES[kind]
+		var k = kind
+		badge.chosen.connect(func(): shop_upgrade(k))
+		shop_ui.add_child(badge)
+		shop_badges[kind] = badge
+		if state.data.motion: UIKit.pop_in(badge,0.1+shop_badges.size()*0.06,0.3)
+	update_shop_badges()
+
+func exit_shop() -> void:
+	if is_instance_valid(shop_ui): shop_ui.queue_free()
+	shop_badges.clear()
+	if world.shop_mode: world.set_shop_mode(false,state)
+
+func update_shop_badges() -> void:
+	for kind in shop_badges:
+		var b: HUD.UpgradeBadge = shop_badges[kind]
+		b.maxed = state.data.staff if kind == "staff" else int(state.data[kind]) >= 5
+		b.level = -1 if kind == "staff" else int(state.data[kind])
+		b.cost = state.upgrade_cost(kind)
+		b.affordable = state.data.coins >= b.cost
+	world.update_glow(state)
+
+func place_shop_badges() -> void:
+	for kind in shop_badges:
+		var target: Node3D = world.shop_targets.get(kind)
+		if target == null: continue
+		var lift = {"whisk":1.0,"piping":1.0,"decor":1.0,"oven":2.3,"staff":2.4,"expansion":1.2}[kind]
+		shop_badges[kind].position = world_to_ui(target.global_position+Vector3(0,lift,0))-shop_badges[kind].size*Vector2(0.5,0.7)
+		shop_badges[kind].visible = not modal.visible
+
+func shop_upgrade(kind: String) -> void:
+	var cost = state.upgrade_cost(kind)
+	var error = state.upgrade(kind)
+	var badge: HUD.UpgradeBadge = shop_badges.get(kind)
+	if not error.is_empty():
+		toast(error)
+		feedback.play("error")
+		if badge: UIKit.punch(badge,0.08,0.3)
+		return
+	world.upgrade_fx(kind)
+	world.refresh_upgrade_props(state)
+	var at = badge.position+badge.size*Vector2(0.5,0.5) if badge else Vector2(800,450)
+	fx.fly("coin",coin_pill.position+Vector2(29,29),at,6,func(): pass)
+	fx.float_text(at+Vector2(0,-70),"LEVEL UP!",GOLD,46)
+	fx.burst(at,GOLD,50)
+	feedback.fanfare()
+	feedback.buzz(0.9,60)
+	if badge: badge.celebrate()
+	refresh()
+	update_shop_badges()
+	check_achievements()
+	state.save_game()

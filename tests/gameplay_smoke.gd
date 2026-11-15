@@ -39,7 +39,22 @@ func run() -> void:
 	check(saw_walk and game.world.manager.position.distance_to(start)>.5,"store manager walks in the restaurant")
 	check(saw_cargo,"physical tray picks up inventory")
 	check(game.state.data.served == 1 and game.state.data.cargo.is_empty(),"walk, pickup and delivery award once")
+	var saw_eating = false
+	for frame in range(200):
+		await create_timer(.1).timeout
+		game.day_time = 0.0
+		for d in game.world.diners: if d.state == "eating": saw_eating = true
+		if not game.world.dirty_plates.is_empty(): break
+	check(saw_eating,"served guest stays to eat the dessert")
+	check(not game.world.dirty_plates.is_empty(),"guest leaves a used plate behind")
 	check(game.world.departing.size()>0,"served customer departs through restaurant")
+	var xp_before = int(game.state.data.xp)
+	game.world_tap("dirty",game.world.dirty_plates[0].index)
+	for frame in range(200):
+		await create_timer(.1).timeout
+		game.day_time = 0.0
+		if game.world.dirty_plates.is_empty(): break
+	check(game.world.dirty_plates.is_empty() and int(game.state.data.xp) > xp_before,"manager clears the table and earns experience")
 	game.state.data.stock = [0,0,0]
 	game.world.people[1].set_meta("seated",true)
 	game.request_order(1)

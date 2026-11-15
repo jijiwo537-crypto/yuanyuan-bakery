@@ -90,6 +90,17 @@ func _draw() -> void:
 			UIKit.inked_polygon(self,tip,Color("e8edf0"),w)
 			UIKit.inked_circle(self,Vector2(-6,-16),5,UIKit.WHITE,2)
 			UIKit.inked_circle(self,Vector2(3,-17),6,UIKit.WHITE,2)
+		"trophy":
+			var cup = PackedVector2Array()
+			for i in range(13):
+				var a = PI*i/12.0
+				cup.append(Vector2(cos(a)*13,-14+sin(a)*18))
+			UIKit.inked_polygon(self,cup,Color("f8c85e"),w)
+			draw_arc(Vector2(-13,-8),6,PI*0.5,PI*1.5,10,ink,w,true)
+			draw_arc(Vector2(13,-8),6,-PI*0.5,PI*0.5,10,ink,w,true)
+			body(Rect2(-3,4,6,6),Color("f8c85e"),w)
+			body(Rect2(-10,10,20,6),Color("f590a0"),w)
+			draw_colored_polygon(UIKit.star_points(Vector2(0,-6),6,2.6),Color("fff1b8"))
 		"close":
 			draw_line(Vector2(-8,-8),Vector2(8,8),UIKit.WHITE,5.5,true)
 			draw_line(Vector2(8,-8),Vector2(-8,8),UIKit.WHITE,5.5,true)

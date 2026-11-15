@@ -18,6 +18,56 @@ func fresh() -> void:
 	data = {"version":1,"coins":280,"stars":6,"xp":0,"served":0,"stock":[2,0,0],"job":{},"staff":false,"oven":0,"decor":0,"expansion":0,"orders":[0,0,0],"guests":[0,1,2],"collection":{},"equipped":"","draws":0,"pity_epic":0,"pity_legend":0,"pity_prism":0,"history":[],"last_seen":int(Time.get_unix_time_from_system()),"sound":true,"haptics":true,"motion":true,"day_claimed":"","tutorial":false}
 	data.merge({"cargo":[],"combo":0,"combo_remaining":0.0,"best_combo":0,"shift_served":0,"shift_claimed":false,"quality":0,"patience":[100.0,100.0,100.0],"lost":0})
 	data.merge({"day":1,"whisk":0,"piping":0,"affection":{},"best_day_stars":{}})
+	data.merge({"achievements":{},"perfects":0,"cleaned":0,"three_stars":0,"upgrades":0})
+
+const ACHIEVEMENTS = [
+	["first_serve","第一位客人","送出第一份甜點","served",1,2],
+	["serve_50","人氣小店","累計款待 50 位客人","served",50,5],
+	["serve_200","甜點達人","累計款待 200 位客人","served",200,10],
+	["combo_5","手感來了","達成 5 連續款待","combo",5,3],
+	["combo_10","連擊大師","達成 10 連續款待","combo",10,6],
+	["combo_20","傳說連擊","達成 20 連續款待","combo",20,12],
+	["perfect_10","完美主義","製作時拿到 10 次 PERFECT","perfects",10,4],
+	["perfect_50","匠人之手","製作時拿到 50 次 PERFECT","perfects",50,10],
+	["days_3","開店三天","完成 3 天營業","days",3,3],
+	["three_star","三星好評","單日拿到三顆星","three_stars",1,5],
+	["clean_20","整潔小店","收拾 20 張桌子","cleaned",20,4],
+	["heart_3","好朋友","任一位客人好感度達到 Lv.3","heart",3,5],
+	["draw_10","扭蛋迷","轉扭蛋 10 次","draws",10,3],
+	["rainbow","虹光降臨","抽到虹光收藏","rainbow",1,20],
+	["upgrade_5","用心經營","完成 5 次升級","upgrades",5,5],
+	["rich","小富翁","同時擁有 1000 金幣","coins",1000,5],
+]
+
+func achievement_value(stat: String) -> int:
+	match stat:
+		"served": return int(data.served)
+		"combo": return int(data.best_combo)
+		"perfects": return int(data.get("perfects",0))
+		"days": return int(data.day)-1
+		"three_stars": return int(data.get("three_stars",0))
+		"cleaned": return int(data.get("cleaned",0))
+		"heart":
+			var best = 1
+			for id in data.affection: best = maxi(best,affection_level(id))
+			return best
+		"draws": return int(data.draws)
+		"rainbow": return 1 if data.collection.has("rainbow") else 0
+		"upgrades": return int(data.get("upgrades",0))
+		"coins": return int(data.coins)
+	return 0
+
+## Unlocks anything newly reached, pays its stars, and returns the new ones.
+func check_achievements() -> Array:
+	var fresh_unlocks = []
+	if not data.achievements is Dictionary: data.achievements = {}
+	for a in ACHIEVEMENTS:
+		if data.achievements.has(a[0]): continue
+		if achievement_value(a[3]) >= int(a[4]):
+			data.achievements[a[0]] = int(Time.get_unix_time_from_system())
+			data.stars += int(a[5])
+			fresh_unlocks.append(a)
+	return fresh_unlocks
 
 func level() -> int:
 	return 1 + int(sqrt(float(data.xp) / 24.0))
@@ -165,6 +215,7 @@ func upgrade(kind: String) -> String:
 	var cost = upgrade_cost(kind)
 	if data.coins < cost: return "還差 %d 金幣" % (cost - data.coins)
 	data.coins -= cost
+	data.upgrades = int(data.get("upgrades",0))+1
 	if kind == "staff": data.staff = true
 	else: data[kind] += 1
 	if kind == "expansion":
@@ -294,7 +345,8 @@ func load_game(path: String = "", now: int = -1) -> bool:
 		if not (data.patience[i] is float or data.patience[i] is int): data.patience[i] = 100.0
 	# Older saves may reference guest kinds that have since retired.
 	for i in range(data.guests.size()): data.guests[i] = int(data.guests[i]) % catalog.characters.size()
-	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism","day","whisk","piping"]: data[key] = int(data[key])
+	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism","day","whisk","piping","perfects","cleaned","three_stars","upgrades"]: data[key] = int(data[key])
+	if not data.achievements is Dictionary: data.achievements = {}
 	if not data.affection is Dictionary: data.affection = {}
 	if now < 0: now = int(Time.get_unix_time_from_system())
 	var elapsed = clampi(now - int(data.last_seen), 0, 8 * 3600)

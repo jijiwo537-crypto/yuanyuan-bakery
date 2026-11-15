@@ -48,6 +48,10 @@ var chairs: Array = []
 var tables: Array = []
 var fx: WorldFX
 var door_open_request = false
+var oven_node: Node3D
+var diners: Array = []
+var dirty_plates: Array = []
+signal plate_left(chair_index: int)
 var shake = 0.0
 var closed = true
 var sun: DirectionalLight3D
@@ -340,7 +344,7 @@ func build_room() -> void:
 		play_animation("idle")
 	hit(manager,Vector3(0,0.8,0),Vector3(1.2,1.7,1.2),"manager")
 	helper = load("res://assets/models/guest_cat.glb").instantiate()
-	helper.position = Vector3(-0.5,0.12,-1.8)
+	helper.position = Vector3(-4.6,0.12,-2.5)
 	helper.scale = Vector3.ONE*0.9
 	add_child(helper)
 	paint_model(helper)
@@ -408,6 +412,7 @@ func build_room() -> void:
 		chair.approach.y = 0.12
 	fx = WorldFX.new()
 	add_child(fx)
+	build_upgrade_props()
 	outdoor = Outdoor.new()
 	add_child(outdoor)
 	outdoor.build(self)
@@ -415,14 +420,177 @@ func build_room() -> void:
 ## Closing time: everyone finishes up and heads home; nobody new comes in.
 func close_shop() -> void:
 	closed = true
-	for p in people:
-		if is_instance_valid(p) and not p.get_meta("leaving",false): send_guest_home(p)
+	for p in people+diners:
+		if is_instance_valid(p) and not p.get_meta("leaving",false): walk_home(p)
+	diners.clear()
 	people.clear()
 	last_guests = []
 
 func open_shop() -> void:
 	closed = false
+	# Anything left on the tables overnight has been tidied away.
+	for chair in dirty_plates.duplicate(): clean_plate(chair.index)
 	last_guests = []
+
+# ------------------------------------------------------------ upgrade shop
+const SHOP_KINDS = ["whisk","oven","piping","decor","staff","expansion"]
+var shop_targets := {}
+var shop_mode = false
+var glow_mat: ShaderMaterial
+var hull_mat: ShaderMaterial
+var ghost_pot: Node3D
+var decor_root: Node3D
+
+func build_upgrade_props() -> void:
+	glow_mat = ShaderMaterial.new()
+	glow_mat.shader = preload("res://shaders/upgrade_glow.gdshader")
+	hull_mat = ShaderMaterial.new()
+	hull_mat.shader = preload("res://shaders/upgrade_hull.gdshader")
+	glow_mat.next_pass = hull_mat
+	# Whisk standing in a mixing bowl.
+	var whisk = Node3D.new()
+	whisk.position = Vector3(1.55,1.36,-0.45)
+	add_child(whisk)
+	var bowl = cylinder(whisk,Vector3(0,0.09,0),0.2,0.18,"cfe8f3",0.13)
+	bowl.mesh.radial_segments = 28
+	cylinder(whisk,Vector3(0,0.17,0),0.17,0.02,"fff3d6")
+	var handle = cylinder(whisk,Vector3(0.05,0.42,0),0.025,0.32,"c9a27a")
+	handle.rotation.z = -0.25
+	for i in range(4):
+		var loop = ring(whisk,Vector3(0.0,0.22,0),0.09,"e8edf0")
+		loop.rotation = Vector3(PI/2,i*PI/4,0)
+		loop.scale = Vector3(0.8,1,1.5)
+		loop.rotation.z = -0.25
+	shop_targets["whisk"] = whisk
+	# Piping bag resting on the counter.
+	var bag = Node3D.new()
+	bag.position = Vector3(-1.45,1.36,-0.45)
+	add_child(bag)
+	var cone = cylinder(bag,Vector3(0,0.12,0),0.11,0.42,"f590a0",0.0)
+	cone.rotation.z = PI/2
+	cone.rotation.y = 0.4
+	var tip = cylinder(bag,Vector3(-0.2,0.12,0.08),0.035,0.08,"e8edf0",0.0)
+	tip.rotation.z = PI/2
+	tip.rotation.y = 0.4
+	ball(bag,Vector3(0.2,0.12,-0.08),Vector3(0.18,0.16,0.18),"fff8ee")
+	shop_targets["piping"] = bag
+	# A vase whose bouquet grows with each decor level.
+	decor_root = Node3D.new()
+	decor_root.position = Vector3(-3.5,1.36,-0.45)
+	add_child(decor_root)
+	shop_targets["decor"] = decor_root
+	shop_targets["oven"] = oven_node
+	shop_targets["staff"] = helper
+	ghost_pot = Node3D.new()
+	add_child(ghost_pot)
+	var pot = cylinder(ghost_pot,Vector3(0,0.24,0),0.13,0.28,"b38b63")
+	flower(pot,Vector3(0,0.4,0),0.19)
+	shop_targets["expansion"] = ghost_pot
+	for i in range(SHOP_KINDS.size()):
+		var target: Node3D = shop_targets[SHOP_KINDS[i]]
+		if target == null: continue
+		var size = Vector3(0.8,0.9,0.8) if SHOP_KINDS[i] in ["whisk","piping","decor","expansion"] else Vector3(1.4,1.6,1.3)
+		var body = StaticBody3D.new()
+		var shape = CollisionShape3D.new()
+		var box_shape = BoxShape3D.new()
+		box_shape.size = size
+		shape.shape = box_shape
+		body.position = Vector3(0,size.y*0.5,0) if SHOP_KINDS[i] != "oven" else Vector3(0,0.8,0)
+		body.set_meta("kind","shop")
+		body.set_meta("index",i)
+		body.add_child(shape)
+		body.collision_layer = 0
+		target.add_child(body)
+		target.set_meta("shop_body",body)
+
+func refresh_upgrade_props(state: BakeryState) -> void:
+	for child in decor_root.get_children():
+		if not child is StaticBody3D: child.queue_free()
+	var stems = 1+int(state.data.decor)
+	var vase = cylinder(decor_root,Vector3(0,0.13,0),0.1,0.26,"9fd3ea",0.07)
+	vase.mesh.radial_segments = 24
+	for i in range(stems):
+		var a = i*2.4
+		flower(decor_root,Vector3(cos(a)*0.06*min(i,1),0.42+0.07*(i%3),sin(a)*0.06*min(i,1)),0.11+0.015*i)
+	var lvl = int(state.data.expansion)
+	ghost_pot.visible = shop_mode and lvl < 5
+	ghost_pot.position = Vector3(-2.0+lvl,0,3.5)
+	helper.visible = state.data.staff or shop_mode
+	set_ghost(helper,not state.data.staff)
+	set_ghost(ghost_pot,true)
+	# Tools gain a gold sheen at higher levels.
+	for kind in ["whisk","piping"]:
+		var lv = int(state.data[kind])
+		for m in shop_targets[kind].find_children("*","MeshInstance3D",true,false):
+			if lv >= 3 and m.mesh is CylinderMesh and m.mesh.height > 0.3: m.material_override = story_material(material("f2c35a",0.3))
+	update_glow(state)
+
+func set_ghost(root: Node3D, ghost: bool) -> void:
+	for m in root.find_children("*","MeshInstance3D",true,false):
+		m.transparency = 0.55 if ghost else 0.0
+
+func shop_cost_ok(state: BakeryState, kind: String) -> bool:
+	var maxed = state.data.staff if kind == "staff" else int(state.data[kind]) >= 5
+	return not maxed and state.data.coins >= state.upgrade_cost(kind)
+
+func set_shop_mode(on: bool, state: BakeryState) -> void:
+	shop_mode = on
+	for kind in shop_targets:
+		var target = shop_targets[kind]
+		if target and target.has_meta("shop_body"):
+			target.get_meta("shop_body").collision_layer = 1 if on else 0
+	refresh_upgrade_props(state)
+
+func update_glow(state: BakeryState) -> void:
+	for kind in shop_targets:
+		var target: Node3D = shop_targets[kind]
+		if target == null: continue
+		var lit = shop_mode and shop_cost_ok(state,kind)
+		for m in target.find_children("*","MeshInstance3D",true,false):
+			m.material_overlay = glow_mat if lit else null
+
+## The big moment: a pillar of light, gold rings, sparkles, and the object
+## springs up and settles.
+func upgrade_fx(kind: String) -> void:
+	var target: Node3D = shop_targets.get(kind)
+	if target == null: return
+	var at = target.global_position
+	var pillar = MeshInstance3D.new()
+	var cyl = CylinderMesh.new()
+	cyl.top_radius = 0.55
+	cyl.bottom_radius = 0.45
+	cyl.height = 5.0
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	pillar.mesh = cyl
+	var pm = ShaderMaterial.new()
+	pm.shader = preload("res://shaders/light_pillar.gdshader")
+	pillar.material_override = pm
+	pillar.position = at+Vector3(0,2.5,0)
+	pillar.scale = Vector3(0.1,1,0.1)
+	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pillar)
+	var tw = pillar.create_tween()
+	tw.tween_property(pillar,"scale",Vector3(1.2,1,1.2),0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v): pm.set_shader_parameter("life",v),1.0,0.0,0.9)
+	tw.tween_callback(pillar.queue_free)
+	for k in range(3):
+		var r = ring(self,at+Vector3(0,0.15+k*0.3,0),0.5,"ffd76a")
+		r.material_override = glow_mat
+		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var rt = r.create_tween().set_parallel(true)
+		rt.tween_property(r,"scale",Vector3.ONE*(2.4+k*0.6),0.7).set_delay(k*0.1).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		rt.tween_property(r,"position:y",r.position.y+0.8,0.7).set_delay(k*0.1)
+		rt.chain().tween_callback(r.queue_free)
+	if is_instance_valid(fx):
+		fx.sparkle(at+Vector3(0,0.6,0),40,Color(1,0.86,0.45))
+		fx.hearts(at+Vector3(0,0.8,0),4)
+	var base = target.scale
+	var bt = target.create_tween()
+	bt.tween_property(target,"scale",base*Vector3(1.25,0.75,1.25),0.1)
+	bt.tween_property(target,"scale",base*Vector3(0.85,1.3,0.85),0.12)
+	bt.tween_property(target,"scale",base,0.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	shake = 0.12
 
 func guest_kinds() -> Array:
 	return ["riceball","laide","orange"]
@@ -434,11 +602,18 @@ func build_chairs() -> void:
 	for c in layout.chairs:
 		var node: Node3D = template.instantiate()
 		node.position = Vector3(c.x,0,c.z)
-		if int(c.side) != int(layout.template_side): node.rotation.y = PI
+		# The template chair's seat faces local +Z; turn each one to its table.
+		var to_table = tables[int(c.table)]-node.position
+		node.rotation.y = atan2(to_table.x,to_table.z)
 		add_child(node)
 		paint_model(node)
 		var side = float(c.side)
-		chairs.append({"node":node,"home":Vector3(c.x,0,c.z),"out":Vector3(side,0,0),"inward":Vector3(-side,0,0),"top":float(c.top),"table":tables[int(c.table)],"table_index":int(c.table),"owner":-1,"approach":Vector3.ZERO})
+		chairs.append({"node":node,"home":Vector3(c.x,0,c.z),"out":Vector3(side,0,0),"inward":Vector3(-side,0,0),"top":float(c.top),"table":tables[int(c.table)],"table_index":int(c.table),"owner":-1,"approach":Vector3.ZERO,"dirty":null,"index":chairs.size()})
+	if layout.has("oven"):
+		oven_node = load("res://assets/models/oven.scn").instantiate()
+		oven_node.position = Vector3(layout.oven[0],0,layout.oven[2])
+		add_child(oven_node)
+		paint_model(oven_node)
 
 ## Picks a free chair. Sometimes guests choose a table that already has
 ## someone, so friends end up sharing.
@@ -450,7 +625,7 @@ func choose_chair(slot: int) -> Dictionary:
 	for c in chairs:
 		if c.owner >= 0: used[c.table_index] = used.get(c.table_index,0)+1
 	for c in chairs:
-		if c.owner >= 0: continue
+		if c.owner >= 0 or c.dirty != null: continue
 		free.append(c)
 		if used.get(c.table_index,0) == 1: shared.append(c)
 		elif used.get(c.table_index,0) == 0: empty_tables.append(c)
@@ -512,7 +687,7 @@ func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Nod
 	return root
 
 func sync(state: BakeryState) -> void:
-	helper.visible = state.data.staff
+	helper.visible = state.data.staff or shop_mode
 	is_baking = not state.data.job.is_empty()
 	reduced_motion = not state.data.motion
 	if atmosphere: atmosphere.set_shader_parameter("moving",float(state.data.motion))
@@ -536,6 +711,7 @@ func sync(state: BakeryState) -> void:
 			person.setup(self,model,who.kind)
 			person.position = OUTSIDE+Vector3(-0.4,0,0)
 			person.footstep.connect(func(at): if is_instance_valid(fx): fx.dust(at,3))
+			person.done_eating.connect(finished_eating)
 			customer_root.add_child(person)
 			if i < people.size(): people[i] = person
 			else: people.append(person)
@@ -691,11 +867,58 @@ func release_guest(slot: int) -> void:
 
 func send_guest_home(person: Node3D) -> void:
 	if not person is GuestActor: return
+	# A served guest stays and enjoys the dessert before leaving.
+	if person.has_meta("served") and person.state == "seated" and not closed:
+		person.start_eating(int(person.get_meta("served")))
+		diners.append(person)
+		return
+	walk_home(person)
+
+func walk_home(person: GuestActor) -> void:
 	var start: Vector3 = person.chair.approach if not person.chair.is_empty() else person.position
 	var out = npc_route(start,ENTRANCE)
 	out.append_array([ENTRANCE,OUTSIDE,OUTSIDE+Vector3(-1.2,0,0.4)])
 	person.leave(out)
 	departing.append(person)
+
+## Called when a guest finishes eating: they leave, the plate stays.
+func finished_eating(person: GuestActor) -> void:
+	diners.erase(person)
+	if not person.chair.is_empty(): leave_plate(person.chair)
+	walk_home(person)
+
+func leave_plate(chair: Dictionary) -> void:
+	if chair.dirty != null: return
+	var plate = Node3D.new()
+	plate.position = chair.home+chair.inward*0.62+Vector3(0,0.8,0)
+	add_child(plate)
+	cylinder(plate,Vector3(0,0.02,0),0.2,0.03,"fff6e6")
+	for i in range(4):
+		ball(plate,Vector3(randf_range(-0.09,0.09),0.05,randf_range(-0.09,0.09)),Vector3.ONE*0.035,"d9a46a")
+	var fork = box(plate,Vector3(0.05,0.045,0.02),Vector3(0.22,0.012,0.025),"c9ced3")
+	fork.rotation.y = 0.6
+	hit(plate,Vector3(0,0.1,0),Vector3(0.6,0.5,0.6),"dirty",chair.index)
+	chair.dirty = plate
+	plate.scale = Vector3.ONE*0.01
+	plate.create_tween().tween_property(plate,"scale",Vector3.ONE,0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	dirty_plates.append(chair)
+	plate_left.emit(chair.index)
+
+func clean_plate(chair_index: int) -> bool:
+	if chair_index < 0 or chair_index >= chairs.size(): return false
+	var chair = chairs[chair_index]
+	if chair.dirty == null: return false
+	var plate: Node3D = chair.dirty
+	chair.dirty = null
+	dirty_plates.erase(chair)
+	if is_instance_valid(fx):
+		fx.sparkle(plate.global_position+Vector3(0,0.2,0),14,Color(0.8,0.95,1.0))
+		for i in range(8): fx.spawn(WorldFX.PUFF,plate.global_position+Vector3(randf_range(-0.2,0.2),0.1,randf_range(-0.2,0.2)),Vector3(0,0.8,0),0.7,0.12,Color(0.85,0.95,1.0,0.8),0.0,0.6)
+	var tw = plate.create_tween()
+	tw.tween_property(plate,"scale",Vector3.ONE*1.2,0.08)
+	tw.tween_property(plate,"scale",Vector3.ONE*0.01,0.2)
+	tw.tween_callback(plate.queue_free)
+	return true
 
 func step_guests(delta: float) -> void:
 	departing = departing.filter(func(actor): return is_instance_valid(actor) and not actor.is_queued_for_deletion())

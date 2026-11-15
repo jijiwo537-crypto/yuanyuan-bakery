@@ -6,6 +6,7 @@ extends Node3D
 ## for cats), with dust puffs on every footfall.
 
 signal footstep(pos: Vector3)
+signal done_eating(actor: GuestActor)
 var world: BakeryWorld
 var body: Node3D
 var gait = "waddle"
@@ -24,6 +25,9 @@ var leaving = false
 var last_contact = false
 var moving_amount = 0.0
 var stroll = false
+var meal: Node3D
+var meal_time = 0.0
+const MEAL_LENGTH = 9.0
 var ground_y = 0.12
 
 func setup(w: BakeryWorld, model: Node3D, kind: String) -> void:
@@ -58,6 +62,15 @@ func leave(path_out: Array) -> void:
 
 func celebrate() -> void:
 	happy = 1.0
+
+func start_eating(recipe: int) -> void:
+	set_meta("seated",false)
+	for child in get_children():
+		if child is StaticBody3D: child.queue_free()
+	state = "eating"
+	meal_time = 0.0
+	if not chair.is_empty():
+		meal = world.dessert(world,chair.home+chair.inward*0.62+Vector3(0,0.8,0),recipe,0.42)
 
 func release_chair() -> void:
 	if not chair.is_empty():
@@ -103,6 +116,23 @@ func _process(delta: float) -> void:
 			face(chair.table-chair.home,delta,4)
 			position.y = chair.top-0.06
 			pose_idle(delta,1.0)
+		"eating":
+			face(chair.table-chair.home,delta,4)
+			position.y = chair.top-0.06
+			meal_time += delta
+			var k = meal_time/MEAL_LENGTH
+			# Little bites: lean in, nibble, sit back happy.
+			var bite = maxf(0,sin(meal_time*5.0))
+			body.rotation.x = lerpf(body.rotation.x,0.18*bite,1-exp(-delta*10))
+			body.scale = body.scale.lerp(Vector3(1.0+0.04*bite,1.0-0.05*bite,1.0+0.04*bite),1-exp(-delta*10))
+			body.rotation.z = sin(meal_time*2.0)*0.06
+			if is_instance_valid(meal): meal.scale = Vector3.ONE*0.42*maxf(0.15,1.0-k)
+			if int(meal_time*1.2) != int((meal_time-delta)*1.2) and is_instance_valid(world.fx):
+				world.fx.hearts(global_position+Vector3(0,1.5,0),1)
+			if meal_time >= MEAL_LENGTH:
+				if is_instance_valid(meal): meal.queue_free()
+				state = "seated"
+				done_eating.emit(self)
 		"untuck":
 			timer += delta
 			var k = smooth(timer/0.35)
