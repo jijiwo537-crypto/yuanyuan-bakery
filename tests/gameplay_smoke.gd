@@ -16,6 +16,7 @@ func run() -> void:
 	game.state.data.tutorial = true
 	root.add_child(game)
 	await create_timer(0.3).timeout
+	game.allow_reorder = false
 	game.start_day()
 	check(game.world.animator != null and game.world.animator.has_animation("walk"),"rigged protagonist with walk animation")
 	var saw_door_open = false
@@ -55,7 +56,7 @@ func run() -> void:
 		game.day_time = 0.0
 		if game.world.dirty_plates.is_empty(): break
 	check(game.world.dirty_plates.is_empty() and int(game.state.data.xp) > xp_before,"manager clears the table and earns experience")
-	game.state.data.stock = [0,0,0]
+	game.state.data.stock = game.state.empty_stock()
 	game.world.people[1].set_meta("seated",true)
 	game.request_order(1)
 	var saw_bake = false

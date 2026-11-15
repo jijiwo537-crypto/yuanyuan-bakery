@@ -59,6 +59,9 @@ var goal_bar: HUD.GoalBar
 var flash: ColorRect
 var day_running = false
 var gacha: GachaShow
+## HUD groups pinned to the real screen edges on wide displays.
+var hud_left: Array = []
+var hud_right: Array = []
 var achievement_banner: HUD.AchievementBanner
 var clean_badges := {}
 var shop_ui: Control
@@ -114,6 +117,12 @@ func fit_playfield() -> void:
 	viewport.size = Vector2i((extent*render_scale).round())
 	scene_rect.position = -game_margin
 	scene_rect.size = extent
+	for node in hud_left:
+		if not node.has_meta("base_x"): node.set_meta("base_x",node.position.x)
+		node.position.x = float(node.get_meta("base_x"))-game_margin.x
+	for node in hud_right:
+		if not node.has_meta("base_x"): node.set_meta("base_x",node.position.x)
+		node.position.x = float(node.get_meta("base_x"))+game_margin.x
 
 func world_to_ui(point: Vector3) -> Vector2:
 	return world.camera.unproject_position(point)/render_scale-game_margin
@@ -230,8 +239,8 @@ func build_ui() -> void:
 	var wmat = ShaderMaterial.new()
 	wmat.shader = preload("res://shaders/weather_overlay.gdshader")
 	weather.material = wmat
+	weather.visible = false
 	ui.add_child(weather)
-	world.outdoor.overlay = weather
 	# Soft shade behind the HUD so it reads as one layer over the shop.
 	for spec in [[0.0,230.0,true],[740.0,160.0,false]]:
 		var band = TextureRect.new()
@@ -256,31 +265,37 @@ func build_ui() -> void:
 	world.arrived.connect(manager_arrived)
 	make_recipe_icons()
 	# HUD stays in the corners. Everything in the shop is directly touchable.
-	var plate = panel(ui,Rect2(78,30,340,78),22,false)
+	var plate = panel(ui,Rect2(70,24,350,78),22,false)
+	hud_left.append(plate)
 	label(plate,"圓圓的甜點店",Rect2(44,5,200,36),23,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 	level_label = Label.new()
 	xp_bar = progress(plate,Rect2(46,44,276,18),GOLD)
 	level_badge = HUD.LevelBadge.new()
-	level_badge.position = Vector2(20,18)
+	level_badge.position = Vector2(12,12)
+	hud_left.append(level_badge)
 	level_badge.size = Vector2(100,100)
 	ui.add_child(level_badge)
 	goal_bar = HUD.GoalBar.new()
-	goal_bar.position = Vector2(30,116)
+	goal_bar.position = Vector2(20,172)
+	hud_left.append(goal_bar)
 	goal_bar.size = Vector2(392,58)
 	goal_bar.star_reached.connect(func(i): feedback.fanfare(); fx.burst(goal_bar.position+Vector2(150+i*80,30),GOLD,24); fx.float_text(goal_bar.position+Vector2(200,0),"★"+str(i+1),GOLD,34))
 	ui.add_child(goal_bar)
 	coin_pill = HUD.CurrencyPill.new()
 	coin_pill.icon = "coin"
-	coin_pill.position = Vector2(1086,26)
+	coin_pill.position = Vector2(1130,22)
+	hud_right.append(coin_pill)
 	coin_pill.size = Vector2(178,58)
 	ui.add_child(coin_pill)
 	star_pill = HUD.CurrencyPill.new()
 	star_pill.icon = "star"
-	star_pill.position = Vector2(1278,26)
+	star_pill.position = Vector2(1322,22)
+	hud_right.append(star_pill)
 	star_pill.size = Vector2(140,58)
 	ui.add_child(star_pill)
-	icon_button(ui,"settings",Vector2(1444,26),show_settings,"設定")
-	var gift = button(ui,"",Rect2(1444,112,62,62),daily_gift,"paper")
+	hud_right.append(icon_button(ui,"settings",Vector2(1500,22),show_settings,"設定"))
+	var gift = button(ui,"",Rect2(1500,104,62,62),daily_gift,"paper")
+	hud_right.append(gift)
 	gift.radius = 29
 	gift.tooltip_text = "每日心意"
 	tex_icon(gift,IconStudio.tex("gift"),Rect2(-4,-8,70,70))
@@ -288,14 +303,16 @@ func build_ui() -> void:
 	gift_dot.position = Vector2(42,-12)
 	gift_dot.size = Vector2(28,28)
 	gift.add_child(gift_dot)
-	var trophy = icon_button(ui,"trophy",Vector2(1444,198),show_achievements,"成就")
+	var trophy = icon_button(ui,"trophy",Vector2(1500,186),show_achievements,"成就")
 	trophy.radius = 29
+	hud_right.append(trophy)
 	day_clock = HUD.DayClock.new()
-	day_clock.position = Vector2(650,4)
-	day_clock.size = Vector2(300,104)
+	day_clock.position = Vector2(20,108)
+	day_clock.size = Vector2(402,66)
+	hud_left.append(day_clock)
 	ui.add_child(day_clock)
 	combo_banner = HUD.ComboBanner.new()
-	combo_banner.position = Vector2(560,118)
+	combo_banner.position = Vector2(560,24)
 	combo_banner.size = Vector2(480,130)
 	ui.add_child(combo_banner)
 	action_label = float_label(ui,"",Rect2(450,758,700,44),24,GOLD)
@@ -400,7 +417,7 @@ func place_pins() -> void:
 
 func update_job() -> void:
 	if state.data.job.is_empty():
-		job_label.text = "現有甜點 %d 份" % (int(state.data.stock[0])+int(state.data.stock[1])+int(state.data.stock[2]))
+		job_label.text = "現有甜點 %d 份" % state.stock_total()
 		job_bar.value = 0
 		job_bar.caption = ""
 		bake_button.text = "開始製作"
@@ -445,6 +462,16 @@ func request_order(slot: int) -> void:
 	if slot < 0 or slot >= state.data.orders.size() or int(state.data.guests[slot]) < 0: return
 	if slot >= world.people.size() or not is_instance_valid(world.people[slot]): return
 	if not world.people[slot].get_meta("seated",false): return
+	# A helper heading for this guest steps aside unless already carrying.
+	for m in world.minis:
+		if int(m.job.get("slot",-1)) == slot:
+			if m.job.get("stage","") == "to_guest":
+				toast("小圓圓正在送過去囉")
+				return
+			release_claim(m)
+	if slot < pins.size():
+		UIKit.punch(pins[slot],0.25,0.35)
+	world.fx.mark_destination(world.service_point(slot))
 	if is_instance_valid(conversation): conversation.queue_free()
 	pending_slot = slot
 	var recipe_index = int(state.data.orders[slot])
@@ -475,16 +502,21 @@ func manager_arrived(action: String, index: int) -> void:
 			var before_stars = int(state.data.stars)
 			var guest: Node3D = world.people[index] if index < world.people.size() else null
 			var dish = int(state.data.orders[index])
+			var guest_kind = int(state.data.guests[index])
 			var result = state.deliver(index)
 			if not result.is_empty():
 				if is_instance_valid(guest): guest.set_meta("served",dish)
+				# Decide before anything refreshes the room, so a guest who stays
+				# is never swapped out mid-celebration.
+				var from_stay = world_to_ui((guest.global_position if is_instance_valid(guest) else Vector3.ZERO)+Vector3(0,1.2,0))
+				var stays = stay_for_more(index,guest,guest_kind,dish,from_stay)
 				if day_running and day_length-day_time <= 20.0: state.data.coins += int(result.coins*0.5)
 				var gained = int(state.data.coins)-before_coins
 				var from = world_to_ui((guest.global_position if is_instance_valid(guest) else Vector3.ZERO)+Vector3(0,1.2,0))
 				served_fx(guest,from,result,gained)
 				reward_fly(coin_pill,"coin",from,gained)
 				reward_fly(star_pill,"star",from+Vector2(20,-10),int(state.data.stars)-before_stars)
-				world.release_guest(index)
+				if not stays: world.release_guest(index)
 				state.save_game()
 				refresh()
 			pending_slot = -1
@@ -506,7 +538,7 @@ func rhythm_mix(perfect: bool) -> void:
 func can_craft(index: int) -> bool:
 	var r = state.recipe(index)
 	if state.level() < int(r.level): toast("店鋪 Lv.%d 解鎖" % r.level); return false
-	var stock = int(state.data.stock[0])+int(state.data.stock[1])+int(state.data.stock[2])
+	var stock = state.stock_total()
 	if state.data.coins < int(r.cost) and not (index == 0 and stock == 0): toast("金幣不足"); feedback.play("error"); return false
 	return true
 
@@ -674,33 +706,50 @@ func close_sheet() -> void:
 
 func show_bake() -> void:
 	active_tab = "bake"
-	var p = new_sheet("甜點工坊","選擇食譜，圓圓會走到烤箱親手製作。",640)
-	for i in range(3):
+	var p = new_sheet("甜點與飲品","選一道，圓圓會走到烤箱親手製作。",760,1040,true)
+	var scroll = ScrollContainer.new()
+	scroll.position = Vector2(24,92)
+	scroll.size = Vector2(992,640)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.scroll_deadzone = 8
+	p.add_child(scroll)
+	var pad = MarginContainer.new()
+	for side in ["left","top","bottom"]: pad.add_theme_constant_override("margin_"+side,6)
+	scroll.add_child(pad)
+	var grid = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation",18)
+	grid.add_theme_constant_override("v_separation",16)
+	pad.add_child(grid)
+	# Unlocked first, then by level.
+	var order = range(state.catalog.recipes.size())
+	order.sort_custom(func(a,b): return int(state.recipe(a).level) < int(state.recipe(b).level))
+	for i in order:
 		var r = state.recipe(i)
 		var locked = state.level() < int(r.level)
-		var c = card(p,Rect2(25,100+i*150,500,134),Color(r.color))
+		var c = card(grid,Rect2(0,0,470,128),Color(r.color))
+		if locked: c.fill = Color("f3eadb")
 		var disc = HUD.Disc.new()
 		disc.color = Color("fff7e8") if not locked else Color("e6dccd")
-		disc.position = Vector2(20,14)
-		disc.size = Vector2(106,106)
+		disc.position = Vector2(18,14)
+		disc.size = Vector2(100,100)
 		c.add_child(disc)
-		var icon = tex_icon(c,recipe_icons[i],Rect2(12,4,122,122))
+		var icon = tex_icon(c,recipe_icons[i],Rect2(10,4,116,116))
 		if locked: icon.modulate = Color(0.78,0.74,0.72,0.7)
-		label(c,r.name,Rect2(140,10,220,36),24,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-		chip(c,Rect2(140,52,96,30),"成本 %d" % r.cost,"coin")
-		chip(c,Rect2(244,52,100,30),"售價 %d" % r.price,"coin")
-		chip(c,Rect2(352,52,128,30),"%.1f 秒" % (float(r.seconds)*pow(0.82,state.data.oven)),"","clock")
-		label(c,"現有 %d 份" % state.data.stock[i],Rect2(142,90,180,30),16,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		label(c,r.name,Rect2(132,8,230,34),22,INK if not locked else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		chip(c,Rect2(132,48,100,30),"售價 %d" % r.price,"coin")
+		chip(c,Rect2(240,48,96,30),"成本 %d" % r.cost,"coin")
+		label(c,"現有 %d" % int(state.data.stock[i]),Rect2(134,86,120,30),15,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		var index = i
-		var b = button(c,"Lv.%d 解鎖" % r.level if locked else "製作 {coin}%d" % r.cost,Rect2(330,88,152,40),func(): close_sheet(); pending_slot = -1; waiting_for_bake = false; world.walk_to(Vector3(2.9,0.12,0.07),"cook",index),"mint",18)
-		b.disabled = locked or not state.data.job.is_empty() or state.data.coins < int(r.cost)
+		var b = button(c,"Lv.%d 解鎖" % r.level if locked else "製作",Rect2(346,72,108,42),func(): close_sheet(); pending_slot = -1; waiting_for_bake = false; world.walk_to(Vector3(2.9,0.12,0.07),"cook",index),"mint",18)
+		b.disabled = locked or state.data.coins < int(r.cost)
 		if locked:
 			var lock = BakeryIcon.new()
 			lock.kind = "lock"
-			lock.position = Vector2(54,46)
+			lock.position = Vector2(48,42)
 			lock.size = Vector2(40,40)
 			c.add_child(lock)
-	button(p,"回到小店",Rect2(150,568,250,48),close_sheet,"paper",19,true)
 
 func show_upgrades() -> void:
 	active_tab = "upgrade"
@@ -899,6 +948,8 @@ func show_collection() -> void:
 	scroll.position = Vector2(22,96)
 	scroll.size = Vector2(612,670)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.scroll_deadzone = 8
 	p.add_child(scroll)
 	var grid = GridContainer.new()
 	grid.columns = 2
@@ -1134,7 +1185,7 @@ func _process(delta: float) -> void:
 	sounds_timer += delta
 	if sounds_timer > 9:
 		sounds_timer = 0
-		if feedback.enabled_sound: music_phrase()
+		pass
 
 func music_phrase() -> void:
 	for note in [523.25,659.25,783.99,659.25]:
@@ -1165,7 +1216,7 @@ func make_recipe_icons() -> void:
 	icons = IconStudio.new()
 	add_child(icons)
 	icons.build(world)
-	for index in range(3): recipe_icons.append(IconStudio.recipe(index))
+	for index in range(state.catalog.recipes.size()): recipe_icons.append(IconStudio.recipe(index))
 
 # ------------------------------------------------------------------ day loop
 const WEATHER_NAMES = {"sunny":"晴天","rain":"雨天","snow":"下雪"}
@@ -1211,7 +1262,7 @@ func start_day() -> void:
 	day_stats = {"earned":0,"served":0,"tips":0,"best":0,"perfect":0,"hearts":0}
 	goal_bar.reset(state.day_goals(day_length))
 	day_clock.running = true
-	state.patience_rate = 100.0/24.0
+	state.patience_rate = 100.0/38.0
 	state.data.combo = 0
 	state.data.combo_remaining = 0.0
 	state.begin_day()
@@ -1297,6 +1348,8 @@ func show_achievements() -> void:
 	scroll.position = Vector2(24,92)
 	scroll.size = Vector2(952,660)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.scroll_deadzone = 8
 	p.add_child(scroll)
 	var pad = MarginContainer.new()
 	for side in ["left","top","bottom"]: pad.add_theme_constant_override("margin_"+side,6)
@@ -1512,3 +1565,22 @@ func mini_arrived(m: MiniHelper) -> void:
 					else:
 						state.data.stock[int(job.recipe)] += 1
 					release_claim(m)
+
+## Sometimes a happy guest stays at the table and orders something else
+## once they have finished. Returns true when they stay.
+var allow_reorder = true
+
+func stay_for_more(slot: int, guest: Node3D, guest_kind: int, dish: int, at: Vector2) -> bool:
+	if not allow_reorder or not day_running or not guest is GuestActor or guest_kind < 0 or randf() > 0.35: return false
+	if day_length-day_time < 25.0: return false
+	var replacement = int(state.data.guests[slot])
+	if replacement >= 0:
+		var rid = str(state.catalog.characters[replacement].id)
+		state.data.visits[rid] = maxi(0,int(state.data.visits.get(rid,1))-1)
+	state.data.guests[slot] = guest_kind
+	state.data.orders[slot] = state.random_order()
+	state.data.patience[slot] = 100.0
+	guest.remove_meta("served")
+	guest.start_eating(dish,true)
+	fx.float_text(at+Vector2(0,-90),"吃完還想再點！",Color("ffb3c6"),28)
+	return true

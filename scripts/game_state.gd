@@ -15,7 +15,9 @@ func _init() -> void:
 	fresh()
 
 func fresh() -> void:
-	data = {"version":1,"coins":280,"stars":6,"xp":0,"served":0,"stock":[2,0,0],"job":{},"staff":false,"oven":0,"decor":0,"expansion":0,"orders":[0,0,0],"guests":[0,1,2],"collection":{},"equipped":"","draws":0,"pity_epic":0,"pity_legend":0,"pity_prism":0,"history":[],"last_seen":int(Time.get_unix_time_from_system()),"sound":true,"haptics":true,"motion":true,"day_claimed":"","tutorial":false}
+	data = {"version":1,"coins":280,"stars":6,"xp":0,"served":0,"stock":[],"job":{},"staff":false,"oven":0,"decor":0,"expansion":0,"orders":[0,0,0],"guests":[0,1,2],"collection":{},"equipped":"","draws":0,"pity_epic":0,"pity_legend":0,"pity_prism":0,"history":[],"last_seen":int(Time.get_unix_time_from_system()),"sound":true,"haptics":true,"motion":true,"day_claimed":"","tutorial":false}
+	data.stock = empty_stock()
+	data.stock[0] = 2
 	data.merge({"cargo":[],"combo":0,"combo_remaining":0.0,"best_combo":0,"shift_served":0,"shift_claimed":false,"quality":0,"patience":[100.0,100.0,100.0],"lost":0})
 	data.merge({"day":1,"whisk":0,"piping":0,"affection":{},"best_day_stars":{}})
 	data.merge({"achievements":{},"perfects":0,"cleaned":0,"three_stars":0,"upgrades":0,"minis":0,"visits":{}})
@@ -69,6 +71,28 @@ func check_achievements() -> Array:
 			fresh_unlocks.append(a)
 	return fresh_unlocks
 
+func empty_stock() -> Array:
+	var out = []
+	out.resize(catalog.recipes.size())
+	out.fill(0)
+	return out
+
+func stock_total() -> int:
+	var total = 0
+	for n in data.stock: total += int(n)
+	return total
+
+## Recipes unlocked at the shop's current level.
+func unlocked_recipes() -> Array:
+	var out = []
+	for i in range(catalog.recipes.size()):
+		if level() >= int(catalog.recipes[i].level): out.append(i)
+	return out
+
+func random_order() -> int:
+	var options = unlocked_recipes()
+	return options[rng.randi_range(0,options.size()-1)] if not options.is_empty() else 0
+
 func level() -> int:
 	return 1 + int(sqrt(float(data.xp) / 24.0))
 
@@ -84,7 +108,7 @@ func bake(index: int) -> String:
 	if not data.job.is_empty(): return "烤箱正在忙碌中"
 	if level() < int(r.level): return "店鋪 Lv.%d 解鎖" % r.level
 	# A free basic batch prevents a permanent economic dead end.
-	var rescue = index == 0 and data.coins < 2 and int(data.stock[0])+int(data.stock[1])+int(data.stock[2]) == 0
+	var rescue = index == 0 and data.coins < 2 and stock_total() == 0
 	if data.coins < int(r.cost) and not rescue: return "金幣不足，先送出現有的甜點吧"
 	data.coins -= 0 if rescue else int(r.cost)
 	data.job = {"recipe":index,"remaining":float(r.seconds) * pow(0.82, data.oven),"total":float(r.seconds) * pow(0.82, data.oven)}
@@ -158,7 +182,7 @@ func serve(slot: int) -> Dictionary:
 	return complete_order(slot, false)
 
 func pickup(index: int) -> bool:
-	if index < 0 or index >= 3 or data.cargo.size() >= 3 or data.stock[index] <= 0: return false
+	if index < 0 or index >= data.stock.size() or data.cargo.size() >= 3 or data.stock[index] <= 0: return false
 	data.stock[index] -= 1
 	data.cargo.append(index)
 	return true
@@ -188,10 +212,7 @@ func complete_order(slot: int, manual: bool = true) -> Dictionary:
 	data.served += 1
 	data.shift_served += 1
 	if data.served % 3 == 0: data.stars += 1
-	var unlocked = 1
-	for r in catalog.recipes:
-		if level() >= int(r.level): unlocked = catalog.recipes.find(r) + 1
-	data.orders[slot] = rng.randi_range(0, unlocked - 1)
+	data.orders[slot] = random_order()
 	data.guests[slot] = pick_guest()
 	if slot < data.patience.size(): data.patience[slot] = 100.0
 	return {"coins":earned,"slot":slot,"tip":tip,"combo":data.combo,"guest":guest_id,"affection":int(data.affection.get(guest_id,0)),"heart_level":affection_level(guest_id),"heart_up":affection_level(guest_id) > heart_before}
@@ -208,7 +229,7 @@ func craft(index: int, quality: int) -> String:
 	if index < 0 or index >= catalog.recipes.size(): return "找不到這份食譜"
 	var r = recipe(index)
 	if level() < int(r.level): return "店鋪 Lv.%d 解鎖" % r.level
-	var rescue = index == 0 and data.coins < 2 and int(data.stock[0])+int(data.stock[1])+int(data.stock[2]) == 0
+	var rescue = index == 0 and data.coins < 2 and stock_total() == 0
 	if data.coins < int(r.cost) and not rescue: return "金幣不足"
 	data.coins -= 0 if rescue else int(r.cost)
 	data.stock[index] += 1
@@ -227,7 +248,8 @@ func is_holiday(day: int = -1) -> bool:
 	return (day-1)%7 >= 5
 
 func steps_for(index: int) -> Array:
-	return [["whisk","oven"],["whisk","oven","piping"],["whisk","piping","oven"]][clampi(index,0,2)]
+	var r = recipe(clampi(index,0,catalog.recipes.size()-1))
+	return r.get("steps",["whisk","oven"])
 
 func upgrade_cost(kind: String) -> int:
 	match kind:
@@ -339,18 +361,18 @@ func valid_save(value: Variant) -> bool:
 	if value.has("cargo"):
 		if not value.cargo is Array or value.cargo.size() > 3: return false
 		for n in value.cargo:
-			if not (n is float or n is int) or n < 0 or n > 2: return false
+			if not (n is float or n is int) or n < 0 or n >= catalog.recipes.size(): return false
 	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism","last_seen"]:
 		if not (value[key] is float or value[key] is int): return false
 		if value[key] < 0 or value[key] > 1e12: return false
 	if value.oven > 5 or value.decor > 5 or value.expansion > 5: return false
-	if not value.stock is Array or value.stock.size() != 3: return false
+	if not value.stock is Array or value.stock.size() < 3 or value.stock.size() > catalog.recipes.size(): return false
 	for n in value.stock:
 		if not (n is float or n is int) or n < 0: return false
 	if not value.orders is Array or not value.guests is Array: return false
 	if value.orders.size() != 3 + int(value.expansion) or value.guests.size() != value.orders.size(): return false
 	for n in value.orders:
-		if not (n is float or n is int) or n < 0 or n > 2: return false
+		if not (n is float or n is int) or n < 0 or n >= catalog.recipes.size(): return false
 	for n in value.guests:
 		if not (n is float or n is int) or n < -1 or n > 99: return false
 	if value.has("patience"):
@@ -390,6 +412,7 @@ func load_game(path: String = "", now: int = -1) -> bool:
 	if data.staff and int(data.minis) == 0: data.minis = 1
 	if not data.achievements is Dictionary: data.achievements = {}
 	if not data.affection is Dictionary: data.affection = {}
+	while data.stock.size() < catalog.recipes.size(): data.stock.append(0)
 	if now < 0: now = int(Time.get_unix_time_from_system())
 	var elapsed = clampi(now - int(data.last_seen), 0, 8 * 3600)
 	if data.staff:

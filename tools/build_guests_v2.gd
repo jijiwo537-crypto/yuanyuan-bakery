@@ -194,6 +194,6 @@ func laide() -> Node3D:
 func run() -> void:
 	save(anthony(),"res://assets/models/guest_anthony.glb")
 	save(mimi(),"res://assets/models/guest_mimi.glb")
-	save(riceball(),"res://assets/models/guest_riceball.glb")
-	save(laide(),"res://assets/models/guest_laide.glb")
+	# 飯糰 and 萊得 keep their original models for now; their builders stay
+	# here for reference.
 	quit()

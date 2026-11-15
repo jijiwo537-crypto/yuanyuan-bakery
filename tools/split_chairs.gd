@@ -6,7 +6,7 @@ extends SceneTree
 ##   data/layout.json                 chair positions, sides and seat heights
 ## Run: godot --headless --path . -s res://tools/split_chairs.gd
 const TABLES = [Vector2(-2.5,1.4),Vector2(2.1,1.55),Vector2(-5.2,1.65),Vector2(-4.65,4.65),Vector2(0,4.65),Vector2(4.65,4.65),Vector2(5.2,1.15),Vector2(-5.1,-1.15)]
-const CHAIR_R = 0.5
+const CHAIR_R = 0.48
 const TABLE_GUARD = 0.74
 const FLOOR = 0.135
 ## The oven is cut out too, so it can glow and bounce when upgraded.
@@ -58,6 +58,7 @@ func run() -> void:
 			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 			if idx.is_empty():
 				idx = PackedInt32Array(range(verts.size()))
+			var mat = m.mesh.surface_get_material(s)
 			var keep = PackedInt32Array()
 			var take = PackedInt32Array()
 			var oven_take = PackedInt32Array()
@@ -71,15 +72,22 @@ func run() -> void:
 					for ci in range(chairs.size()):
 						var ch = chairs[ci]
 						var center = Vector2(ch.x,ch.z)
-						if Vector2(a.x,a.z).distance_to(center) < CHAIR_R and Vector2(b.x,b.z).distance_to(center) < CHAIR_R and Vector2(cc.x,cc.z).distance_to(center) < CHAIR_R and p.distance_to(TABLES[ch.table]) > TABLE_GUARD:
+						var span = maxf(a.distance_to(b),maxf(b.distance_to(cc),cc.distance_to(a)))
+						if p.distance_to(center) < CHAIR_R and span < 0.9 and p.distance_to(TABLES[ch.table]) > TABLE_GUARD:
 							owner = ci; break
+				var mname = mat.resource_name if mat else ""
+				# The round rug in the middle of the room is removed entirely.
+				# It shares the window-pane material, so floor-level pieces of it go.
+				var rug_area = Vector2(c.x/2.5,(c.z-1.1)/2.0).length() < 1.0
+				if owner < 0 and maxf(a.y,maxf(b.y,cc.y)) < 0.2 and rug_area and ("Canvas linen" in mname or "Sage painted timber" in mname):
+					removed += 1
+					continue
 				if owner < 0 and OVEN.has_point(a) and OVEN.has_point(b) and OVEN.has_point(cc):
 					oven_take.append_array([idx[t],idx[t+1],idx[t+2]])
 				elif owner < 0: keep.append_array([idx[t],idx[t+1],idx[t+2]])
 				else:
 					removed += 1
 					if owner == template_index: take.append_array([idx[t],idx[t+1],idx[t+2]])
-			var mat = m.mesh.surface_get_material(s)
 			if keep.size() > 0:
 				var a2 = arr.duplicate()
 				a2[Mesh.ARRAY_INDEX] = keep

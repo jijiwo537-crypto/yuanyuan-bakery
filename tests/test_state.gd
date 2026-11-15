@@ -23,7 +23,7 @@ func _initialize() -> void:
 	s.serve(1)
 	s.serve(2)
 	check(s.level() == 2 and s.data.stars == 7,"XP unlocks recipe and three orders grant star")
-	s.data.stock = [0,0,0]
+	s.data.stock = s.empty_stock()
 	check(s.serve(0).is_empty(),"missing inventory cannot be sold")
 	check(not s.bake(2).is_empty(),"locked recipe refused")
 	check(not s.bake(-1).is_empty(),"invalid recipe refused")

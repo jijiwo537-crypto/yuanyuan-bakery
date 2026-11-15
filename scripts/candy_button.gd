@@ -18,6 +18,8 @@ var t = 0.0
 func _init() -> void:
 	clip_text = true
 	focus_mode = Control.FOCUS_NONE
+	# Let a drag that starts on a button still scroll its list.
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	for key in ["normal","hover","pressed","disabled","focus","hover_pressed"]:
 		add_theme_stylebox_override(key,StyleBoxEmpty.new())
 	for key in ["font_color","font_hover_color","font_pressed_color","font_disabled_color","font_focus_color","font_hover_pressed_color"]:

@@ -35,7 +35,6 @@ const DRIFT_MAX = 700
 func build(w: BakeryWorld) -> void:
 	world = w
 	data = JSON.parse_string(FileAccess.get_file_as_string("res://data/outdoor.json"))
-	build_grass()
 	build_drift()
 	for i in range(4): butterflies.append(make_butterfly(i))
 	for i in range(46): fireflies.append({"p":random_firefly_spot(),"v":Vector3.ZERO,"phase":randf()*TAU,"seed":randf()})
@@ -465,6 +464,7 @@ func apply_light(delta: float) -> void:
 		world.shafts.update_beams(dir.normalized(),sun_col,clampf(beam,0,1))
 	var night = smoothstep(0.8,1.0,d)
 	if world.river: world.river.set_light(sky_h.lerp(sky_top,0.4),night)
+	if world.lake: world.lake.set_light(sky_h.lerp(sky_top,0.4),night)
 	var wm: ShaderMaterial = world.window_material
 	if wm:
 		wm.set_shader_parameter("sky_top",sky_top)
@@ -487,12 +487,9 @@ func apply_light(delta: float) -> void:
 		overlay.material.set_shader_parameter("snow",weather_amount if weather == "snow" else 0.0)
 	# Evening: lots of small warm lights instead of the big pendants.
 	if world.ambience: world.ambience.set_level(smoothstep(0.7,0.92,d)+(0.35*gloom if weather == "rain" else 0.0))
-	for lamp in world.lamp_materials: lamp.set_shader_parameter("lamp",float(lamp.get_meta("base_lamp",0.6))*(1.0-0.5*blue))
-	grass_mat.set_shader_parameter("snow",weather_amount if weather == "snow" else 0.0)
-	grass_mat.set_shader_parameter("wetness",weather_amount if weather == "rain" else 0.0)
-	grass_mat.set_shader_parameter("wind_strength",1.6 if weather == "rain" else 1.0)
-	var gt = sun_col.lerp(amb,0.5+0.5*night)
-	grass_mat.set_shader_parameter("tint",Vector3(gt.r,gt.g,gt.b)*(0.55+0.45*clampf(energy/1.85,0,1)))
+	# The pendant shades glow when the evening lights come on.
+	var lights_on = smoothstep(0.7,0.92,d)
+	for lamp in world.lamp_materials: lamp.set_shader_parameter("lamp",float(lamp.get_meta("base_lamp",0.6))+1.4*lights_on)
 
 func _process(delta: float) -> void:
 	t += delta

@@ -1,15 +1,12 @@
 class_name Ambience
 extends Node3D
-## Evening atmosphere: no big lamps, just many small warm lights.
-## Every table gets a candle jar with a flickering flame and a soft light,
-## and strings of fairy bulbs swag along the walls and the counter.
+## Evening atmosphere, lit the way a cosy restaurant is: pendants over the
+## counter, soft lights over the kitchen, the oven's glow, a candle on every
+## table, standing floor lamps, and street lamps outside.
 
 var level = 0.0
 var target = 0.0
 var candles: Array = []
-var bulb_mat: ShaderMaterial
-var halos: MultiMesh
-var halo_points: Array = []
 var t = 0.0
 
 func build(world: BakeryWorld) -> void:
@@ -47,69 +44,90 @@ func build(world: BakeryWorld) -> void:
 		light.shadow_enabled = false
 		jar.add_child(light)
 		candles.append({"jar":jar,"glass":gm,"flame":flame,"fmat":fm,"light":light,"seed":randf()*10.0})
-	build_strings()
+	build_lamps(world)
 
-## Catenary swags between anchor points, sampled into bulbs.
-func build_strings() -> void:
-	var strands = [
-		[Vector3(-6.6,3.05,-5.2),Vector3(6.4,3.05,-5.2),5,0.35],
-		[Vector3(-6.85,2.95,-5.0),Vector3(-6.85,2.95,5.6),5,0.3],
-		[Vector3(-3.9,1.42,0.12),Vector3(4.1,1.42,0.12),6,0.08],
-	]
-	var points: Array = []
-	for s in strands:
-		var a: Vector3 = s[0]
-		var b: Vector3 = s[1]
-		var swags: int = s[2]
-		var sag: float = s[3]
-		var per = 11
-		for w in range(swags):
-			for i in range(per):
-				var k = float(i)/per
-				var p = a.lerp(b,(w+k)/swags)
-				p.y -= sin(k*PI)*sag
-				points.append(p)
-	var mm = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	var bulb = SphereMesh.new()
-	bulb.radius = 0.035
-	bulb.height = 0.08
-	bulb.radial_segments = 8
-	bulb.rings = 4
-	mm.mesh = bulb
-	mm.instance_count = points.size()
-	for i in range(points.size()):
-		mm.set_instance_transform(i,Transform3D(Basis.IDENTITY,points[i]))
-		mm.set_instance_custom_data(i,Color(randf(),0,0,0))
-	var inst = MultiMeshInstance3D.new()
-	inst.multimesh = mm
-	bulb_mat = ShaderMaterial.new()
-	bulb_mat.shader = preload("res://shaders/fairy_bulb.gdshader")
-	inst.material_override = bulb_mat
-	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(inst)
-	# Soft halos around the bulbs (camera-facing glow sprites).
-	halos = MultiMesh.new()
-	halos.transform_format = MultiMesh.TRANSFORM_3D
-	halos.use_colors = true
-	halos.use_custom_data = true
-	var q = QuadMesh.new()
-	halos.mesh = q
-	halos.instance_count = points.size()
-	for i in range(points.size()):
-		halos.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*0.42),points[i]))
-		halos.set_instance_custom_data(i,Color(WorldFX.MOTE,0,0,0))
-		halos.set_instance_color(i,Color(1,0.75,0.4,0))
-	halo_points = points
-	var hi = MultiMeshInstance3D.new()
-	hi.multimesh = halos
-	var hm = ShaderMaterial.new()
-	hm.shader = preload("res://shaders/fx_sprite.gdshader")
-	hi.material_override = hm
-	hi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hi.custom_aabb = AABB(Vector3(-10,-1,-10),Vector3(20,8,20))
-	add_child(hi)
+var spots: Array = []
+var lamp_glows: Array = []
+var pools: Array = []
+var oven_light: SpotLight3D
+
+func spot(pos: Vector3, look: Vector3, color: Color, rng: float, angle: float, peak: float) -> SpotLight3D:
+	var l = SpotLight3D.new()
+	add_child(l)
+	l.position = pos
+	l.look_at_from_position(pos,look,Vector3.FORWARD if absf((look-pos).normalized().y) > 0.95 else Vector3.UP)
+	l.light_color = color
+	l.spot_range = rng
+	l.spot_angle = angle
+	l.spot_angle_attenuation = 0.8
+	l.light_energy = 0.0
+	l.shadow_enabled = false
+	l.set_meta("peak",peak)
+	spots.append(l)
+	return l
+
+func glow_mat(color: Color) -> StandardMaterial3D:
+	var m = StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = color
+	return m
+
+func build_lamps(world: BakeryWorld) -> void:
+	# Pendants over the counter and soft task lights over the kitchen.
+	for p in [Vector3(-1.9,2.45,-0.62),Vector3(0.62,2.45,-0.62)]:
+		spot(p,p+Vector3(0,-1,0),Color("ffc98a"),4.4,50.0,3.2)
+	for p in [Vector3(-2.6,3.3,-3.2),Vector3(2.4,3.3,-3.2)]:
+		spot(p,p+Vector3(0,-1,0.1),Color("ffd6a0"),5.4,64.0,2.6)
+	# The oven's glow spills out across the floor in front of it.
+	oven_light = spot(Vector3(3.0,0.75,-0.55),Vector3(3.0,0.0,1.4),Color("ff8a3c"),3.6,52.0,1.6)
+	# Standing floor lamps.
+	for p in [Vector3(6.35,0.12,3.1),Vector3(6.35,0.12,5.7),Vector3(-6.45,0.12,6.0)]:
+		var lamp = Node3D.new()
+		lamp.position = p
+		add_child(lamp)
+		world.cylinder(lamp,Vector3(0,0.03,0),0.2,0.05,"3a2d28")
+		world.cylinder(lamp,Vector3(0,0.85,0),0.02,1.65,"3a2d28")
+		var shade = world.cylinder(lamp,Vector3(0,1.72,0),0.2,0.32,"fff1d8",0.13)
+		shade.material_override = glow_mat(Color("fff1d8"))
+		lamp_glows.append(shade)
+		spot(p+Vector3(0,1.62,0),p+Vector3(0,0,0.01),Color("ffc68a"),3.4,62.0,1.4)
+		pools.append(make_pool(world,p,1.6))
+	# Street lamps outside along the paths.
+	for p in [Vector3(-9.3,0.0,1.6),Vector3(-9.3,0.0,4.6),Vector3(7.8,0.0,-3.0),Vector3(7.8,0.0,3.2)]:
+		var post = Node3D.new()
+		post.position = p
+		add_child(post)
+		world.cylinder(post,Vector3(0,0.1,0),0.12,0.2,"2f4a43")
+		world.cylinder(post,Vector3(0,1.3,0),0.045,2.5,"2f4a43")
+		world.cylinder(post,Vector3(0,2.62,0),0.16,0.08,"2f4a43",0.1)
+		var lantern = world.cylinder(post,Vector3(0,2.42,0),0.12,0.3,"fff1d0",0.14)
+		lantern.material_override = glow_mat(Color("fff1d0"))
+		lamp_glows.append(lantern)
+		world.cylinder(post,Vector3(0,2.24,0),0.15,0.06,"2f4a43")
+		pools.append(make_pool(world,p,3.2))
+
+func make_pool(world: BakeryWorld, at: Vector3, size: float) -> ShaderMaterial:
+	var mi = MeshInstance3D.new()
+	var plane = PlaneMesh.new()
+	plane.size = Vector2(size,size)
+	mi.mesh = plane
+	mi.position = at+Vector3(0,0.03,0)
+	var m = ShaderMaterial.new()
+	m.shader = preload("res://shaders/light_pool.gdshader")
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return m
+
+func update_lamps() -> void:
+	for l in spots:
+		var flick = 1.0
+		if l == oven_light: flick = 0.85+0.1*sin(t*7.0)+0.05*sin(t*17.0)
+		l.light_energy = level*float(l.get_meta("peak"))*flick
+		l.visible = level > 0.01
+	var on = Color("fff1d0").lerp(Color("ffd08a")*2.2,level)
+	for g in lamp_glows: g.material_override.albedo_color = on
+	for p in pools: p.set_shader_parameter("level",level)
 
 func set_level(v: float) -> void:
 	target = clampf(v,0,1)
@@ -118,7 +136,7 @@ func _process(delta: float) -> void:
 	t += delta
 	# Lights warm up gradually rather than switching on.
 	level = move_toward(level,target,delta*0.25)
-	bulb_mat.set_shader_parameter("level",level)
+	update_lamps()
 	for c in candles:
 		var flicker = 0.85+0.1*sin(t*9.0+c.seed)+0.05*sin(t*23.0+c.seed*3.0)
 		c.light.light_energy = level*1.05*flicker
@@ -127,7 +145,3 @@ func _process(delta: float) -> void:
 		c.flame.visible = level > 0.05
 		c.flame.scale = Vector3(1.0,0.9+0.25*flicker,1.0)*maxf(0.01,level)
 		c.fmat.albedo_color = Color(1.0,0.8,0.45)*(1.0+2.5*level*flicker)
-	if level > 0.001 or target > 0.0:
-		for i in range(halo_points.size()):
-			var tw = 0.75+0.25*sin(t*(1.1+fmod(i*0.37,1.0)*2.0)+i)
-			halos.set_instance_color(i,Color(1,0.72,0.38,0.55*level*tw))

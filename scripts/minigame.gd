@@ -34,8 +34,8 @@ var armed = false
 var splash: Array = []
 var shake = 0.0
 
-const NAMES = {"whisk":"打蛋器","oven":"烤箱","piping":"擠花袋"}
-const HINTS = {"whisk":"連點攪拌！","oven":"金色區域點一下！","piping":"按住擠花，到金色放開！"}
+const NAMES = {"whisk":"打蛋器","oven":"烤箱","piping":"擠花袋","pour":"倒入"}
+const HINTS = {"whisk":"連點攪拌！","oven":"金色區域點一下！","piping":"按住擠花，到金色放開！","pour":"按住倒入，到金色放開！"}
 
 func start(recipe_steps: Array, tool_levels: Dictionary, color: Color) -> void:
 	steps = recipe_steps
@@ -96,7 +96,7 @@ func _gui_input(event: InputEvent) -> void:
 			if event.pressed:
 				var a = absf(needle_angle_norm()-0.5)/zone_half()
 				grade(4 if a < 1.0 else (3 if a < 1.7 else (2 if a < 2.6 else (1 if a < 3.8 else 0))))
-		"piping":
+		"piping","pour":
 			if event.pressed: holding = true
 			elif holding:
 				holding = false
@@ -159,7 +159,7 @@ func _process(delta: float) -> void:
 				if st > 3.4: grade(1 if taps >= need-2 else 0)
 			"oven":
 				needle += delta*(3.4-0.15*int(tools.get("oven",0)))
-			"piping":
+			"piping","pour":
 				if holding:
 					fill = minf(1.05,fill+delta*(0.55-0.04*int(tools.get("piping",0))))
 					if feedback and int(t*20)%3 == 0: feedback.buzz(0.2,6)
@@ -224,6 +224,20 @@ func _draw() -> void:
 			UIKit.inked_circle(self,oc,10,Color("f590a0"),3)
 			# Oven glow.
 			draw_circle(oc+Vector2(0,-24),30,Color(1,0.6,0.3,0.15+0.1*sin(t*5)))
+		"pour":
+			var cup = Rect2(c+Vector2(-50,-36),Vector2(100,112))
+			draw_style_box(UIKit.box(UIKit.COCOA,18),cup.grow(3))
+			draw_style_box(UIKit.box(Color("eef7fa"),16),cup)
+			var level_y = cup.end.y-cup.size.y*minf(fill,1.0)
+			if fill > 0.01: draw_style_box(UIKit.box(recipe_color,14),Rect2(Vector2(cup.position.x+4,level_y),Vector2(cup.size.x-8,cup.end.y-level_y-4)))
+			if holding: draw_line(c+Vector2(0,-110),Vector2(c.x,level_y),recipe_color.darkened(0.1),10,true)
+			var m2 = Rect2(size.x-70,40,26,size.y-90)
+			draw_style_box(UIKit.box(UIKit.COCOA,13+3),m2.grow(3))
+			draw_style_box(UIKit.box(Color("eadcc3"),13),m2)
+			var b2 = band()
+			draw_rect(Rect2(m2.position.x,m2.end.y-m2.size.y*b2.y,m2.size.x,m2.size.y*(b2.y-b2.x)),Color("f8c85e"))
+			var fy2 = m2.end.y-m2.size.y*minf(fill,1.0)
+			draw_style_box(UIKit.box(Color("f590a0"),10),Rect2(m2.position.x+3,fy2,m2.size.x-6,m2.end.y-fy2-3))
 		"piping":
 			var cake = c+Vector2(0,30)
 			draw_circle(cake+Vector2(0,8),70,Color(0,0,0,0.1))

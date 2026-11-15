@@ -62,6 +62,7 @@ var outdoor: Outdoor
 var ambience: Ambience
 var shafts: LightShafts
 var river: River
+var lake: Lake
 var step_timer = 0.0
 var nav_origin = Vector2.ZERO
 var nav_cell = 0.15
@@ -319,7 +320,7 @@ func build_room() -> void:
 				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if window_material == null:
 					window_material = ShaderMaterial.new()
-					window_material.shader = preload("res://shaders/window_view.gdshader")
+					window_material.shader = preload("res://shaders/glass_window.gdshader")
 				mesh.set_surface_override_material(i,window_material)
 			if m is StandardMaterial3D and "Warm lamp" in m.resource_name:
 				var lamp = story_material(m)
@@ -421,6 +422,9 @@ func build_room() -> void:
 	river = River.new()
 	add_child(river)
 	river.build(self)
+	lake = Lake.new()
+	add_child(lake)
+	lake.build(self)
 	ambience = Ambience.new()
 	add_child(ambience)
 	ambience.build(self)
@@ -695,26 +699,117 @@ func plant(pos: Vector3, size: float) -> void:
 func character(kind: String, _color: String, _apron: bool = false) -> Node3D:
 	return load("res://assets/models/guest_"+kind+".glb").instantiate()
 
+static var recipe_kinds: Array = []
+
 func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Node3D:
+	if recipe_kinds.is_empty():
+		for r in JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json")).recipes: recipe_kinds.append(str(r.get("kind","pudding")))
+	var kind = recipe_kinds[clampi(index,0,recipe_kinds.size()-1)]
 	var root = Node3D.new()
 	parent.add_child(root)
 	root.position = pos
 	root.scale = Vector3.ONE*size
-	cylinder(root,Vector3(0,0.035,0),0.42,0.065,"fff2dc")
-	match index:
-		0:
+	if not kind.begins_with("drink"): cylinder(root,Vector3(0,0.035,0),0.42,0.065,"fff2dc")
+	match kind:
+		"pudding":
 			cylinder(root,Vector3(0,0.22,0),0.29,0.34,"f1cb78",0.23)
 			cylinder(root,Vector3(0,0.4,0),0.24,0.035,"aa7349")
 			ball(root,Vector3(0,0.46,0),Vector3(0.16,0.14,0.16),"fff0cd")
-		1:
+		"strawberry":
 			cylinder(root,Vector3(0,0.23,0),0.32,0.36,"f4dcc0")
 			cylinder(root,Vector3(0,0.23,0),0.326,0.07,"e9a19c")
 			cylinder(root,Vector3(0,0.43,0),0.34,0.1,"fff3da")
 			for j in range(3): ball(root,Vector3(cos(j*TAU/3)*0.16,0.55,sin(j*TAU/3)*0.16),Vector3(0.15,0.23,0.15),"d67d77")
-		2:
+		"matcha":
 			cylinder(root,Vector3(0,0.15,0),0.33,0.2,"cca276",0.36)
 			for i in range(3): ball(root,Vector3(0,0.29+i*0.11,0),Vector3(0.59-i*0.14,0.22,0.59-i*0.14),"a8bb8b")
-			ball(root,Vector3(0.07,0.59,0),Vector3.ONE*0.12,"fff2d7")
+			ball(root,Vector3(0,0.59,0),Vector3.ONE*0.12,"fff2d7")
+		"macaron":
+			var cols = ["f7b6c8","bfe6d3","fde3a8"]
+			for i in range(3):
+				var y = 0.12+i*0.15
+				ball(root,Vector3(0,y,0),Vector3(0.42,0.1,0.42),cols[i])
+				cylinder(root,Vector3(0,y+0.055,0),0.17,0.04,"fff6e6")
+				ball(root,Vector3(0,y+0.1,0),Vector3(0.42,0.1,0.42),cols[i])
+		"cookie":
+			for i in range(3):
+				var c = cylinder(root,Vector3(0.04*(i-1),0.1+i*0.07,0.03*i),0.24,0.06,"e3b77a")
+				c.rotation.z = 0.08*(i-1)
+				for k in range(4): ball(c,Vector3(cos(k*1.7)*0.12,0.03,sin(k*1.7)*0.12),Vector3.ONE*0.05,"6b3f2a")
+		"cupcake":
+			cylinder(root,Vector3(0,0.2,0),0.26,0.26,"f8c9d4",0.2)
+			ball(root,Vector3(0,0.37,0),Vector3(0.52,0.2,0.52),"fff3e3")
+			ball(root,Vector3(0,0.47,0),Vector3(0.36,0.16,0.36),"fff3e3")
+			ball(root,Vector3(0,0.56,0),Vector3(0.2,0.12,0.2),"fff3e3")
+			ball(root,Vector3(0,0.65,0),Vector3.ONE*0.1,"d6455a")
+		"donut":
+			var dough = ring(root,Vector3(0,0.16,0),0.2,"d9a462")
+			dough.mesh.inner_radius = 0.1
+			dough.mesh.outer_radius = 0.32
+			var icing = ring(root,Vector3(0,0.2,0),0.2,"f59fb5")
+			icing.mesh.inner_radius = 0.12
+			icing.mesh.outer_radius = 0.3
+			icing.scale = Vector3(1,0.7,1)
+			for k in range(10): ball(root,Vector3(cos(k*0.63)*0.22,0.27,sin(k*0.63)*0.22),Vector3(0.05,0.02,0.02),["fff","7ccfaf","f8c85e"][k%3])
+		"roll":
+			var cake = cylinder(root,Vector3(0,0.22,0),0.2,0.5,"f6e3c6")
+			cake.rotation.z = PI/2
+			var cream = cylinder(root,Vector3(0.0,0.22,0),0.12,0.52,"fffaf0")
+			cream.rotation.z = PI/2
+			ball(root,Vector3(0,0.44,0),Vector3(0.12,0.1,0.12),"fffaf0")
+			ball(root,Vector3(0,0.52,0),Vector3.ONE*0.08,"d6455a")
+		"tart":
+			cylinder(root,Vector3(0,0.12,0),0.34,0.12,"d9a462",0.36)
+			cylinder(root,Vector3(0,0.17,0),0.29,0.05,"fbe07a")
+			for k in range(6): ball(root,Vector3(cos(k*TAU/6)*0.18,0.23,sin(k*TAU/6)*0.18),Vector3(0.1,0.12,0.1),"fff6e6")
+			ball(root,Vector3(0,0.25,0),Vector3(0.14,0.05,0.14),"f6e27a")
+		"mochi":
+			for k in [-1,1]:
+				ball(root,Vector3(0.14*k,0.2,0),Vector3(0.3,0.26,0.3),"fbf3f0")
+				ball(root,Vector3(0.14*k+0.04,0.33,0.06),Vector3(0.12,0.1,0.1),"e2556b")
+			ball(root,Vector3(0,0.42,0),Vector3(0.06,0.05,0.06),"7fae4f")
+		"parfait":
+			cylinder(root,Vector3(0,0.12,0),0.12,0.1,"e8f4f8")
+			cylinder(root,Vector3(0,0.34,0),0.2,0.36,"ffd1a8",0.12)
+			cylinder(root,Vector3(0,0.42,0),0.205,0.08,"f8b4c4")
+			ball(root,Vector3(0,0.58,0),Vector3(0.36,0.2,0.36),"fff6e6")
+			ball(root,Vector3(0.08,0.69,0),Vector3.ONE*0.1,"d6455a")
+			var wafer = box(root,Vector3(-0.08,0.72,0),Vector3(0.05,0.24,0.08),"e3b77a")
+			wafer.rotation.z = 0.3
+		"puff":
+			for k in range(3):
+				var a = k*TAU/3
+				ball(root,Vector3(cos(a)*0.14,0.18+0.02*k,sin(a)*0.14),Vector3(0.3,0.24,0.3),"f2d29b")
+			ball(root,Vector3(0,0.36,0),Vector3(0.3,0.24,0.3),"f2d29b")
+			ball(root,Vector3(0,0.47,0),Vector3(0.24,0.06,0.24),"fffdf8")
+		"cheesecake":
+			cylinder(root,Vector3(0,0.12,0),0.33,0.1,"c79b6a")
+			cylinder(root,Vector3(0,0.25,0),0.32,0.18,"fbf3dc")
+			cylinder(root,Vector3(0,0.36,0),0.32,0.05,"8f6bc4")
+			for k in range(7): ball(root,Vector3(cos(k*0.9)*0.18,0.41,sin(k*0.9)*0.18),Vector3.ONE*0.07,"5d4a9e")
+		"drink_hot":
+			cylinder(root,Vector3(0,0.025,0),0.32,0.05,"fff2dc")
+			cylinder(root,Vector3(0,0.22,0),0.2,0.34,"fff8ee",0.22)
+			var handle = ring(root,Vector3(0.24,0.22,0),0.08,"fff8ee")
+			handle.rotation.x = PI/2
+			cylinder(root,Vector3(0,0.385,0),0.2,0.02,"c89c74" if index == 5 else ("8a5a44" if index == 12 else "9fbf7e"))
+			ball(root,Vector3(0,0.4,0),Vector3(0.12,0.02,0.1),"fff6e6")
+		"drink_iced":
+			var glass = cylinder(root,Vector3(0,0.3,0),0.17,0.56,"d9eef2",0.14)
+			glass.transparency = 0.45
+			cylinder(root,Vector3(0,0.25,0),0.15,0.42,"c0703c",0.13)
+			for k in range(3): box(root,Vector3(0.05*(k-1),0.46+0.02*k,0.03*(k%2)),Vector3(0.09,0.09,0.09),"eaf6fb")
+			var lemon = cylinder(root,Vector3(0.16,0.57,0),0.08,0.02,"fbe07a")
+			lemon.rotation.z = PI/2
+			var straw = cylinder(root,Vector3(-0.05,0.68,0),0.015,0.4,"f590a0")
+			straw.rotation.z = 0.2
+		"drink_glass":
+			var g = cylinder(root,Vector3(0,0.28,0),0.16,0.52,"f2f8fa",0.13)
+			g.transparency = 0.4
+			cylinder(root,Vector3(0,0.24,0),0.145,0.42,"f5b4c3",0.125)
+			ball(root,Vector3(0.14,0.56,0),Vector3(0.12,0.14,0.12),"e2556b")
+			var straw2 = cylinder(root,Vector3(-0.05,0.64,0),0.015,0.36,"7ccfaf")
+			straw2.rotation.z = 0.2
 	return root
 
 func sync(state: BakeryState) -> void:
@@ -756,13 +851,14 @@ func sync(state: BakeryState) -> void:
 			if not chair.is_empty(): route.append(chair.approach)
 			person.enter(route,chair,i*1.4 if previous.is_empty() else 0.7)
 			hit(person,Vector3(0,0.8,0),Vector3(0.9,1.9,0.9),"guest",i)
-	var total_stock = int(state.data.stock[0])+int(state.data.stock[1])+int(state.data.stock[2])
+	var total_stock = state.stock_total()
 	if total_stock != last_stock:
 		last_stock = total_stock
 		for child in cake_root.get_children(): child.queue_free()
 		var count = 0
-		for index in range(3):
+		for index in range(state.data.stock.size()):
 			for j in range(mini(3,state.data.stock[index])):
+				if count >= 5: break
 				dessert(cake_root,Vector3(-0.15+count*0.32,1.36,-0.65),index,0.4)
 				count += 1
 	if state.data.equipped != last_equipped:

@@ -1,33 +1,432 @@
 {
-  "recipes": [
-    {"id":"pudding","name":"焦糖布丁","short":"布丁","cost":2,"price":18,"seconds":4.5,"level":1,"color":"f3cc78"},
-    {"id":"strawberry","name":"莓莓小蛋糕","short":"蛋糕","cost":5,"price":36,"seconds":7,"level":2,"color":"f4a6ac"},
-    {"id":"matcha","name":"抹茶雲朵塔","short":"抹茶塔","cost":9,"price":64,"seconds":10,"level":4,"color":"9daf83"}
-  ],
-  "rarities": [
-    {"name":"日常","tag":"白","weight":62,"color":"e9e4da"},
-    {"name":"珍藏","tag":"藍","weight":25,"color":"5fb4ff"},
-    {"name":"夢幻","tag":"紫","weight":9,"color":"b26bff"},
-    {"name":"傳說","tag":"金","weight":3.9,"color":"ffc93c"},
-    {"name":"虹光","tag":"彩虹","weight":0.1,"color":"ff7fcf"}
-  ],
-  "collectibles": [
-    {"id":"daisy","name":"小雛菊花瓶","rarity":0,"description":"把平凡的一天，插上一朵花。"},
-    {"id":"cup","name":"奶油馬克杯","rarity":0,"description":"每一杯都裝著剛剛好的溫暖。"},
-    {"id":"bell","name":"晴空迎客鈴","rarity":1,"description":"叮鈴，是好日子來敲門。"},
-    {"id":"crystal","name":"海鹽水晶糖","rarity":1,"description":"藏著海風的透明糖果。"},
-    {"id":"moon","name":"月光馬卡龍","rarity":2,"description":"月亮偷偷留在店裡的甜點。"},
-    {"id":"mushroom","name":"夢遊蘑菇燈","rarity":2,"description":"為晚歸的小客人留一盞燈。"},
-    {"id":"crown","name":"蜂蜜小皇冠","rarity":3,"description":"獻給讓每一天都甜甜的你。"},
-    {"id":"sun","name":"晨曦流金塔","rarity":3,"description":"金色光環隨著時間緩緩轉動。"},
-    {"id":"star","name":"星河許願瓶","rarity":3,"description":"流星與花瓣，在玻璃裡相遇。"},
-    {"id":"rainbow","name":"永恆虹光蛋糕","rarity":4,"description":"折射彩虹的糖霜，永不融化的心意。"}
-  ],
-  "characters": [
-    {"id":"riceball","name":"飯糰","kind":"riceball","color":"edf5fa","lines":["窗邊這張桌子，剛好放得下我的長尾巴。","我想要一個圓滾滾的布丁。","今天枝頭的風，有奶油香！"]},
-    {"id":"laide","name":"萊得","kind":"laide","color":"82bc59","lines":["我很期待。嘴角天生就長這樣。","剛剛池塘下過雨，想來吃一份熱甜點。","飯糰說窗邊的位置很好。"]},
-    {"id":"orange","name":"橘子","kind":"orange","color":"f39a3d","lines":["聞到奶油香，尾巴就自己翹起來了。","今天想吃軟綿綿的東西，喵。","窗邊曬太陽，配一份甜點剛剛好。"]},
-    {"id":"anthony","name":"安東尼","kind":"anthony","color":"9aa1a8","lines":["我的鼻子很長，但我只聞得到甜點。","可以坐靠窗一點嗎？我的耳朵想曬太陽。","圓圓是我的表妹，大概吧。"]},
-    {"id":"mimi","name":"咪咪熊","kind":"mimi","color":"c98f5c","lines":["今天的蝴蝶結是新的喔！","蜂蜜……有沒有加蜂蜜的甜點？","我可以再坐一下下嗎？"]}
-  ]
+ "recipes": [
+  {
+   "id": "pudding",
+   "name": "焦糖布丁",
+   "short": "布丁",
+   "cost": 2,
+   "price": 18,
+   "seconds": 4.5,
+   "level": 1,
+   "color": "f3cc78",
+   "kind": "pudding",
+   "steps": [
+    "whisk",
+    "oven"
+   ]
+  },
+  {
+   "id": "strawberry",
+   "name": "莓莓小蛋糕",
+   "short": "蛋糕",
+   "cost": 5,
+   "price": 36,
+   "seconds": 7,
+   "level": 2,
+   "color": "f4a6ac",
+   "kind": "strawberry",
+   "steps": [
+    "whisk",
+    "oven",
+    "piping"
+   ]
+  },
+  {
+   "id": "matcha",
+   "name": "抹茶雲朵塔",
+   "short": "抹茶塔",
+   "cost": 9,
+   "price": 64,
+   "seconds": 10,
+   "level": 4,
+   "color": "9daf83",
+   "kind": "matcha",
+   "steps": [
+    "whisk",
+    "piping",
+    "oven"
+   ]
+  },
+  {
+   "id": "macaron",
+   "name": "馬卡龍塔",
+   "short": "馬卡龍",
+   "cost": 3,
+   "price": 22,
+   "seconds": 5,
+   "level": 1,
+   "color": "f7b6c8",
+   "kind": "macaron",
+   "steps": [
+    "whisk",
+    "piping"
+   ]
+  },
+  {
+   "id": "cookie",
+   "name": "奶油小餅乾",
+   "short": "餅乾",
+   "cost": 2,
+   "price": 16,
+   "seconds": 4,
+   "level": 1,
+   "color": "e3b77a",
+   "kind": "cookie",
+   "steps": [
+    "whisk",
+    "oven"
+   ]
+  },
+  {
+   "id": "latte",
+   "name": "拿鐵",
+   "short": "拿鐵",
+   "cost": 2,
+   "price": 15,
+   "seconds": 3,
+   "level": 1,
+   "color": "c89c74",
+   "kind": "drink_hot",
+   "steps": [
+    "whisk",
+    "pour"
+   ]
+  },
+  {
+   "id": "cupcake",
+   "name": "奶油杯子蛋糕",
+   "short": "杯子蛋糕",
+   "cost": 4,
+   "price": 28,
+   "seconds": 6,
+   "level": 2,
+   "color": "f4c0a0",
+   "kind": "cupcake",
+   "steps": [
+    "whisk",
+    "oven",
+    "piping"
+   ]
+  },
+  {
+   "id": "donut",
+   "name": "草莓甜甜圈",
+   "short": "甜甜圈",
+   "cost": 4,
+   "price": 26,
+   "seconds": 5,
+   "level": 2,
+   "color": "f59fb5",
+   "kind": "donut",
+   "steps": [
+    "whisk",
+    "oven"
+   ]
+  },
+  {
+   "id": "tea",
+   "name": "冰紅茶",
+   "short": "紅茶",
+   "cost": 2,
+   "price": 14,
+   "seconds": 3,
+   "level": 2,
+   "color": "c0703c",
+   "kind": "drink_iced",
+   "steps": [
+    "pour",
+    "whisk"
+   ]
+  },
+  {
+   "id": "roll",
+   "name": "生乳捲",
+   "short": "乳捲",
+   "cost": 6,
+   "price": 40,
+   "seconds": 7,
+   "level": 3,
+   "color": "f6e3c6",
+   "kind": "roll",
+   "steps": [
+    "whisk",
+    "oven",
+    "piping"
+   ]
+  },
+  {
+   "id": "tart",
+   "name": "檸檬塔",
+   "short": "檸檬塔",
+   "cost": 6,
+   "price": 42,
+   "seconds": 7,
+   "level": 3,
+   "color": "fbe07a",
+   "kind": "tart",
+   "steps": [
+    "whisk",
+    "oven",
+    "piping"
+   ]
+  },
+  {
+   "id": "strawberrymilk",
+   "name": "草莓牛奶",
+   "short": "草莓牛奶",
+   "cost": 3,
+   "price": 20,
+   "seconds": 4,
+   "level": 3,
+   "color": "f5b4c3",
+   "kind": "drink_glass",
+   "steps": [
+    "whisk",
+    "pour"
+   ]
+  },
+  {
+   "id": "cocoa",
+   "name": "熱可可",
+   "short": "可可",
+   "cost": 3,
+   "price": 22,
+   "seconds": 4,
+   "level": 3,
+   "color": "8a5a44",
+   "kind": "drink_hot",
+   "steps": [
+    "whisk",
+    "pour"
+   ]
+  },
+  {
+   "id": "mochi",
+   "name": "草莓大福",
+   "short": "大福",
+   "cost": 7,
+   "price": 48,
+   "seconds": 8,
+   "level": 4,
+   "color": "f8d6dc",
+   "kind": "mochi",
+   "steps": [
+    "whisk",
+    "piping"
+   ]
+  },
+  {
+   "id": "matchalatte",
+   "name": "抹茶拿鐵",
+   "short": "抹茶拿鐵",
+   "cost": 4,
+   "price": 26,
+   "seconds": 4,
+   "level": 4,
+   "color": "9fbf7e",
+   "kind": "drink_hot",
+   "steps": [
+    "whisk",
+    "pour"
+   ]
+  },
+  {
+   "id": "parfait",
+   "name": "水果聖代",
+   "short": "聖代",
+   "cost": 9,
+   "price": 60,
+   "seconds": 8,
+   "level": 5,
+   "color": "ffd1a8",
+   "kind": "parfait",
+   "steps": [
+    "pour",
+    "piping"
+   ]
+  },
+  {
+   "id": "creampuff",
+   "name": "泡芙",
+   "short": "泡芙",
+   "cost": 8,
+   "price": 54,
+   "seconds": 8,
+   "level": 5,
+   "color": "f2d29b",
+   "kind": "puff",
+   "steps": [
+    "whisk",
+    "oven",
+    "piping"
+   ]
+  },
+  {
+   "id": "cheesecake",
+   "name": "藍莓起司蛋糕",
+   "short": "起司蛋糕",
+   "cost": 10,
+   "price": 70,
+   "seconds": 9,
+   "level": 6,
+   "color": "c9b6ec",
+   "kind": "cheesecake",
+   "steps": [
+    "whisk",
+    "oven",
+    "piping"
+   ]
+  }
+ ],
+ "rarities": [
+  {
+   "name": "日常",
+   "tag": "白",
+   "weight": 62,
+   "color": "e9e4da"
+  },
+  {
+   "name": "珍藏",
+   "tag": "藍",
+   "weight": 25,
+   "color": "5fb4ff"
+  },
+  {
+   "name": "夢幻",
+   "tag": "紫",
+   "weight": 9,
+   "color": "b26bff"
+  },
+  {
+   "name": "傳說",
+   "tag": "金",
+   "weight": 3.9,
+   "color": "ffc93c"
+  },
+  {
+   "name": "虹光",
+   "tag": "彩虹",
+   "weight": 0.1,
+   "color": "ff7fcf"
+  }
+ ],
+ "collectibles": [
+  {
+   "id": "daisy",
+   "name": "小雛菊花瓶",
+   "rarity": 0,
+   "description": "把平凡的一天，插上一朵花。"
+  },
+  {
+   "id": "cup",
+   "name": "奶油馬克杯",
+   "rarity": 0,
+   "description": "每一杯都裝著剛剛好的溫暖。"
+  },
+  {
+   "id": "bell",
+   "name": "晴空迎客鈴",
+   "rarity": 1,
+   "description": "叮鈴，是好日子來敲門。"
+  },
+  {
+   "id": "crystal",
+   "name": "海鹽水晶糖",
+   "rarity": 1,
+   "description": "藏著海風的透明糖果。"
+  },
+  {
+   "id": "moon",
+   "name": "月光馬卡龍",
+   "rarity": 2,
+   "description": "月亮偷偷留在店裡的甜點。"
+  },
+  {
+   "id": "mushroom",
+   "name": "夢遊蘑菇燈",
+   "rarity": 2,
+   "description": "為晚歸的小客人留一盞燈。"
+  },
+  {
+   "id": "crown",
+   "name": "蜂蜜小皇冠",
+   "rarity": 3,
+   "description": "獻給讓每一天都甜甜的你。"
+  },
+  {
+   "id": "sun",
+   "name": "晨曦流金塔",
+   "rarity": 3,
+   "description": "金色光環隨著時間緩緩轉動。"
+  },
+  {
+   "id": "star",
+   "name": "星河許願瓶",
+   "rarity": 3,
+   "description": "流星與花瓣，在玻璃裡相遇。"
+  },
+  {
+   "id": "rainbow",
+   "name": "永恆虹光蛋糕",
+   "rarity": 4,
+   "description": "折射彩虹的糖霜，永不融化的心意。"
+  }
+ ],
+ "characters": [
+  {
+   "id": "riceball",
+   "name": "飯糰",
+   "kind": "riceball",
+   "color": "edf5fa",
+   "lines": [
+    "窗邊這張桌子，剛好放得下我的長尾巴。",
+    "我想要一個圓滾滾的布丁。",
+    "今天枝頭的風，有奶油香！"
+   ]
+  },
+  {
+   "id": "laide",
+   "name": "萊得",
+   "kind": "laide",
+   "color": "82bc59",
+   "lines": [
+    "我很期待。嘴角天生就長這樣。",
+    "剛剛池塘下過雨，想來吃一份熱甜點。",
+    "飯糰說窗邊的位置很好。"
+   ]
+  },
+  {
+   "id": "orange",
+   "name": "橘子",
+   "kind": "orange",
+   "color": "f39a3d",
+   "lines": [
+    "聞到奶油香，尾巴就自己翹起來了。",
+    "今天想吃軟綿綿的東西，喵。",
+    "窗邊曬太陽，配一份甜點剛剛好。"
+   ]
+  },
+  {
+   "id": "anthony",
+   "name": "安東尼",
+   "kind": "anthony",
+   "color": "9aa1a8",
+   "lines": [
+    "我的鼻子很長，但我只聞得到甜點。",
+    "可以坐靠窗一點嗎？我的耳朵想曬太陽。",
+    "圓圓是我的表妹，大概吧。"
+   ]
+  },
+  {
+   "id": "mimi",
+   "name": "咪咪熊",
+   "kind": "mimi",
+   "color": "c98f5c",
+   "lines": [
+    "今天的蝴蝶結是新的喔！",
+    "蜂蜜……有沒有加蜂蜜的甜點？",
+    "我可以再坐一下下嗎？"
+   ]
+  }
+ ]
 }

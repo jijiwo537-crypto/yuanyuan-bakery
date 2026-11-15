@@ -5,7 +5,11 @@ extends SubViewport
 ## Each icon is an AtlasTexture region of this single render target.
 
 const CELL = 192
-const NAMES = ["pudding","strawberry","matcha","coin","star","gift","heart","coin_still","star_still"]
+const EXTRAS = ["coin","star","gift","heart","coin_still","star_still"]
+const COLS = 8
+## Recipe ids first (one cell per recipe), then the HUD icons.
+static var NAMES: Array = []
+static var recipe_count = 0
 static var instance: IconStudio
 var spinners: Array[Node3D] = []
 var textures := {}
@@ -17,11 +21,16 @@ static func tex(name: String) -> Texture2D:
 	return instance.textures.get(name)
 
 static func recipe(index: int) -> Texture2D:
-	return tex(NAMES[clampi(index,0,2)])
+	return tex(NAMES[clampi(index,0,recipe_count-1)])
 
 func build(world: BakeryWorld) -> void:
 	instance = self
-	size = Vector2i(CELL*NAMES.size(),CELL)
+	NAMES = []
+	for r in JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json")).recipes: NAMES.append(str(r.id))
+	recipe_count = NAMES.size()
+	NAMES.append_array(EXTRAS)
+	var rows = int(ceil(float(NAMES.size())/COLS))
+	size = Vector2i(CELL*COLS,CELL*rows)
 	transparent_bg = true
 	own_world_3d = true
 	msaa_3d = Viewport.MSAA_4X
@@ -45,29 +54,33 @@ func build(world: BakeryWorld) -> void:
 	root.add_child(light)
 	var camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 1.0
+	camera.size = float(rows)
 	camera.rotation_degrees.x = -18
 	camera.position = Vector3(0,0.5+sin(deg_to_rad(18))*4.0,cos(deg_to_rad(18))*4.0)
 	root.add_child(camera)
 	BakeryWorld.InkCamera.install(camera,false,1.15)
 	for i in range(NAMES.size()):
 		var holder = Node3D.new()
-		holder.position = Vector3((i-(NAMES.size()-1)*0.5)*1.0,0.5,0)
+		var col = i%COLS
+		var row = i/COLS
+		var up = Basis(Vector3.RIGHT,deg_to_rad(-18)).y
+		holder.position = Vector3(col-(COLS-1)*0.5,0.5,0)+up*((rows-1)*0.5-row)
 		root.add_child(holder)
 		var spin = Node3D.new()
 		holder.add_child(spin)
 		spinners.append(spin)
+		if i < recipe_count:
+			var tall = i >= 3
+			var d = world.dessert(spin,Vector3(0,-0.36 if tall else -0.3,0),i,0.84 if tall else 0.98)
+			d.rotation.y = 0.5
 		match NAMES[i]:
-			"pudding","strawberry","matcha":
-				var d = world.dessert(spin,Vector3(0,-0.3,0),i,0.98)
-				d.rotation.y = 0.5
 			"coin","coin_still": make_coin(world,spin)
 			"star","star_still": make_star(world,spin)
 			"gift": make_gift(world,spin)
 			"heart": make_heart(world,spin)
 		var atlas = AtlasTexture.new()
 		atlas.atlas = get_texture()
-		atlas.region = Rect2(i*CELL,0,CELL,CELL)
+		atlas.region = Rect2((i%COLS)*CELL,(i/COLS)*CELL,CELL,CELL)
 		textures[NAMES[i]] = atlas
 
 ## Gold coin: reeded edge, raised rim, recessed field and an embossed "$".

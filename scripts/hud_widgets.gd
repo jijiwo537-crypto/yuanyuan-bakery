@@ -23,6 +23,7 @@ class Card extends Panel:
 	var radius = 18.0
 	func _init() -> void:
 		add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+		mouse_filter = Control.MOUSE_FILTER_PASS
 	func _draw() -> void:
 		var r = Rect2(Vector2.ZERO,size)
 		draw_style_box(UIKit.box(Color(0.42,0.27,0.18,0.30),radius+2),Rect2(Vector2(-2,-2),size+Vector2(4,7)))
@@ -353,45 +354,36 @@ class DayClock extends Control:
 		t += delta
 		queue_redraw()
 	func _draw() -> void:
-		var w = 250.0
 		var rush = running and left <= 20.0
 		var face = Color("3e8278") if not rush else Color("e2566f").lerp(Color("f590a0"),0.5+0.5*sin(t*10))
-		var s = 1.0+(0.04*sin(t*10) if rush else 0.0)
-		var plate = Rect2(Vector2(-w*0.5,-34),Vector2(w,68))
-		draw_set_transform(Vector2(size.x*0.5,46),0,Vector2.ONE*s)
-		UIKit.candy(self,plate,22,face,face.darkened(0.35),5,3,0.8)
+		var rect = Rect2(Vector2(10,4),Vector2(size.x-20,size.y-14))
+		UIKit.candy(self,rect,18,face,face.darkened(0.35),5,3,0.7)
 		var f = UIKit.bold()
 		var label = "DAY %d" % day
-		if holiday:
-			var tag = Rect2(Vector2(-w*0.5+8,-58),Vector2(64,26))
-			draw_style_box(UIKit.box(UIKit.COCOA,15),tag.grow(2.5))
-			draw_style_box(UIKit.box(Color("f590a0"),13),tag)
-			draw_string(f,tag.position+Vector2(14,20),"假日",HORIZONTAL_ALIGNMENT_LEFT,-1,16,UIKit.WHITE)
-		draw_string_outline(f,Vector2(-w*0.5+20,6),label,HORIZONTAL_ALIGNMENT_LEFT,-1,24,7,UIKit.COCOA)
-		draw_string(f,Vector2(-w*0.5+20,6),label,HORIZONTAL_ALIGNMENT_LEFT,-1,24,UIKit.WHITE)
+		var lp = rect.position+Vector2(18,rect.size.y*0.5+4)
+		draw_string_outline(f,lp,label,HORIZONTAL_ALIGNMENT_LEFT,-1,22,7,UIKit.COCOA)
+		draw_string(f,lp,label,HORIZONTAL_ALIGNMENT_LEFT,-1,22,UIKit.WHITE)
+		var x = lp.x+f.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+10
+		for tag in (["假日"] if holiday else [])+(["尖峰 ×1.5"] if rush else []):
+			var tw = f.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+18
+			var tr = Rect2(Vector2(x,rect.position.y+rect.size.y*0.5-12),Vector2(tw,24))
+			draw_style_box(UIKit.box(UIKit.COCOA,14),tr.grow(2))
+			draw_style_box(UIKit.box(Color("f590a0") if tag == "假日" else Color("f8c85e"),12),tr)
+			draw_string(f,tr.position+Vector2(9,18),tag,HORIZONTAL_ALIGNMENT_LEFT,-1,14,UIKit.WHITE if tag == "假日" else UIKit.TEXT)
+			x += tw+8
 		var secs = ("%d:%02d" % [int(ceil(left))/60,int(ceil(left))%60]) if running else ("準備中" if left > 0 else "打烊")
-		var fs = 34 if running else 22
+		var fs = 26 if running else 18
 		var ss = f.get_string_size(secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs)
-		var sp = Vector2(w*0.5-20-ss.x,10)
-		draw_string_outline(f,sp,secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,8,UIKit.COCOA)
+		var sp = Vector2(rect.end.x-16-ss.x,rect.position.y+rect.size.y*0.5+fs*0.32-3)
+		draw_string_outline(f,sp,secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,7,UIKit.COCOA)
 		draw_string(f,sp,secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color("fff4d0") if not rush else UIKit.WHITE)
-		# Sun track.
+		# Sun track along the bottom edge of the plate.
 		var k = clampf(1.0-left/total,0,1)
-		var track = Rect2(Vector2(-w*0.5+22,20),Vector2(w-44,6))
-		draw_style_box(UIKit.box(Color(0,0,0,0.25),3),track)
-		draw_style_box(UIKit.box(Color("ffd76a").lerp(Color("ff9a5c"),k),3),Rect2(track.position,Vector2(track.size.x*k,6)))
-		var body = track.position+Vector2(track.size.x*k,3)
-		if k > 0.85: UIKit.inked_circle(self,body,8,Color("fff6d8"),2)
-		else:
-			draw_circle(body,12+2*sin(t*4),Color(1,0.85,0.4,0.35))
-			UIKit.inked_circle(self,body,8,Color("ffd76a").lerp(Color("ff9a5c"),k),2)
-		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-		if rush:
-			var r = "尖峰時段 ×1.5"
-			var rs = f.get_string_size(r,HORIZONTAL_ALIGNMENT_LEFT,-1,18)
-			var rp = Vector2((size.x-rs.x)*0.5,size.y-2)
-			draw_string_outline(f,rp,r,HORIZONTAL_ALIGNMENT_LEFT,-1,18,6,UIKit.COCOA)
-			draw_string(f,rp,r,HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color.from_hsv(fposmod(t,1.0),0.5,1.0))
+		var track = Rect2(Vector2(rect.position.x+18,rect.end.y-9),Vector2(rect.size.x-36,4))
+		draw_style_box(UIKit.box(Color(0,0,0,0.25),2),track)
+		draw_style_box(UIKit.box(Color("ffd76a").lerp(Color("ff9a5c"),k),2),Rect2(track.position,Vector2(track.size.x*k,4)))
+		var body = track.position+Vector2(track.size.x*k,2)
+		UIKit.inked_circle(self,body,6,Color("fff6d8") if k > 0.85 else Color("ffd76a").lerp(Color("ff9a5c"),k),2)
 
 
 ## Today's earnings against the one, two and three star goals.

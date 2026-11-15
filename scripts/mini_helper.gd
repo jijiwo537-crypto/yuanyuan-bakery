@@ -13,6 +13,8 @@ var busy_timer = 0.0
 var carry: Node3D
 var speed = 1.7
 var current = ""
+var wander_wait = randf_range(1.0,3.0)
+const WANDER = [Vector3(-3.0,0.12,-2.6),Vector3(-0.5,0.12,-2.7),Vector3(2.0,0.12,-2.6),Vector3(4.5,0.12,-2.4),Vector3(-1.0,0.12,0.6),Vector3(1.6,0.12,0.7),Vector3(-4.0,0.12,0.5),Vector3(3.8,0.12,2.6),Vector3(-2.6,0.12,3.3),Vector3(0.6,0.12,3.2)]
 
 func setup(w: BakeryWorld, index: int) -> void:
 	world = w
@@ -55,7 +57,13 @@ func _process(delta: float) -> void:
 		if not job.is_empty() and job.get("moving",false):
 			job.moving = false
 			arrived.emit(self)
-		elif job.is_empty(): play("idle")
+		elif job.is_empty():
+			# Nothing to do: potter about the shop instead of standing still.
+			play("idle")
+			wander_wait -= delta
+			if wander_wait <= 0:
+				wander_wait = randf_range(2.0,5.0)
+				go(WANDER.pick_random()+Vector3(randf_range(-0.4,0.4),0,randf_range(-0.4,0.4)))
 		return
 	var goal: Vector3 = route[0]
 	var dir = goal-position

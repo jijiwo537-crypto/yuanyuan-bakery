@@ -118,10 +118,13 @@ func leave(path_out: Array) -> void:
 func celebrate() -> void:
 	happy = 1.0
 
-func start_eating(recipe: int) -> void:
+## stay = true: this guest will order again once the dessert is finished.
+func start_eating(recipe: int, stay: bool = false) -> void:
 	set_meta("seated",false)
-	for child in get_children():
-		if child is StaticBody3D: child.queue_free()
+	set_meta("stay",stay)
+	if not stay:
+		for child in get_children():
+			if child is StaticBody3D: child.queue_free()
 	state = "eating"
 	meal_time = 0.0
 	if not chair.is_empty():
@@ -201,7 +204,12 @@ func _process(delta: float) -> void:
 			if meal_time >= MEAL_LENGTH:
 				if is_instance_valid(meal): meal.queue_free()
 				state = "seated"
-				done_eating.emit(self)
+				if get_meta("stay",false):
+					set_meta("stay",false)
+					set_meta("seated",true)
+					celebrate()
+				else:
+					done_eating.emit(self)
 		"untuck":
 			timer += delta
 			var k = smooth(timer/0.35)

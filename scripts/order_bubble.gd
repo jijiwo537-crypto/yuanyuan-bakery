@@ -23,6 +23,10 @@ func _ready() -> void:
 	mouse_entered.connect(func(): hover = 1.0)
 	mouse_exited.connect(func(): hover = 0.0)
 
+## The hit area reaches a little beyond the bubble so it is easy to tap.
+func _has_point(point: Vector2) -> bool:
+	return point.distance_to(C) < 58.0
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		press = 1.0
