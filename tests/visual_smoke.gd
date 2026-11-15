@@ -31,8 +31,10 @@ func run() -> void:
 	await capture("gacha")
 	game.state.data.pity_prism = 199
 	game.draw_prize()
-	await create_timer(3.2).timeout
-	if game.active_tab != "prism" or game.reveal_locked:
+	for i in range(120):
+		await create_timer(0.2).timeout
+		if not game.reveal_locked: break
+	if game.active_tab != "gacha" or game.reveal_locked or game.gacha.final_tier != 4:
 		printerr("FAIL prism award did not remain on screen: ",game.active_tab)
 		quit(1)
 		return

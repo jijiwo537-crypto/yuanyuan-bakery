@@ -174,7 +174,7 @@ func upgrade(kind: String) -> String:
 	return ""
 
 func minimum_rarity() -> int:
-	if data.pity_prism >= 199: return 5
+	if data.pity_prism >= 199: return 4
 	if data.pity_legend >= 79: return 3
 	if data.pity_epic >= 29: return 2
 	return 0
@@ -200,7 +200,7 @@ func draw() -> Dictionary:
 	data.draws += 1
 	data.pity_epic = 0 if rarity >= 2 else data.pity_epic + 1
 	data.pity_legend = 0 if rarity >= 3 else data.pity_legend + 1
-	data.pity_prism = 0 if rarity >= 5 else data.pity_prism + 1
+	data.pity_prism = 0 if rarity >= 4 else data.pity_prism + 1
 	item["duplicate"] = old > 0
 	if old > 0: data.stars += 1
 	data.history.push_front({"id":item.id,"rarity":rarity,"time":int(Time.get_unix_time_from_system())})

@@ -565,7 +565,7 @@ func make_collectible(parent: Node3D, item: Dictionary) -> Node3D:
 	var root = Node3D.new()
 	parent.add_child(root)
 	var rarity = int(item.rarity)
-	var palette = ["ead4b3","96c5ce","bcabd0","e3bd68","e9a3bc","bce8dc"]
+	var palette = ["efe8dc","8cc8f5","c39af2","f2c35a","f4a9d3"]
 	var color: String = palette[rarity]
 	if item.id == "rainbow":
 		preload("res://scripts/prism_cake.gd").build(self,root)
@@ -613,11 +613,11 @@ func make_collectible(parent: Node3D, item: Dictionary) -> Node3D:
 			var a = i*TAU/5.0
 			var mote = ball(root,Vector3(cos(a)*0.5,0.6+i*0.08,sin(a)*0.5),Vector3.ONE*0.07,"fff0bd")
 			mote.set_meta("spark",true)
-	if rarity >= 4:
+	if rarity >= 3:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = preload("res://shaders/prism.gdshader")
 		shader_mat.set_shader_parameter("tint",Color(color))
-		shader_mat.set_shader_parameter("strength",1.0 if rarity == 5 else 0.45)
+		shader_mat.set_shader_parameter("strength",1.0 if rarity == 4 else 0.45)
 		main_mesh.material_override = shader_mat
 		var halo2 = ring(root,Vector3(0,0.45,0),0.65,"e3c5df")
 		halo2.rotation_degrees.z = 65

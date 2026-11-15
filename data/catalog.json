@@ -5,12 +5,11 @@
     {"id":"matcha","name":"抹茶雲朵塔","short":"抹茶塔","cost":9,"price":64,"seconds":10,"level":4,"color":"9daf83"}
   ],
   "rarities": [
-    {"name":"日常","tag":"C","weight":60,"color":"b5a28c"},
-    {"name":"珍藏","tag":"R","weight":25,"color":"7cb9c9"},
-    {"name":"夢幻","tag":"SR","weight":10,"color":"b09bcb"},
-    {"name":"傳說","tag":"SSR","weight":4,"color":"e3b55e"},
-    {"name":"星耀","tag":"UR","weight":0.9,"color":"ec91b1"},
-    {"name":"虹光","tag":"PRISM","weight":0.1,"color":"9ce0d4"}
+    {"name":"日常","tag":"白","weight":62,"color":"e9e4da"},
+    {"name":"珍藏","tag":"藍","weight":25,"color":"5fb4ff"},
+    {"name":"夢幻","tag":"紫","weight":9,"color":"b26bff"},
+    {"name":"傳說","tag":"金","weight":3.9,"color":"ffc93c"},
+    {"name":"虹光","tag":"彩虹","weight":0.1,"color":"ff7fcf"}
   ],
   "collectibles": [
     {"id":"daisy","name":"小雛菊花瓶","rarity":0,"description":"把平凡的一天，插上一朵花。"},
@@ -21,8 +20,8 @@
     {"id":"mushroom","name":"夢遊蘑菇燈","rarity":2,"description":"為晚歸的小客人留一盞燈。"},
     {"id":"crown","name":"蜂蜜小皇冠","rarity":3,"description":"獻給讓每一天都甜甜的你。"},
     {"id":"sun","name":"晨曦流金塔","rarity":3,"description":"金色光環隨著時間緩緩轉動。"},
-    {"id":"star","name":"星河許願瓶","rarity":4,"description":"流星與花瓣，在玻璃裡相遇。"},
-    {"id":"rainbow","name":"永恆虹光蛋糕","rarity":5,"description":"折射彩虹的糖霜，永不融化的心意。"}
+    {"id":"star","name":"星河許願瓶","rarity":3,"description":"流星與花瓣，在玻璃裡相遇。"},
+    {"id":"rainbow","name":"永恆虹光蛋糕","rarity":4,"description":"折射彩虹的糖霜，永不融化的心意。"}
   ],
   "characters": [
     {"id":"riceball","name":"飯糰","kind":"riceball","color":"edf5fa","lines":["窗邊這張桌子，剛好放得下我的長尾巴。","我想要一個圓滾滾的布丁。","今天枝頭的風，有奶油香！"]},

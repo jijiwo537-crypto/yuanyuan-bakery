@@ -58,6 +58,8 @@ var day_clock: HUD.DayClock
 var goal_bar: HUD.GoalBar
 var flash: ColorRect
 var day_running = false
+var gacha: GachaShow
+var gacha_ui: Control
 var day_time = 0.0
 const DAY_LENGTH = 60.0
 var day_stats = {}
@@ -750,122 +752,81 @@ func create_prize_view(parent: Node, rect: Rect2, item: Dictionary) -> void:
 
 func show_gacha() -> void:
 	active_tab = "gacha"
-	var p = new_sheet("甜甜收藏扭蛋","用甜星，收集藏在日常裡的小小驚喜。",740,720,true)
-	var glow = ColorRect.new()
-	glow.position = Vector2(110,70)
-	glow.size = Vector2(500,380)
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var rays = ShaderMaterial.new()
-	rays.shader = preload("res://shaders/reward_rays.gdshader")
-	rays.set_shader_parameter("rarity_color",Color("f8c85e"))
-	rays.set_shader_parameter("prism",0.6)
-	rays.set_shader_parameter("power",0.55)
-	glow.material = rays
-	p.add_child(glow)
-	create_prize_view(p,Rect2(115,80,490,360),{"id":"rainbow","rarity":5})
-	label(p,"一朵花、一束光，或是一整片彩虹。",Rect2(25,446,670,37),22,INK,HORIZONTAL_ALIGNMENT_CENTER,0,true)
-	chip(p,Rect2(270,492,180,34),"擁有 %d 顆" % state.data.stars,"star")
-	label(p,"每完成 3 份訂單獲得 1 顆甜星",Rect2(25,530,670,28),15,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
-	var b = button(p,"轉一顆幸運  {star}3",Rect2(140,570,440,76),draw_prize,"strawberry",27)
-	b.breathe = state.data.motion and state.data.stars >= 3
-	b.disabled = state.data.stars < 3
-	button(p,"機率與保底",Rect2(110,668,230,42),show_rates,"paper",17,true)
-	button(p,"預覽虹光演出",Rect2(380,668,230,42),func(): show_prism(state.catalog.collectibles.back(),true),"paper",17,true)
-
-func draw_prize() -> void:
-	if reveal_locked: return
-	var item = state.draw()
-	if item.is_empty(): toast("甜星不足，完成訂單或領取每日禮物吧"); return
-	refresh()
-	if int(item.rarity) == 5:
-		show_prism(item,false)
-		return
-	var rarity = state.catalog.rarities[int(item.rarity)]
-	var p = new_sheet("一點點期待……","圓圓正在為你打開這份心意。",740,720,true)
-	reveal_locked = true
-	feedback.play("draw")
-	var glow = ColorRect.new()
-	glow.position = Vector2(20,50)
-	glow.size = Vector2(680,470)
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var rays = ShaderMaterial.new()
-	rays.shader = preload("res://shaders/reward_rays.gdshader")
-	rays.set_shader_parameter("rarity_color",Color(rarity.color))
-	rays.set_shader_parameter("prism",1.0 if int(item.rarity) == 5 else 0.0)
-	glow.material = rays
-	p.add_child(glow)
-	create_prize_view(p,Rect2(85,70,550,370),item)
-	reveal_item.scale = Vector3.ONE*0.03
-	var duration = 0.4 if not state.data.motion else 1.5+int(item.rarity)*0.17
-	var tw = reveal_item.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(reveal_item,"scale",Vector3.ONE,duration)
-	if state.data.motion:
-		prize_camera.size = 2.6
-		prize_camera.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT).tween_property(prize_camera,"size",1.72,duration)
-	feedback.anticipation(duration)
-	await get_tree().create_timer(duration).timeout
-	if not is_instance_valid(p): reveal_locked = false; return
-	reveal_locked = false
-	var glow_tween = glow.create_tween()
-	glow_tween.tween_method(func(v): rays.set_shader_parameter("power",v),0.0,1.0+int(item.rarity)*0.1,0.18)
-	if int(item.rarity) >= 2 and state.data.motion:
-		var shake = prize_camera.create_tween()
-		for i in range(8): shake.tween_property(prize_camera,"h_offset",sin(i*8.2)*0.018*int(item.rarity)*(1.0-i/8.0),0.035)
-		shake.tween_property(prize_camera,"h_offset",0.0,0.05)
-	sheet_title.text = "%s · %s" % [rarity.tag,rarity.name]
-	sheet_title.color = Color(rarity.color)
-	var rw = UIKit.bold().get_string_size(sheet_title.text,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x+130
-	sheet_title.size.x = rw
-	sheet_title.position.x = (720-rw)*0.5
-	sheet_title.queue_redraw()
-	UIKit.punch(sheet_title,0.25,0.5)
-	sheet_sub.text = "已放上小店展示台。" + (" 重複收藏返還 1 顆甜星。" if item.duplicate else " 新的相遇！")
-	var name_label = label(p,item.name,Rect2(25,452,670,56),36,Color(rarity.color),HORIZONTAL_ALIGNMENT_CENTER,10)
-	UIKit.pop_in(name_label,0.05,0.5)
-	label(p,item.description,Rect2(25,512,670,40),19,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
-	var keep = button(p,"好好珍藏  {heart}",Rect2(140,590,440,74),show_gacha,"strawberry",26)
-	UIKit.pop_in(keep,0.2,0.6)
-	feedback.play("rare" if item.rarity >= 2 else "coin")
-	fx.burst(Vector2(800,420),Color(rarity.color),35+int(item.rarity)*18)
-
-func show_prism(item: Dictionary, preview: bool) -> void:
-	active_tab = "prism"
 	var p = new_sheet("","",900,1600,true)
 	p.framed = false
 	for control in p.get_children(): control.hide()
-	var curtain := ColorRect.new()
-	curtain.size = Vector2(1600,900)
-	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://shaders/prism_theatre.gdshader")
-	material.set_shader_parameter("motion",float(state.data.motion))
-	curtain.material = material
-	p.add_child(curtain)
-	create_prize_view(p,Rect2(425,82,750,548),item)
-	prize_camera.look_at(Vector3(0,.52,0))
-	prize_camera.size = 2.65 if state.data.motion else 1.6
+	gacha = GachaShow.new()
+	p.add_child(gacha)
+	gacha.setup(self,world,feedback,state.data.motion)
+	gacha.finished.connect(gacha_result)
+	gacha_ui = Control.new()
+	gacha_ui.size = Vector2(1600,900)
+	gacha_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(gacha_ui)
+	var title = HUD.Ribbon.new()
+	title.text = "甜甜扭蛋機"
+	title.font_px = 32
+	title.size = Vector2(380,62)
+	title.position = Vector2(610,26)
+	gacha_ui.add_child(title)
+	chip(gacha_ui,Rect2(700,104,200,40),"擁有 %d 顆" % state.data.stars,"star")
+	var b = button(gacha_ui,"轉一顆幸運  {star}3",Rect2(560,700,480,90),draw_prize,"strawberry",30)
+	b.breathe = state.data.motion and state.data.stars >= 3
+	b.disabled = state.data.stars < 3
+	button(gacha_ui,"機率與保底",Rect2(560,808,220,48),show_rates,"paper",18,true)
+	button(gacha_ui,"預覽虹光演出",Rect2(820,808,220,48),func(): play_gacha(state.catalog.collectibles.back(),true),"paper",18,true)
+	var close = button(gacha_ui,"",Rect2(1480,30,64,66),close_sheet,"strawberry")
+	close.radius = 30
+	var cross = BakeryIcon.new()
+	cross.kind = "close"
+	cross.position = Vector2(10,6)
+	cross.size = Vector2(44,44)
+	close.add_child(cross)
+
+func draw_prize() -> void:
+	if reveal_locked: return
+	if state.data.stars < 3: toast("甜星不足，完成訂單或領取每日禮物吧"); return
+	if active_tab != "gacha" or not is_instance_valid(gacha): show_gacha()
+	var item = state.draw()
+	if item.is_empty(): return
+	refresh()
+	play_gacha(item,false)
+
+func play_gacha(item: Dictionary, preview: bool) -> void:
+	if active_tab != "gacha" or not is_instance_valid(gacha): show_gacha()
 	reveal_locked = true
-	if state.data.motion:
-		var push = prize_camera.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-		push.tween_property(prize_camera,"size",1.58,1.13)
-		reveal_item.scale = Vector3.ONE*.55
-		reveal_item.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(reveal_item,"scale",Vector3.ONE,1.0)
-	feedback.anticipation(1.12 if state.data.motion else .3)
-	await get_tree().create_timer(1.12 if state.data.motion else .3).timeout
-	if not is_instance_valid(p): reveal_locked=false; return
-	reveal_locked=false
-	var beat=p.create_tween()
-	beat.tween_method(func(v): material.set_shader_parameter("beat",v),0.,1.,.27)
-	float_label(p,"✦     P R I S M     ✦",Rect2(420,537,760,46),31,Color("ffcf73"))
-	var title_label = float_label(p,item.name,Rect2(300,591,1000,98),65,Color("fff2d2"))
-	UIKit.pop_in(title_label,0.0,0.4)
-	var caption="虹光演出預覽" if preview else ("已收藏 · 重複獎勵 1 甜星" if item.get("duplicate",false) else "已收藏 · 小店展示中")
-	float_label(p,caption,Rect2(430,706,740,38),21,Color("ffe0af"))
-	var take = button(p,"返回扭蛋" if preview else "收下虹光",Rect2(640,772,320,68),show_gacha,"honey",25)
-	take.breathe = state.data.motion
-	UIKit.pop_in(take,0.25,0.6)
-	feedback.play("rare")
-	if state.data.motion: fx.burst(Vector2(800,425),Color("ffdfa0"),72)
+	gacha_ui.hide()
+	gacha.set_meta("preview",preview)
+	gacha.play(item,preview)
+
+func gacha_result() -> void:
+	reveal_locked = false
+	var item = gacha.item
+	var tier = clampi(int(item.rarity),0,4)
+	var r = state.catalog.rarities[tier]
+	var box = Control.new()
+	box.size = Vector2(1600,900)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gacha.get_parent().add_child(box)
+	var tag = HUD.Ribbon.new()
+	tag.text = "%s · %s" % [r.tag,r.name]
+	tag.color = Color(r.color) if tier < 4 else Color("ff8fd0")
+	tag.font_px = 30
+	tag.size = Vector2(360,60)
+	tag.position = Vector2(620,24)
+	box.add_child(tag)
+	UIKit.pop_in(tag,0.0,0.3)
+	var name_label = float_label(box,item.name,Rect2(300,592,1000,80),56,Color(r.color) if tier < 4 else Color("fff2d2"))
+	UIKit.pop_in(name_label,0.05,0.4)
+	var preview = gacha.get_meta("preview",false)
+	var caption = "虹光演出預覽" if preview else (item.description+("  ·  重複收藏返還 1 顆甜星" if item.get("duplicate",false) else "  ·  新的相遇！"))
+	float_label(box,caption,Rect2(300,668,1000,40),21,Color("ffe9c9"))
+	var keep = button(box,"返回扭蛋" if preview else "好好珍藏  {heart}",Rect2(580,728,440,80),show_gacha,"honey" if tier >= 3 else "strawberry",28)
+	keep.breathe = state.data.motion
+	UIKit.pop_in(keep,0.3,0.6)
+
+func show_prism(item: Dictionary, preview: bool) -> void:
+	play_gacha(item,preview)
 
 func show_rates() -> void:
 	active_tab = "rates"

@@ -70,25 +70,39 @@ func build(world: BakeryWorld) -> void:
 		atlas.region = Rect2(i*CELL,0,CELL,CELL)
 		textures[NAMES[i]] = atlas
 
+## Gold coin: reeded edge, raised rim, recessed field and an embossed "$".
 func make_coin(world: BakeryWorld, spin: Node3D) -> void:
 	var face = Node3D.new()
 	face.rotation_degrees.x = 90
 	spin.add_child(face)
-	world.cylinder(face,Vector3.ZERO,0.37,0.1,"ffc93c").material_override = gloss("ffc93c")
-	var rim = world.ring(face,Vector3(0,0.0,0),0.345,"ffe27a")
-	rim.material_override = gloss("ffe27a")
-	rim.scale = Vector3(1,1.4,1)
-	world.cylinder(face,Vector3(0,0.0,0),0.27,0.115,"f7b52c").material_override = gloss("f7b52c")
+	var body = world.cylinder(face,Vector3.ZERO,0.37,0.11,"ffc93c")
+	body.mesh.radial_segments = 48
+	body.material_override = gloss("f7b52c")
+	for i in range(40):
+		var a = TAU*i/40.0
+		var ridge = world.box(face,Vector3(cos(a)*0.372,0,sin(a)*0.372),Vector3(0.018,0.1,0.03),"e09a1c")
+		ridge.rotation.y = -a
+		ridge.material_override = gloss("e8a01f")
+	var rim = world.ring(face,Vector3.ZERO,0.33,"ffe27a")
+	rim.mesh.ring_segments = 10
+	rim.mesh.rings = 48
+	rim.scale = Vector3(1,1.75,1)
+	rim.material_override = gloss("ffe48a")
+	var field = world.cylinder(face,Vector3.ZERO,0.29,0.096,"ffd35c")
+	field.mesh.radial_segments = 48
+	field.material_override = gloss("ffcf4d")
 	for side in [1,-1]:
-		var mark = Label3D.new()
-		mark.text = "圓"
-		mark.font = UIKit.bold()
-		mark.font_size = 96
-		mark.pixel_size = 0.0036
-		mark.modulate = Color("a8620f")
-		mark.outline_size = 0
-		mark.double_sided = false
-		mark.position = Vector3(0,0,0.062*side)
+		var mark = MeshInstance3D.new()
+		var text = TextMesh.new()
+		text.text = "$"
+		text.font = UIKit.bold()
+		text.font_size = 64
+		text.pixel_size = 0.0068
+		text.depth = 0.03
+		text.curve_step = 1.0
+		mark.mesh = text
+		mark.material_override = gloss("fff1a6")
+		mark.position = Vector3(0,0.0,0.06*side)
 		mark.rotation.y = 0.0 if side == 1 else PI
 		spin.add_child(mark)
 
