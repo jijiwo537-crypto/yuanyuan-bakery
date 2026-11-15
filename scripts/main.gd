@@ -24,7 +24,8 @@ var icons: IconStudio
 var job_icon: TextureRect
 var combo_banner: HUD.ComboBanner
 var toast_box: HUD.Toast
-var xp_bar: BakeryMeter
+var xp_bar: HUD.ShopCard
+var shop_card: HUD.ShopCard
 var job_label: Label
 var job_bar: BakeryMeter
 var font = preload("res://assets/fonts/NotoSansTC-Regular.otf")
@@ -284,20 +285,22 @@ func build_ui() -> void:
 	make_recipe_icons()
 	world.warm_up()
 	# HUD stays in the corners. Everything in the shop is directly touchable.
-	var plate = panel(ui,Rect2(70,24,350,78),22,false)
-	hud_left.append(plate)
-	label(plate,"圓圓的甜點店",Rect2(44,5,200,36),23,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	shop_card = HUD.ShopCard.new()
+	shop_card.position = Vector2(20,12)
+	shop_card.size = Vector2(450,226)
+	hud_left.append(shop_card)
+	ui.add_child(shop_card)
 	level_label = Label.new()
-	xp_bar = progress(plate,Rect2(46,44,276,18),GOLD)
+	xp_bar = shop_card
 	level_badge = HUD.LevelBadge.new()
-	level_badge.position = Vector2(12,12)
+	level_badge.position = Vector2(10,4)
 	hud_left.append(level_badge)
-	level_badge.size = Vector2(100,100)
+	level_badge.size = Vector2(104,104)
 	ui.add_child(level_badge)
 	goal_bar = HUD.GoalBar.new()
-	goal_bar.position = Vector2(20,172)
+	goal_bar.position = Vector2(20,164)
 	hud_left.append(goal_bar)
-	goal_bar.size = Vector2(392,58)
+	goal_bar.size = Vector2(450,68)
 	goal_bar.star_reached.connect(func(i): feedback.fanfare(); fx.burst(goal_bar.position+Vector2(150+i*80,30),GOLD,24); fx.float_text(goal_bar.position+Vector2(200,0),"★"+str(i+1),GOLD,34))
 	ui.add_child(goal_bar)
 	coin_pill = HUD.CurrencyPill.new()
@@ -326,8 +329,8 @@ func build_ui() -> void:
 	trophy.radius = 29
 	hud_right.append(trophy)
 	day_clock = HUD.DayClock.new()
-	day_clock.position = Vector2(20,108)
-	day_clock.size = Vector2(402,66)
+	day_clock.position = Vector2(20,92)
+	day_clock.size = Vector2(450,62)
 	hud_left.append(day_clock)
 	ui.add_child(day_clock)
 	combo_banner = HUD.ComboBanner.new()
@@ -395,6 +398,7 @@ func refresh() -> void:
 	coin_pill.set_value(int(state.data.coins))
 	star_pill.set_value(int(state.data.stars))
 	level_badge.set_level(state.level())
+	shop_card.rank = ["初心小店","暖心小店","人氣小店","甜點工坊","幸福名店"][mini(state.level()-1,4)]
 	level_label.text = ["初心小店","暖心小店","人氣小店","甜點工坊","幸福名店"][mini(state.level()-1,4)]
 	var floor_xp = (state.level()-1)*(state.level()-1)*24
 	var span = state.next_xp()-floor_xp
@@ -1290,6 +1294,7 @@ func show_day_start() -> void:
 	day_clock.left = day_length
 	var roll = state.rng.randf()
 	today_weather = "sunny" if roll < 0.6 or int(state.data.day) == 1 else ("rain" if roll < 0.8 else "snow")
+	day_clock.weather = today_weather
 	world.outdoor.set_weather(today_weather)
 	var holiday = state.is_holiday()
 	day_length = 180.0 if holiday else 120.0

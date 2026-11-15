@@ -340,6 +340,95 @@ class ComboBanner extends Control:
 
 ## Day timer: day number, seconds left, and a sun that travels a track
 ## from morning to closing time along the bottom of the plate.
+
+## One stitched paper card behind the top-left HUD: shop name, rank chip and
+## the experience ribbon on top; the day row and goal row sit inside it.
+class ShopCard extends Control:
+	var title = "圓圓的甜點店"
+	var rank = "初心小店"
+	var value = 0.0
+	var caption = ""
+	var shown = 0.0
+	var pulse_t = 0.0
+	var t = 0.0
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func pulse() -> void:
+		pulse_t = 1.0
+	func _process(delta: float) -> void:
+		t += delta
+		pulse_t = maxf(0,pulse_t-delta*1.6)
+		shown = move_toward(shown,value,maxf(absf(value-shown)*delta*5,delta*8))
+		queue_redraw()
+	func _draw() -> void:
+		var r = Rect2(Vector2(6,6),size-Vector2(12,12))
+		UIKit.soft_shadow(self,r,24,0.9,7)
+		draw_style_box(UIKit.box(UIKit.COCOA,26),r.grow(3.5))
+		draw_style_box(UIKit.box(Color("fff3df"),23),r)
+		# Strawberry header band with a scalloped lower edge.
+		var head = Rect2(r.position,Vector2(r.size.x,74))
+		var band = UIKit.box(Color("f7a3b5"),23)
+		band.corner_radius_bottom_left = 0
+		band.corner_radius_bottom_right = 0
+		draw_style_box(band,head)
+		draw_style_box(UIKit.box(Color(1,1,1,0.22),14),Rect2(head.position+Vector2(96,6),Vector2(head.size.x-110,16)))
+		var sc = PackedVector2Array()
+		var n = 22
+		for i in range(n+1):
+			var x = head.position.x+head.size.x*float(i)/n
+			sc.append(Vector2(x,head.end.y))
+		for i in range(n):
+			var a = sc[i]
+			var b = sc[i+1]
+			var mid = (a+b)*0.5
+			var arc = PackedVector2Array([a])
+			for k in range(1,8):
+				var ang = PI*float(k)/8.0
+				arc.append(mid+Vector2(-cos(ang)*(b.x-a.x)*0.5,sin(ang)*6.0))
+			arc.append(b)
+			draw_colored_polygon(arc,Color("f7a3b5"))
+		# Stitching all round.
+		UIKit.dashed_round_rect(self,r.grow(-7),17,Color(UIKit.COCOA,0.28),7,5,1.6)
+		# Section divider between day row and goal row.
+		var y = r.position.y+138
+		var x = r.position.x+22
+		while x < r.end.x-22:
+			draw_circle(Vector2(x,y),1.6,Color(UIKit.COCOA,0.25))
+			x += 9
+		var f = UIKit.bold()
+		var tp = r.position+Vector2(98,36)
+		draw_string_outline(f,tp,title,HORIZONTAL_ALIGNMENT_LEFT,-1,24,8,UIKit.COCOA)
+		draw_string(f,tp,title,HORIZONTAL_ALIGNMENT_LEFT,-1,24,UIKit.WHITE)
+		# Rank chip.
+		var cw = f.get_string_size(rank,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+22
+		var chip = Rect2(Vector2(r.end.x-16-cw,r.position.y+16),Vector2(cw,26))
+		draw_style_box(UIKit.box(UIKit.COCOA,13),chip.grow(2))
+		draw_style_box(UIKit.box(Color("fff3df"),12),chip)
+		draw_string(f,chip.position+Vector2(11,19),rank,HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("c0566e"))
+		# Experience ribbon: candy stripes that drift, sparkle at the tip.
+		var bar = Rect2(r.position+Vector2(100,50),Vector2(r.size.x-118,18))
+		draw_style_box(UIKit.box(UIKit.COCOA,10),bar.grow(2.5))
+		draw_style_box(UIKit.box(Color("7a4d40"),8),bar)
+		var k = clampf(shown/100.0,0,1)
+		if k > 0.0:
+			var fill = Rect2(bar.position,Vector2(maxf(16,bar.size.x*k),bar.size.y))
+			draw_style_box(UIKit.box(Color("ffcf5c").lerp(Color("fff1a8"),pulse_t),8),fill)
+			var stripe = fposmod(t*14.0,14.0)
+			var sx = fill.position.x-14+stripe
+			while sx < fill.end.x-4:
+				var a = Vector2(maxf(sx,fill.position.x+3),fill.end.y-3)
+				var b = Vector2(minf(sx+8,fill.end.x-3),fill.position.y+3)
+				if b.x > a.x: draw_line(a,b,Color(1,1,1,0.28),4)
+				sx += 14
+			draw_style_box(UIKit.box(Color(1,1,1,0.45),5),Rect2(fill.position+Vector2(5,3),Vector2(fill.size.x-10,4)))
+			var tip = Vector2(fill.end.x-4,fill.get_center().y)
+			draw_colored_polygon(UIKit.star_points(tip,7+2*sin(t*5),2.5,4),Color(1,1,1,0.9))
+		var cap = caption+" EXP"
+		var cs = f.get_string_size(cap,HORIZONTAL_ALIGNMENT_LEFT,-1,13)
+		var cp = bar.get_center()+Vector2(-cs.x*0.5,5)
+		draw_string_outline(f,cp,cap,HORIZONTAL_ALIGNMENT_LEFT,-1,13,4,UIKit.COCOA)
+		draw_string(f,cp,cap,HORIZONTAL_ALIGNMENT_LEFT,-1,13,UIKit.WHITE)
+
 class DayClock extends Control:
 	var holiday = false
 	var day = 1
@@ -355,35 +444,76 @@ class DayClock extends Control:
 		queue_redraw()
 	func _draw() -> void:
 		var rush = running and left <= 20.0
-		var face = Color("3e8278") if not rush else Color("e2566f").lerp(Color("f590a0"),0.5+0.5*sin(t*10))
-		var rect = Rect2(Vector2(10,4),Vector2(size.x-20,size.y-14))
-		UIKit.candy(self,rect,18,face,face.darkened(0.35),5,3,0.7)
 		var f = UIKit.bold()
+		var cy = size.y*0.42
+		# DAY capsule (teal, turns strawberry and pulses at rush hour).
+		var face = Color("3e8278") if not rush else Color("e2566f").lerp(Color("f590a0"),0.5+0.5*sin(t*10))
 		var label = "DAY %d" % day
-		var lp = rect.position+Vector2(18,rect.size.y*0.5+4)
-		draw_string_outline(f,lp,label,HORIZONTAL_ALIGNMENT_LEFT,-1,22,7,UIKit.COCOA)
-		draw_string(f,lp,label,HORIZONTAL_ALIGNMENT_LEFT,-1,22,UIKit.WHITE)
-		var x = lp.x+f.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+10
+		var lw = f.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x+30
+		var cap = Rect2(Vector2(22,cy-16),Vector2(lw,32))
+		UIKit.candy(self,cap,16,face,face.darkened(0.35),3,2.5,0.5)
+		draw_string_outline(f,cap.position+Vector2(15,23),label,HORIZONTAL_ALIGNMENT_LEFT,-1,19,6,UIKit.COCOA)
+		draw_string(f,cap.position+Vector2(15,23),label,HORIZONTAL_ALIGNMENT_LEFT,-1,19,UIKit.WHITE)
+		var x = cap.end.x+10
+		# Weather glyph.
+		weather_icon(Vector2(x+14,cy),weather)
+		x += 36
 		for tag in (["假日"] if holiday else [])+(["尖峰 ×1.5"] if rush else []):
 			var tw = f.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+18
-			var tr = Rect2(Vector2(x,rect.position.y+rect.size.y*0.5-12),Vector2(tw,24))
+			var tr = Rect2(Vector2(x,cy-12),Vector2(tw,24))
 			draw_style_box(UIKit.box(UIKit.COCOA,14),tr.grow(2))
 			draw_style_box(UIKit.box(Color("f590a0") if tag == "假日" else Color("f8c85e"),12),tr)
 			draw_string(f,tr.position+Vector2(9,18),tag,HORIZONTAL_ALIGNMENT_LEFT,-1,14,UIKit.WHITE if tag == "假日" else UIKit.TEXT)
 			x += tw+8
+		# Clock: little dial plus the time.
 		var secs = ("%d:%02d" % [int(ceil(left))/60,int(ceil(left))%60]) if running else ("準備中" if left > 0 else "打烊")
 		var fs = 26 if running else 18
 		var ss = f.get_string_size(secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs)
-		var sp = Vector2(rect.end.x-16-ss.x,rect.position.y+rect.size.y*0.5+fs*0.32-3)
-		draw_string_outline(f,sp,secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,7,UIKit.COCOA)
-		draw_string(f,sp,secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color("fff4d0") if not rush else UIKit.WHITE)
-		# Sun track along the bottom edge of the plate.
-		var k = clampf(1.0-left/total,0,1)
-		var track = Rect2(Vector2(rect.position.x+18,rect.end.y-9),Vector2(rect.size.x-36,4))
-		draw_style_box(UIKit.box(Color(0,0,0,0.25),2),track)
-		draw_style_box(UIKit.box(Color("ffd76a").lerp(Color("ff9a5c"),k),2),Rect2(track.position,Vector2(track.size.x*k,4)))
-		var body = track.position+Vector2(track.size.x*k,2)
-		UIKit.inked_circle(self,body,6,Color("fff6d8") if k > 0.85 else Color("ffd76a").lerp(Color("ff9a5c"),k),2)
+		var sp = Vector2(size.x-26-ss.x,cy+fs*0.36)
+		var k = clampf(1.0-left/maxf(total,1.0),0,1)
+		var dial = Vector2(sp.x-22,cy)
+		UIKit.inked_circle(self,dial,13,Color("fff6e2"),2.4)
+		if k > 0.0: draw_arc(dial,7.5,-PI/2,-PI/2+TAU*k,24,Color("f7a3b5") if not rush else Color("e2566f"),5,true)
+		draw_line(dial,dial+Vector2(0,-8),UIKit.COCOA,2,true)
+		draw_line(dial,dial+Vector2(sin(t*3.0)*6,-cos(t*3.0)*6) if running else dial+Vector2(6,0),UIKit.COCOA,2,true)
+		var tcol = UIKit.TEXT if not rush else Color("e2566f")
+		draw_string(f,sp,secs,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,tcol)
+		# Sky track: dawn → noon → dusk, the sun (then moon) travels along it.
+		var track = Rect2(Vector2(26,size.y-14),Vector2(size.x-52,7))
+		var steps = 24
+		draw_style_box(UIKit.box(UIKit.COCOA,5),track.grow(2))
+		for i in range(steps):
+			var u = float(i)/steps
+			var col = Color("ffd9a0").lerp(Color("9fd3ea"),smoothstep(0.0,0.35,u)).lerp(Color("ffb27a"),smoothstep(0.6,0.85,u)).lerp(Color("6b6aa8"),smoothstep(0.85,1.0,u))
+			var seg = Rect2(Vector2(track.position.x+track.size.x*u,track.position.y),Vector2(track.size.x/steps+0.6,track.size.y))
+			if u > k: col = col.lerp(Color("d9c8b0"),0.75)
+			draw_rect(seg,col)
+		var body = Vector2(track.position.x+track.size.x*k,track.get_center().y)
+		if k < 0.88:
+			for i in range(8):
+				var ang = TAU*i/8.0+t*0.8
+				draw_line(body+Vector2(cos(ang),sin(ang))*10,body+Vector2(cos(ang),sin(ang))*13,Color("ffb347"),2,true)
+			UIKit.inked_circle(self,body,8,Color("ffd76a").lerp(Color("ff9a5c"),k),2)
+		else:
+			UIKit.inked_circle(self,body,8,Color("fff6d8"),2)
+			draw_circle(body+Vector2(4,-3),6,Color("6b6aa8"))
+
+	func weather_icon(c: Vector2, kind: String) -> void:
+		match kind:
+			"rain":
+				UIKit.inked_circle(self,c+Vector2(-4,-3),7,Color("e8eef4"),2)
+				UIKit.inked_circle(self,c+Vector2(4,-4),8,Color("e8eef4"),2)
+				for i in 3: draw_line(c+Vector2(-6+i*6,6),c+Vector2(-8+i*6,12),Color("6aa7d8"),2.5,true)
+			"snow":
+				for i in 3:
+					var ang = PI*i/3.0
+					draw_line(c-Vector2(cos(ang),sin(ang))*10,c+Vector2(cos(ang),sin(ang))*10,Color("8cc4e8"),2.5,true)
+				draw_circle(c,3,UIKit.WHITE)
+			_:
+				for i in range(8):
+					var ang = TAU*i/8.0+t*0.5
+					draw_line(c+Vector2(cos(ang),sin(ang))*10,c+Vector2(cos(ang),sin(ang))*14,Color("ffb347"),2.5,true)
+				UIKit.inked_circle(self,c,8,Color("ffd76a"),2)
 
 
 ## Today's earnings against the one, two and three star goals.
@@ -413,29 +543,46 @@ class GoalBar extends Control:
 				star_reached.emit(i)
 		queue_redraw()
 	func _draw() -> void:
-		var rect = Rect2(Vector2(10,8),Vector2(size.x-20,size.y-16))
-		UIKit.soft_shadow(self,rect,14,0.7,5)
-		draw_style_box(UIKit.box(UIKit.COCOA,17),rect.grow(3))
-		draw_style_box(UIKit.box(UIKit.CREAM,14),rect)
-		var bar = Rect2(rect.position+Vector2(46,rect.size.y*0.5-7),Vector2(rect.size.x-70,14))
-		draw_style_box(UIKit.box(UIKit.COCOA,9),bar.grow(2.5))
-		draw_style_box(UIKit.box(Color("8a6652"),7),bar)
+		var f = UIKit.bold()
 		var top = float(goals[2])
-		var k = clampf(shown/top,0,1)
-		if k > 0: draw_style_box(UIKit.box(Color("f8c85e"),7),Rect2(bar.position,Vector2(maxf(14,bar.size.x*k),bar.size.y)))
+		var bar = Rect2(Vector2(70,size.y*0.5-12),Vector2(size.x-104,16))
 		var tex = IconStudio.tex("coin_still")
-		if tex: draw_texture_rect(tex,Rect2(rect.position+Vector2(-8,-6),Vector2(56,56)),false)
+		if tex: draw_texture_rect(tex,Rect2(Vector2(14,size.y*0.5-30),Vector2(54,54)),false)
+		draw_style_box(UIKit.box(UIKit.COCOA,10),bar.grow(2.5))
+		draw_style_box(UIKit.box(Color("7a4d40"),8),bar)
+		# Notches at each goal split the bar into stages.
+		var k = clampf(shown/top,0,1)
+		if k > 0:
+			var fill = Rect2(bar.position,Vector2(maxf(16,bar.size.x*k),bar.size.y))
+			var stage = 0
+			for g in goals: if shown >= g: stage += 1
+			var col = [Color("f8c85e"),Color("ffb84d"),Color("ff9a6a"),Color("f590a0")][stage]
+			draw_style_box(UIKit.box(col,8),fill)
+			draw_style_box(UIKit.box(Color(1,1,1,0.45),5),Rect2(fill.position+Vector2(5,3),Vector2(fill.size.x-10,4)))
+			var shine = fposmod(t*0.6,1.6)-0.3
+			if shine > 0 and shine < 1:
+				var sx = fill.position.x+fill.size.x*shine
+				draw_line(Vector2(sx-4,fill.end.y-2),Vector2(sx+4,fill.position.y+2),Color(1,1,1,0.6),5)
+		var txt = "%d" % int(shown)
+		draw_string_outline(f,bar.position+Vector2(9,13),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14,4,UIKit.COCOA)
+		draw_string(f,bar.position+Vector2(9,13),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14,UIKit.WHITE)
 		for i in range(3):
 			var x = bar.position.x+bar.size.x*float(goals[i])/top
-			var p = Vector2(minf(x,bar.end.x-4),bar.get_center().y)
+			var p = Vector2(minf(x,bar.end.x-2),bar.get_center().y)
+			if i < 2: draw_line(Vector2(p.x,bar.position.y+2),Vector2(p.x,bar.end.y-2),Color(UIKit.COCOA,0.5),2)
 			var s = 1.0+0.8*pops[i]
 			var col = Color("f8c85e") if lit[i] else Color("eadcc3")
-			if lit[i]: draw_circle(p,16*s,Color(1,0.9,0.5,0.25+0.15*sin(t*5+i)))
-			UIKit.inked_polygon(self,UIKit.star_points(p,13*s,6*s),col,2.2)
-		var f = UIKit.bold()
-		var txt = "%d" % int(shown)
-		draw_string_outline(f,bar.position+Vector2(8,12),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14,4,UIKit.COCOA)
-		draw_string(f,bar.position+Vector2(8,12),txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14,UIKit.WHITE)
+			if lit[i]:
+				draw_circle(p,17*s,Color(1,0.9,0.5,0.25+0.15*sin(t*5+i)))
+				for j in range(6):
+					var ang = TAU*j/6.0+t*1.2
+					draw_line(p+Vector2(cos(ang),sin(ang))*17*s,p+Vector2(cos(ang),sin(ang))*21*s,Color(1,0.85,0.4,0.7),2,true)
+			UIKit.inked_polygon(self,UIKit.star_points(p,(14 if i == 2 else 12)*s,(6.4 if i == 2 else 5.5)*s),col,2.2)
+			if lit[i]: draw_colored_polygon(UIKit.star_points(p+Vector2(-3,-3),4*s,1.8*s),Color(1,1,1,0.7))
+			var g = "%d" % int(goals[i])
+			var gw = f.get_string_size(g,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+			var gp = Vector2(p.x-gw*0.5,bar.end.y+19)
+			draw_string(f,gp,g,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("c47a1e") if lit[i] else UIKit.TEXT_MUTED)
 
 
 ## Pill toast that springs up from below and drifts away.

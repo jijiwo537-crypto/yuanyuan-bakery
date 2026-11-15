@@ -292,6 +292,8 @@ func avoid(heading: Vector3, delta: float) -> Vector3:
 			# Someone in front: veer right, and the later arrival gives way.
 			push += Vector3(-heading.z,0,heading.x)*(0.9-l)*1.6
 			if l < 0.55 and get_instance_id() > other.get_instance_id(): slow = minf(slow,0.35)
+			# Right behind someone: hang back instead of walking into them.
+			if ahead > 0.6 and l < 0.75: slow = minf(slow,clampf((l-0.35)/0.4,0.0,1.0))
 	# Never wait forever: after a moment the yielding guest squeezes past.
 	if slow < 1.0: stuck_time += delta
 	else: stuck_time = 0.0
