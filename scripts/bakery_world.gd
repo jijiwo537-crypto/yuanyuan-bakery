@@ -758,11 +758,14 @@ func build_upgrade_props() -> void:
 	glow_mat.next_pass = hull_mat
 	# Whisk standing in a mixing bowl.
 	var whisk = Node3D.new()
-	whisk.position = Vector3(1.55,1.36,-0.45)
+	# On the display counter (its top is y = 1.33 and ends at x = 1.26).
+	whisk.position = Vector3(0.98,1.33,-0.42)
 	add_child(whisk)
-	var bowl = cylinder(whisk,Vector3(0,0.09,0),0.2,0.18,"cfe8f3",0.13)
+	# A bowl opens upward: narrow foot, wide rim, batter just below the rim.
+	var bowl = cylinder(whisk,Vector3(0,0.09,0),0.12,0.18,"cfe8f3",0.2)
 	bowl.mesh.radial_segments = 28
-	cylinder(whisk,Vector3(0,0.17,0),0.17,0.02,"fff3d6")
+	cylinder(whisk,Vector3(0,0.012,0),0.13,0.024,"b9d9e8")
+	cylinder(whisk,Vector3(0,0.172,0),0.185,0.02,"fff3d6")
 	var handle = cylinder(whisk,Vector3(0.05,0.42,0),0.025,0.32,"c9a27a")
 	handle.rotation.z = -0.25
 	for i in range(4):
@@ -773,7 +776,7 @@ func build_upgrade_props() -> void:
 	shop_targets["whisk"] = whisk
 	# Piping bag resting on the counter.
 	var bag = Node3D.new()
-	bag.position = Vector3(-1.45,1.36,-0.45)
+	bag.position = Vector3(-1.45,1.33,-0.45)
 	add_child(bag)
 	var cone = cylinder(bag,Vector3(0,0.12,0),0.11,0.42,"f590a0",0.0)
 	cone.rotation.z = PI/2
@@ -785,7 +788,7 @@ func build_upgrade_props() -> void:
 	shop_targets["piping"] = bag
 	# A vase whose bouquet grows with each decor level.
 	decor_root = Node3D.new()
-	decor_root.position = Vector3(-3.5,1.36,-0.45)
+	decor_root.position = Vector3(-3.5,1.33,-0.45)
 	add_child(decor_root)
 	shop_targets["decor"] = decor_root
 	shop_targets["oven"] = oven_node

@@ -27,7 +27,7 @@ var reduced_motion = false
 var glow_layer: Control
 var t = 0.0
 ## XP bar that slides in under the day clock.
-var xp_bar := {"show":0.0,"level":1,"k":0.0,"target":0.0,"pulse":0.0,"pos":Vector2(40,112)}
+var xp_bar := {"show":0.0,"level":1,"k":0.0,"target":0.0,"pulse":0.0,"pos":Vector2(40,112),"gain":0,"badge":0.0}
 var level_banner := {}
 ## Called for every pickup that lands: (icon, index_in_wave, wave_size).
 var on_land: Callable
@@ -48,7 +48,6 @@ func _ready() -> void:
 # ------------------------------------------------------------------ spawners
 func burst(pos: Vector2, color: Color, count: int = 24) -> void:
 	if reduced_motion: count = mini(count,5)
-	count = mini(count,mini(36,maxi(0,128-particles.size())))
 	for i in range(count):
 		var a = randf()*TAU
 		var kind = ["star","heart","sprinkle","dot","sprinkle"][randi()%5]
@@ -62,18 +61,15 @@ func sparkle(pos: Vector2, count: int = 6) -> void:
 
 ## Expanding ring (additive). Two rings, offset in time, read as a real shock.
 func shockwave(pos: Vector2, color: Color, radius: float = 140.0, width: float = 18.0) -> void:
-	if rings.size() >= 10: rings.pop_front()
 	rings.append({"pos":pos,"r":radius,"life":0.45,"max":0.45,"color":color,"w":width})
 	rings.append({"pos":pos,"r":radius*0.65,"life":0.32,"max":0.32,"color":Color(1,1,1),"w":width*0.5,"delay":0.05})
 
 ## Soft radial light flash (additive).
 func flash_glow(pos: Vector2, color: Color, radius: float = 160.0, life: float = 0.4) -> void:
-	if glows.size() >= 12: glows.pop_front()
 	glows.append({"pos":pos,"r":radius,"life":life,"max":life,"color":color})
 
 ## Spinning starburst of light rays behind an important moment.
 func rays(pos: Vector2, color: Color, radius: float = 180.0, life: float = 0.9) -> void:
-	if glows.size() >= 12: glows.pop_front()
 	glows.append({"pos":pos,"r":radius,"life":life,"max":life,"color":color,"rays":true,"spin":randf()*TAU})
 
 ## Picks the candy palette closest to a colour the caller asked for.
@@ -86,21 +82,16 @@ static func palette_for(color: Color) -> String:
 	return "gold"
 
 func float_text(pos: Vector2, text: String, color: Color = Color("f8c85e"), size_px: int = 30) -> PopText:
-	var dish_cue = text.contains("下一份") or text.contains("完成")
-	var p = PopText.spawn(self,pos,text,int(size_px*(1.28 if dish_cue else 1.15)),palette_for(color),IconStudio.tex("cupcake") if dish_cue else null,0.0,1.5)
+	var p = PopText.spawn(self,pos,text,maxi(40,int(size_px*1.25)),palette_for(color),null,0.0,1.5)
 	p.rise = 50.0
-	if dish_cue:
-		p.flourish = "dish"
-		p.stagger = 0.055
 	return p
 
 ## A number that pops in letter by letter, its digits rolling like a slot
 ## machine before locking, with the currency icon bouncing in after it.
 func number_pop(pos: Vector2, amount: int, color: Color, icon: String = "", size_px: int = 40, prefix: String = "+", suffix: String = "") -> PopText:
 	var tex = IconStudio.tex(icon) if icon != "" else null
-	var p = PopText.spawn(self,pos,"%s%d%s" % [prefix,amount,suffix],int(size_px*1.2),palette_for(color),tex,0.0 if reduced_motion else 0.4,1.6)
+	var p = PopText.spawn(self,pos,"%s%d%s" % [prefix,amount,suffix],maxi(46,int(size_px*1.28)),palette_for(color),tex,0.0 if reduced_motion else 0.4,1.6)
 	p.rise = 60.0
-	p.flourish = "currency" if icon.contains("coin") else ("heart" if icon.contains("heart") else ("exp" if suffix.contains("EXP") else "reward"))
 	return p
 
 func ceremony(_title: String, _subtitle: String, _color: Color) -> void:
@@ -134,24 +125,23 @@ func fountain(icon: String, from: Vector2, to: Vector2, count: int, arrive: Call
 ## A finished dish bursts out of its station: halo, rays and a grade badge.
 func dish_pop(texture: Texture2D, pos: Vector2, caption: String, stars: int, color: Color) -> void:
 	dishes.append({"tex":texture,"pos":pos,"t":0.0,"life":1.9,"caption":caption,"stars":stars,"color":color})
-	var cap = PopText.spawn(self,pos+Vector2(0,40),caption,60 if stars >= 3 else 52,["mint","orange","gold"][clampi(stars-1,0,2)],null,0.0,1.8)
+	var cap = PopText.spawn(self,pos+Vector2(0,52),caption,70 if stars >= 3 else 58,["mint","orange","gold"][clampi(stars-1,0,2)],null,0.0,1.8)
 	cap.stagger = 0.06
 	cap.rise = 10.0
-	cap.flourish = "dish"
-	cap.rainbow = stars >= 2
-	if stars >= 2:
-		for i in range(2):
-			rays(pos+Vector2(randf_range(-55,55),randf_range(-35,35)),Color.from_hsv(float(i)/4.0,0.75,1.0),120,0.8)
 	rays(pos,Color(1,0.86,0.5),230,1.4)
 	flash_glow(pos,Color(1,0.9,0.6),220,0.5)
 	shockwave(pos,color,190,22)
 
 ## Blue orbs stream into the level bar, which slides in, fills and glows.
 func xp_gain(from: Vector2, amount: int, level: int, k_from: float, k_to: float, leveled: bool) -> void:
-	xp_bar.level = level
-	if xp_bar.show <= 0.05: xp_bar.k = k_from
-	xp_bar.show = 2.6
-	var target: Vector2 = xp_bar.pos+Vector2(150,22)
+	# The badge shows the old level until the bar has filled to the end.
+	xp_bar.level = level-1 if leveled else level
+	if xp_bar.show <= 0.05:
+		xp_bar.k = k_from
+		xp_bar.gain = 0
+	xp_bar.gain += amount
+	xp_bar.show = XP_SHOW
+	var target: Vector2 = xp_bar.pos+Vector2(96,24)
 	var n = clampi(amount/2,3,8)
 	var landed = [0]
 	number_pop(from+Vector2(0,-30),amount,XP_BLUE,"",34,"+"," EXP")
@@ -165,7 +155,9 @@ func xp_gain(from: Vector2, amount: int, level: int, k_from: float, k_to: float,
 				xp_bar.target = k_to if not leveled else 1.0
 				if landed[0] >= n and leveled:
 					xp_bar.k = 0.0
-					xp_bar.target = k_to})
+					xp_bar.target = k_to
+					xp_bar.level = level
+					xp_bar.badge = 1.0})
 
 func level_up(level: int) -> void:
 	level_banner = {"t":0.0,"level":level}
@@ -206,6 +198,7 @@ func _process(delta: float) -> void:
 	dishes = dishes.filter(func(d): return d.t < d.life)
 	xp_bar.show = maxf(0.0,xp_bar.show-delta)
 	xp_bar.pulse = maxf(0.0,xp_bar.pulse-delta*3.0)
+	xp_bar.badge = maxf(0.0,xp_bar.badge-delta*1.8)
 	xp_bar.k = move_toward(xp_bar.k,xp_bar.target,delta*maxf(0.6,absf(xp_bar.target-xp_bar.k)*5.0))
 	if not level_banner.is_empty():
 		level_banner.t += delta
@@ -289,7 +282,7 @@ func draw_glow() -> void:
 				g.draw_circle(p.trail[j],p.size*0.22*(1.0-j/6.0),Color(1,0.85,0.4,0.22*(1.0-j/6.0)))
 	if xp_bar.pulse > 0.0 and xp_bar.show > 0.0:
 		var bp: Vector2 = xp_bar.pos
-		g.draw_circle(bp+Vector2(28,22),40*xp_bar.pulse+12,Color(XP_BLUE,0.25*xp_bar.pulse))
+		g.draw_circle(bp+Vector2(30,24),20*xp_bar.pulse+16,Color(XP_BLUE,0.14*xp_bar.pulse))
 
 func _draw() -> void:
 	draw_particles()
@@ -411,30 +404,65 @@ func draw_dish(d: Dictionary) -> void:
 		UIKit.inked_polygon(self,UIKit.star_points(sp,ss,ss*0.48),Color("f8c85e") if lit else Color(0.85,0.8,0.72,a),3)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
-## Level bar under the day clock: slides in, fills with a moving sheen.
+## Level bar under the day clock, built from the same cream pill as the rest
+## of the HUD: a level medal on the left, a recessed track that fills with a
+## glossy blue ribbon, and the points just earned on the right.
+const XP_SHOW = 2.8
 func draw_xp_bar() -> void:
 	if xp_bar.show <= 0.0: return
-	var slide = clampf(minf((2.6-xp_bar.show)*5.0,xp_bar.show*4.0),0,1)
-	var e = ShopCeremony.out_back(slide,1.4)
-	var base: Vector2 = xp_bar.pos+Vector2(-340*(1.0-e),0)
-	var body = Rect2(base,Vector2(332,38))
-	draw_style_box(UIKit.box(Color("4a2f27",0.25),20),Rect2(body.position+Vector2(-5,-2),body.size+Vector2(10,10)))
-	draw_style_box(UIKit.box(UIKit.COCOA,19),body.grow(2))
-	draw_style_box(UIKit.box(Color("fff4dc"),17),body)
-	var track = Rect2(body.position+Vector2(77,10),Vector2(205,18))
-	draw_style_box(UIKit.box(Color("c8d2c7"),9),track)
-	var amount = clampf(xp_bar.k,0,1)
-	if amount > 0.005:
-		var fill = Rect2(track.position+Vector2(2,2),Vector2(maxf(3.0,(track.size.x-4)*amount),track.size.y-4))
-		draw_style_box(UIKit.box(Color("85b8b4"),7),fill)
-		draw_line(fill.position+Vector2(4,3),Vector2(fill.end.x-3,fill.position.y+3),Color("e8f5e8",0.66),1.5,true)
-	var f = UIKit.bold()
-	var level = "Lv.%d" % int(xp_bar.level)
-	draw_string(f,body.position+Vector2(13,27),level,HORIZONTAL_ALIGNMENT_LEFT,-1,19,UIKit.COCOA)
-	draw_string(f,body.position+Vector2(288,26),"EXP",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("588782"))
-	if xp_bar.pulse > 0.0:
-		var star_pos = body.position+Vector2(69,19)
-		draw_colored_polygon(UIKit.star_points(star_pos,5+xp_bar.pulse*7,2.0,4),Color(1,0.93,0.72,xp_bar.pulse))
+	var slide = clampf(minf((XP_SHOW-xp_bar.show)*5.0,xp_bar.show*4.0),0,1)
+	var e = ShopCeremony.out_back(slide,1.3)
+	var base: Vector2 = xp_bar.pos+Vector2(-400*(1.0-e),0)
+	var body = Rect2(base+Vector2(30,3),Vector2(304,42))
+	UIKit.hud_pill(self,body)
+	var k = clampf(xp_bar.k,0,1)
+	var f = UIKit.display()
+	# Points earned, right-aligned inside the pill.
+	var gain = "+%d" % int(xp_bar.gain)
+	var gw = f.get_string_size(gain,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x
+	var tag_w = f.get_string_size("EXP",HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+	var right = body.end.x-18
+	draw_string(f,Vector2(right-tag_w,body.position.y+28),"EXP",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("5b9bd0"))
+	draw_string(f,Vector2(right-tag_w-5-gw,body.position.y+29),gain,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Color("2f7fc9"))
+	# Recessed track.
+	var track = Rect2(Vector2(body.position.x+44,body.position.y+14),Vector2(right-tag_w-gw-18-(body.position.x+44),14))
+	draw_style_box(UIKit.box(Color("cdb894"),9),track.grow(2))
+	draw_style_box(UIKit.box(Color("efe1c6"),7),track)
+	draw_style_box(UIKit.box(Color(0.35,0.2,0.1,0.10),7),Rect2(track.position,Vector2(track.size.x,6)))
+	if k > 0.0:
+		var fw = maxf(track.size.y,track.size.x*k)
+		var fill = Rect2(track.position,Vector2(fw,track.size.y))
+		draw_style_box(UIKit.box(Color("3d98ef"),7),fill)
+		draw_style_box(UIKit.box(Color("6fcaff"),6),Rect2(fill.position+Vector2(1,1),Vector2(fw-2,track.size.y*0.58)))
+		draw_style_box(UIKit.box(Color(1,1,1,0.6),2),Rect2(fill.position+Vector2(5,2.5),Vector2(maxf(0,fw-10),3)))
+		var sheen = fposmod(t*1.1,1.7)-0.2
+		if sheen > 0.0 and sheen < 1.0 and fw > 30.0:
+			var x = fill.position.x+6+(fw-22)*sheen
+			draw_colored_polygon(PackedVector2Array([Vector2(x,fill.position.y+1),Vector2(x+9,fill.position.y+1),Vector2(x+3,fill.end.y-1),Vector2(x-6,fill.end.y-1)]),Color(1,1,1,0.4))
+		# Bright head on the ribbon while it is still filling.
+		if absf(xp_bar.target-xp_bar.k) > 0.004 or xp_bar.pulse > 0.0:
+			var head = Vector2(fill.end.x-2,fill.get_center().y)
+			draw_circle(head,7+3*xp_bar.pulse,Color(1,1,1,0.55),true,-1,true)
+			draw_colored_polygon(UIKit.star_points(head,9+5*xp_bar.pulse,2.2,4,0.0),Color(1,1,1,0.95))
+	for q in [0.25,0.5,0.75]:
+		var qx = track.position.x+track.size.x*q
+		draw_line(Vector2(qx,track.position.y+3),Vector2(qx,track.end.y-3),Color(UIKit.COCOA,0.16),1.5)
+	# Level medal: scalloped gold rim around a blue enamel face.
+	var badge = base+Vector2(30,24)
+	var pop = 1.0+0.16*xp_bar.pulse+0.45*sin(minf(1.0,xp_bar.badge)*PI)*xp_bar.badge
+	draw_set_transform(badge,-0.06,Vector2.ONE*pop)
+	draw_circle(Vector2(0,4),29,Color(0.25,0.12,0.06,0.22),true,-1,true)
+	UIKit.inked_polygon(self,UIKit.star_points(Vector2.ZERO,30,26.5,12,t*0.25),Color("ffcf4a"),3.0)
+	draw_circle(Vector2.ZERO,22.5,Color("d9941c"),true,-1,true)
+	draw_circle(Vector2.ZERO,20,Color("3d98ef"),true,-1,true)
+	draw_circle(Vector2(0,-3),17,Color("62bcff"),true,-1,true)
+	draw_arc(Vector2.ZERO,17,-PI*0.95,-PI*0.55,10,Color(1,1,1,0.75),3,true)
+	var lv = str(xp_bar.level)
+	var ls = 26 if lv.length() < 2 else 21
+	var w = f.get_string_size(lv,HORIZONTAL_ALIGNMENT_LEFT,-1,ls).x
+	draw_string_outline(f,Vector2(-w*0.5,ls*0.36),lv,HORIZONTAL_ALIGNMENT_LEFT,-1,ls,8,Color("17497f"))
+	draw_string(f,Vector2(-w*0.5,ls*0.36),lv,HORIZONTAL_ALIGNMENT_LEFT,-1,ls,Color.WHITE)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 func draw_level_banner() -> void:
 	var bt: float = level_banner.t

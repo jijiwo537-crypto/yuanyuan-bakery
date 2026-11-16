@@ -40,9 +40,6 @@ var reveal_view: SubViewport
 var reveal_locked = false
 var sounds_timer = 0.0
 var render_scale := 1.0
-var render_quality := 1.0
-var frame_budget_samples: Array[float] = []
-var stable_budget_windows := 0
 var game_margin := Vector2.ZERO
 var scene_rect: TextureRect
 var pins: Array[Control] = []
@@ -105,6 +102,11 @@ func _ready() -> void:
 	ui.theme = theme
 	build_ui()
 	fit_playfield()
+	# Every reward word, at the size it is shown, so none is rasterised mid-play.
+	var digits = "+-0123456789"
+	PopText.prewarm(ui,[[digits+" EXP",48],[digits,58],[digits+"好感度 Lv.UPGRADE!",48],["LEVEL UP!",58],
+		["完美出爐！",70],["好吃！完成！",58],["下一份！小圓圓送餐中吃完還想再點！",40],
+		["MISSOK",40],["OK",48],["GOOD",48],["GREAT",58],["PERFECT!",70]])
 	world.refresh_upgrade_props(state)
 	get_viewport().size_changed.connect(fit_playfield)
 	refresh()
@@ -118,6 +120,38 @@ func _ready() -> void:
 		benchmark.start(self)
 
 const OVERSCAN = 6.0
+## Largest 3D picture (an iPad Pro would otherwise render 5.6 million pixels).
+const MAX_RENDER_PIXELS = 4000000.0
+## Fractions of native resolution, stepped down only under sustained load.
+const QUALITY_STEPS = [1.0,0.88,0.78,0.68]
+var quality_step = 0
+var quality_time = 0.0
+var quality_frames = 0
+var quality_rest = 8.0
+
+## Keeps the frame rate first: if two seconds in a row average under 90% of
+## the target, the 3D resolution drops one step. Single long frames (loading,
+## returning from the background) are ignored.
+func watch_frame_rate(delta: float) -> void:
+	if quality_rest > 0.0:
+		quality_rest -= delta
+		quality_time = 0.0
+		quality_frames = 0
+		return
+	if delta > 0.1: return
+	quality_time += delta
+	quality_frames += 1
+	if quality_time < 2.0: return
+	var fps = quality_frames/quality_time
+	quality_time = 0.0
+	quality_frames = 0
+	var target = float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
+	var refresh = DisplayServer.screen_get_refresh_rate()
+	if refresh > 1.0: target = minf(target,refresh)
+	if fps < target*0.9 and quality_step < QUALITY_STEPS.size()-1:
+		quality_step += 1
+		quality_rest = 5.0
+		fit_playfield()
 
 func fit_playfield() -> void:
 	var extent = get_viewport().get_visible_rect().size
@@ -125,10 +159,15 @@ func fit_playfield() -> void:
 	ui.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	ui.position = game_margin
 	ui.size = Vector2(1600,900)
-	render_scale = (clampf(float(DisplayServer.window_get_size().y)/extent.y,1.0,1.04)*render_quality) if OS.get_name()=="iOS" else 1.0
-	# Overscan: the 3D picture reaches a few units past every screen edge, so
-	# no seam (clear colour or a filtered border pixel) can show on the sides.
-	viewport.size = Vector2i(((extent+Vector2(OVERSCAN,OVERSCAN)*2)*render_scale).round())
+	# The shop is rendered at the screen's own pixel density (one render pixel
+	# per screen pixel), not at the 900-line layout size and stretched.
+	# `quality_step` only lowers it if the device cannot hold its frame rate.
+	var canvas = extent+Vector2(OVERSCAN,OVERSCAN)*2
+	var native = maxf(1.0,float(DisplayServer.window_get_size().y)/extent.y)
+	native = minf(native,sqrt(MAX_RENDER_PIXELS/(canvas.x*canvas.y)))
+	render_scale = maxf(0.75,native*QUALITY_STEPS[quality_step])
+	var pixels = Vector2i((canvas*render_scale).round())
+	if viewport.size != pixels: viewport.size = pixels
 	scene_rect.position = -game_margin-Vector2(OVERSCAN,OVERSCAN)
 	scene_rect.size = extent+Vector2(OVERSCAN,OVERSCAN)*2
 	# Keep the corner HUD inside the device's safe area (notch / Dynamic Island
@@ -143,7 +182,7 @@ func fit_playfield() -> void:
 		node.position.x = float(node.get_meta("base_x"))+game_margin.x-inset.y
 	# The XP track starts at pos + 30; the clock track starts at x + h*0.42.
 	# Place it after safe-area movement so both tracks share the same left edge.
-	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x+day_clock.size.y*0.42,112)
+	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x+day_clock.size.y*0.42-30.0,112)
 
 ## Left and right safe-area insets in canvas units (zero on desktop).
 func safe_insets(extent: Vector2) -> Vector2:
@@ -390,12 +429,12 @@ func build_ui() -> void:
 	rhythm = BakingRhythm.new()
 	rhythm.visible = false
 	minigame = MiniGame.new()
-	minigame.position = Vector2(560,592)
-	minigame.size = Vector2(480,250)
+	minigame.position = Vector2(530,536)
+	minigame.size = Vector2(540,334)
 	minigame.visible = false
 	minigame.feedback = feedback
 	minigame.finished.connect(minigame_done)
-	minigame.step_result.connect(func(perfect): if perfect: fx.burst(minigame.position+Vector2(240,110),GOLD,16))
+	minigame.step_result.connect(func(perfect): if perfect: fx.burst(minigame.position+minigame.size*0.5,GOLD,16))
 	ui.add_child(minigame)
 	fx = BakeryFX.new()
 	fx.size = Vector2(1600,900)
@@ -862,6 +901,7 @@ func close_sheet() -> void:
 	if reveal_locked: return
 	if modal.visible: feedback.sound("sheet_close")
 	modal.visible = false
+	if is_instance_valid(viewport): viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	active_tab = ""
 	if reveal_view != null: reveal_view.queue_free(); reveal_view = null; reveal_item = null
 	state.save_game()
@@ -1015,6 +1055,9 @@ func create_prize_view(parent: Node, rect: Rect2, item: Dictionary) -> void:
 
 func show_gacha() -> void:
 	active_tab = "gacha"
+	# The covered restaurant is a still backdrop while the capsule stage runs.
+	# Avoid rendering two 3D worlds on every frame of this costly animation.
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var p = new_sheet("","",900,1600,true)
 	p.framed = false
 	for control in p.get_children(): control.hide()
@@ -1393,33 +1436,9 @@ func toast(text: String) -> void:
 	toast_box.show_text(text)
 	feedback.sound("toast")
 
-func adjust_render_budget(delta: float) -> void:
-	if OS.get_name() != "iOS" or delta <= 0.0 or delta > 0.1: return
-	frame_budget_samples.append(delta*1000.0)
-	if frame_budget_samples.size() < 300: return
-	frame_budget_samples.sort()
-	var p95 = frame_budget_samples[285]
-	frame_budget_samples.clear()
-	if p95 > 19.0 and render_quality > 0.82:
-		render_quality = maxf(0.82,render_quality-0.06)
-		stable_budget_windows = 0
-	elif p95 < 17.5 and render_quality < 1.0:
-		stable_budget_windows += 1
-		if stable_budget_windows >= 4:
-			render_quality = minf(1.0,render_quality+0.03)
-			stable_budget_windows = 0
-	else:
-		stable_budget_windows = 0
-	var extent = get_viewport().get_visible_rect().size
-	var base_scale = clampf(float(DisplayServer.window_get_size().y)/extent.y,1.0,1.04)
-	var desired = base_scale*render_quality
-	if absf(desired-render_scale) > 0.005:
-		render_scale = desired
-		viewport.size = Vector2i(((extent+Vector2(OVERSCAN,OVERSCAN)*2)*render_scale).round())
-
 func _process(delta: float) -> void:
+	watch_frame_rate(delta)
 	if not is_instance_valid(world): return
-	adjust_render_budget(delta)
 	boost_cooldown = maxf(0,boost_cooldown-delta)
 	if day_running:
 		day_time += delta

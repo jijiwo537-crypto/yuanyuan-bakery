@@ -57,6 +57,8 @@ func _process(_delta: float) -> void:
 		game.fx.dish_pop(game.recipe_icons[0],at+Vector2(120,60),"完美出爐！",3,Color("f8c85e"))
 	if elapsed>34.0 and not ceremony_stress:
 		ceremony_stress=true
+		game.reveal_locked = false
+		game.close_sheet()
 		game.ceremony.play("close","打烊囉","",true)
 	if elapsed<42.0 or intervals.is_empty(): return
 	set_process(false)

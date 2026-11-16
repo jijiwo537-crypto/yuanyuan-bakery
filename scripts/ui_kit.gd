@@ -32,20 +32,9 @@ static func font() -> Font:
 	if _font == null: _font = load("res://assets/fonts/NotoSansTC-Regular.otf")
 	return _font
 
-static var _display: FontVariation
-## Display face for reward numbers and announcements: Rubik Black for
-## numerals and Latin, falling back to a heavy Noto Sans TC for Chinese.
-static func display() -> FontVariation:
-	if _display == null:
-		var cjk = FontVariation.new()
-		cjk.base_font = font()
-		cjk.variation_embolden = 1.1
-		var latin: FontFile = load("res://assets/fonts/Rubik.ttf")
-		_display = FontVariation.new()
-		_display.base_font = latin
-		_display.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):850}
-		_display.fallbacks = [cjk]
-	return _display
+## Face for reward lettering and the baking game: the HUD's own bold.
+static func display(_family: String = "") -> FontVariation:
+	return bold()
 
 static func bold() -> FontVariation:
 	if _bold == null:

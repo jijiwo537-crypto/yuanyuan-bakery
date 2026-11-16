@@ -33,7 +33,9 @@ Godot 4.7.2 / GDScript / Metal Mobile。橫式、離線的 3D 甜點店經營遊
 - `scripts/feedback.gd`：音效播放（24 聲道池、音高微變化、各按鈕材質專屬音色）與 Core Haptics 震動節奏。
 - `assets/sfx/`：70 個原創合成音效，由 `python3 tools/build_sfx.py`（僅需 numpy）重新產生：鐘琴、木琴、撥弦、FM、濾波噪音、合成殘響，全部在 C 大調／五聲音階上，重疊時也和諧。
 - `scripts/ceremony.gd`：開店（草莓徽章旋轉落下、衝擊波、光芒、彩帶，「開店囉！」）與打烊（夜色、月亮徽章、星星，「打烊囉」）演出，只有一個徽章和一句大字。
-- `scripts/pop_text.gd`、`shaders/candy_text.gdshader`：獎勵字（Rubik Black 數字＋粗體思源黑體中文、白色金屬字面、細深色外框、色彩光暈）：斜衝進場、撞擊閃光、數字滾動定格、整串掃光、星芒閃爍。
+- `scripts/pop_text.gd`、`shaders/candy_text.gdshader`：獎勵字與製作評分字。只有一種外觀，也就是遊戲原本的樣子：純色字面＋粗的可可色描邊，和 HUD 同一個粗體、和店內繪本線條同一種墨色；沒有漸層、光暈或底塊。整個字放大落下再回到原尺寸，數字滾動定格。字級固定為幾個級距，`PopText.prewarm` 在載入時先把會用到的字形算好，演出時不再即時產生字形。
+- `scripts/minigame.gd`、`assets/bake/*.svg`：製作餐點的小遊戲。碗、打蛋器、烤箱儀表、蛋糕、擠花袋、杯子與量杯是向量插圖（以三倍大小匯入）；MISS／OK／GOOD／GREAT／PERFECT 沿用原本的純色描邊字，各有自己的顏色與大小，並置中顯示。
+- `tools/fix_work_area.gd`：修正工作區懸空的櫃門（已套用在 `bakery_shell.scn`）。
 - `scripts/achievement_show.gd`：成就獎牌落下、衝擊波、緞帶與獎勵飛入、收進獎盃按鈕。
 - `scripts/visual_fx.gd`：金幣噴泉與吸入、數字跳動、衝擊波與光暈、出餐評分、經驗條與 LEVEL UP。
 - `scripts/gacha_show.gd`：菜單扭蛋機 3D 模型與演出；背景 `shaders/gacha_backdrop.gdshader` 為全螢幕延伸，光暈不會被裁切。
@@ -76,7 +78,7 @@ Godot 在 PATH 以外時可設定 `GODOT_BIN`。換開發團隊可傳入 `--team
 
 ## 協作與美術重建
 
-餐廳使用深度描邊、階調材質、依窗洞裁切的動態光束，以及對最終色彩邊緣的抗鋸齒處理。舞台、窗框、庭院及外圍植栽都是 3D 幾何。
+餐廳使用深度描邊、階調材質、依窗洞裁切的動態光束，以及對最終色彩邊緣的抗鋸齒處理。3D 畫面以螢幕實際像素渲染（不再以 900 線渲染後放大），介面使用 4× MSAA；若裝置連續兩秒達不到目標幀率，3D 解析度會自動降一級（`scripts/main.gd` 的 `watch_frame_rate`）。舞台、窗框、庭院及外圍植栽都是 3D 幾何。
 
 - Godot 直接使用已提交的 GLB。使用 Blender 4.5 重建整間店後，執行 `tools/refine_windows.py` 切出實際窗洞。庭園則由 `python3 tools/build_conservatory.py` 生成。
 - `tools/build_named_guests.py` 建立飯糰與萊得。原圖與角色資料分別在 `assets/references`、`data/catalog.json`。
@@ -90,13 +92,17 @@ godot --headless --path . --editor --import --quit
 godot --headless --path . --script res://tests/test_state.gd
 godot --path . --script res://tests/gameplay_smoke.gd
 godot --path . --script res://tests/visual_smoke.gd
+godot --headless --path . --fixed-fps 60 --script res://tests/fx_profile.gd
+SHOTS=styles,mini,xp,kitchen godot --path . --fixed-fps 60 --script res://tests/fx_shots.gd
 ```
+
+`fx_profile.gd` 量測每種獎勵演出的單幀 CPU 時間（找出卡頓的那一幀）；`fx_shots.gd` 在固定幀擷取獎勵字、製作小遊戲、經驗條與工作區近照。
 
 測試使用獨立存檔，檢查經濟、庫存、解鎖、抽獎分布與保底、重複物品、離線收入上限、防重複領取、損毀存檔恢復，以及實際角色走路、開門、取餐、出餐、製作與客人離場。截圖在 `docs/`。
 
 ## 授權
 
-3D 場景、角色建模與程式為本專案製作；主角設計源自使用者提供的參考圖，其原始權利不因本專案而變更。Noto Sans CJK TC 使用 SIL Open Font License，全文在 `assets/fonts/OFL.txt`。獎勵數字使用的 Rubik 同為 SIL Open Font License，全文在 `assets/fonts/Rubik-OFL.txt`。Godot、Blender 為開發工具，不包含在遊戲原始資產的授權聲明中。
+3D 場景、角色建模與程式為本專案製作；主角設計源自使用者提供的參考圖，其原始權利不因本專案而變更。Noto Sans CJK TC 使用 SIL Open Font License，全文在 `assets/fonts/OFL.txt`。Godot、Blender 為開發工具，不包含在遊戲原始資產的授權聲明中。
 
 ### iPhone 幀時間量測
 

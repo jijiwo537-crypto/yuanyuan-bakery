@@ -189,10 +189,10 @@ func rounded_block(w: float, h: float, d: float, r: float, bevel: float) -> Arra
 
 func build_stage() -> void:
 	vp = SubViewport.new()
-	vp.size = Vector2i(2000,1020)
+	vp.size = Vector2i(1400,714) if OS.get_name() == "iOS" else Vector2i(2000,1020)
 	vp.transparent_bg = true
 	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_4X
+	vp.msaa_3d = Viewport.MSAA_2X if OS.get_name() == "iOS" else Viewport.MSAA_4X
 	add_child(vp)
 	stage = Node3D.new()
 	vp.add_child(stage)
