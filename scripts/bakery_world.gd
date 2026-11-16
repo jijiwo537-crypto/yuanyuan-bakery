@@ -308,7 +308,17 @@ func step_manager(delta: float) -> void:
 			play_animation("idle")
 			arrived.emit(destination_action,destination_index)
 		return
-	manager.position = manager.position.move_toward(goal,delta*3.05)
+	var next = manager.position.move_toward(goal,delta*3.05)
+	for other in walkers():
+		if other == manager or not is_instance_valid(other): continue
+		if next.distance_to(other.position) < 0.46:
+			var side = Vector3(-direction.z,0,direction.x).normalized()
+			var left = next+side*0.45
+			var right = next-side*0.45
+			if walkable(left) and left.distance_to(other.position) > 0.46: next = left
+			elif walkable(right) and right.distance_to(other.position) > 0.46: next = right
+			else: return
+	manager.position = next
 	manager.rotation.y = lerp_angle(manager.rotation.y,atan2(direction.x,direction.z),1-exp(-delta*11))
 	play_animation("walk")
 
@@ -569,17 +579,33 @@ func build_room() -> void:
 	add_child(outdoor)
 	outdoor.build(self)
 
+## Invite remaining diners to finish before the clock expires.
+func prepare_closing() -> void:
+	closed = true
+	var departure_index = 0
+	for person in people:
+		if not is_instance_valid(person) or person.get_meta("leaving",false): continue
+		if person.state == "eating": continue
+		send_guest_home(person)
+		person.delay = departure_index*1.2
+		departure_index += 1
+
 ## Closing time: everyone finishes up and heads home; nobody new comes in.
 func close_shop() -> void:
 	closed = true
 	for p in people+diners:
-		if is_instance_valid(p) and not p.get_meta("leaving",false): walk_home(p)
+		if not is_instance_valid(p) or p.get_meta("leaving",false): continue
+		if p.state == "eating" and not p.chair.is_empty():
+			if is_instance_valid(p.meal): p.meal.queue_free()
+			leave_plate(p.chair)
+		walk_home(p)
 	diners.clear()
 	people.clear()
 	last_guests = []
 
 func open_shop() -> void:
 	closed = false
+	closing_in = INF
 	# Anything left on the tables overnight has been tidied away.
 	for chair in dirty_plates.duplicate(): clean_plate(chair.index)
 	last_guests = []
@@ -1011,6 +1037,7 @@ func plant(pos: Vector3, size: float) -> void:
 
 ## Guest scenes stay referenced, so a new stroller never re-parses its GLB.
 var guest_scenes := {}
+var closing_in = INF
 
 func character(kind: String, _color: String, _apron: bool = false) -> Node3D:
 	if not guest_scenes.has(kind): guest_scenes[kind] = load("res://assets/models/guest_"+kind+".glb")
@@ -1173,6 +1200,8 @@ func sync(state: BakeryState) -> void:
 	if (last_guests != state.data.guests or seats_out_of_date(state)) and not closed:
 		var previous = last_guests.duplicate()
 		last_guests = state.data.guests.duplicate()
+		var created_this_frame = 0
+		var pending_arrivals = false
 		for i in range(state.data.orders.size()):
 			var here: Node3D = people[i] if i < people.size() and is_instance_valid(people[i]) else null
 			# Unchanged only if the seat's actor really is that booking: a guest who
@@ -1180,11 +1209,16 @@ func sync(state: BakeryState) -> void:
 			var same = i < previous.size() and int(previous[i]) == int(state.data.guests[i]) and i < people.size()
 			if same and here != null and (here.has_meta("served") or int(state.data.guests[i]) < 0): same = false
 			if same: continue
+			if created_this_frame >= 1 and int(state.data.guests[i]) >= 0:
+				last_guests[i] = -2
+				pending_arrivals = true
+				continue
 			if i < people.size() and is_instance_valid(people[i]): send_guest_home(people[i])
 			if int(state.data.guests[i]) < 0:
 				if i < people.size(): people[i] = null
 				else: people.append(null)
 				continue
+			created_this_frame += 1
 			var who = state.catalog.characters[int(state.data.guests[i])%state.catalog.characters.size()]
 			var model = character(who.kind,who.color)
 			paint_model(model)
@@ -1192,7 +1226,7 @@ func sync(state: BakeryState) -> void:
 			person.setup(self,model,who.kind)
 			person.set_meta("kind",str(who.kind))
 			person.position = OUTSIDE+Vector3(-0.4,0,0)
-			person.footstep.connect(func(at): if is_instance_valid(fx): fx.dust(at,3))
+			person.footstep.connect(func(at): if is_instance_valid(fx): fx.footstep(at))
 			person.done_eating.connect(finished_eating)
 			customer_root.add_child(person)
 			if i < people.size(): people[i] = person
@@ -1203,6 +1237,9 @@ func sync(state: BakeryState) -> void:
 			if not chair.is_empty(): route.append(chair.approach)
 			person.enter(route,chair,i*1.4 if previous.is_empty() else 0.7)
 			hit(person,Vector3(0,0.8,0),Vector3(0.9,1.9,0.9),"guest",i)
+		if pending_arrivals:
+			get_tree().create_timer(0.12).timeout.connect(func():
+				if is_instance_valid(self) and not closed: sync(state_ref))
 	var total_stock = state.stock_total()
 	if total_stock != last_stock:
 		last_stock = total_stock
@@ -1338,7 +1375,7 @@ func walkers() -> Array:
 		for m in minis:
 			if is_instance_valid(m): walker_cache.append(m)
 		for child in customer_root.get_children():
-			if child is GuestActor and not child.stroll and child.state in ["enter","exit","wait"]: walker_cache.append(child)
+			if child is GuestActor and not child.stroll and child.delay <= 0.0 and child.visible and child.state in ["enter","exit","wait"]: walker_cache.append(child)
 	return walker_cache
 
 func npc_route(from: Vector3, to: Vector3) -> Array:
@@ -1361,24 +1398,31 @@ func add_contact_shadow(actor: Node3D, footprint: Vector2) -> void:
 
 func release_guest(slot: int) -> void:
 	if slot < last_guests.size(): last_guests[slot] = -1
+	if closed and slot < people.size() and is_instance_valid(people[slot]):
+		send_guest_home(people[slot])
 
 func send_guest_home(person: Node3D) -> void:
 	if not person is GuestActor: return
 	# A served guest stays and enjoys the dessert before leaving.
-	if person.has_meta("served") and person.state == "seated" and not closed:
+	if person.has_meta("served") and person.state == "seated":
 		person.start_eating(int(person.get_meta("served")))
 		diners.append(person)
 		return
 	walk_home(person)
 
 func walk_home(person: GuestActor) -> void:
-	var start: Vector3 = person.chair.approach if not person.chair.is_empty() else person.position
+	var start: Vector3 = person.chair.approach if person.state in ["seated","tuck","eating"] and not person.chair.is_empty() else person.position
 	var out = npc_route(start,ENTRANCE)
 	out.append_array([ENTRANCE,OUTSIDE,OUTSIDE+Vector3(-1.2,0,0.4)])
 	person.leave(out)
 	departing.append(person)
 
 ## Called when a guest finishes eating: they leave, the plate stays.
+func table_serving_position(chair: Dictionary) -> Vector3:
+	# The wooden top sits at y=1.105 in the table scene. Keep both the
+	# dessert and the empty plate at the same seat-side place on its surface.
+	return Vector3(chair.table.x,1.13,chair.table.z)-chair.inward*0.46
+
 func finished_eating(person: GuestActor) -> void:
 	diners.erase(person)
 	if not person.chair.is_empty(): leave_plate(person.chair)
@@ -1387,7 +1431,7 @@ func finished_eating(person: GuestActor) -> void:
 func leave_plate(chair: Dictionary) -> void:
 	if chair.dirty != null: return
 	var plate = Node3D.new()
-	plate.position = chair.table+chair.inward*(-0.28)+Vector3(0,0.83,0)
+	plate.position = table_serving_position(chair)
 	add_child(plate)
 	cylinder(plate,Vector3(0,0.02,0),0.2,0.03,"fff6e6")
 	for i in range(4):
@@ -1418,6 +1462,7 @@ func clean_plate(chair_index: int) -> bool:
 	return true
 
 func step_guests(delta: float) -> void:
+	diners = diners.filter(func(actor): return is_instance_valid(actor) and actor.state == "eating")
 	departing = departing.filter(func(actor): return is_instance_valid(actor) and not actor.is_queued_for_deletion())
 	if is_instance_valid(door): door.rotation.y = lerpf(door.rotation.y,-1.25 if door_open_request else 0.0,1-exp(-delta*4))
 	door_open_request = false

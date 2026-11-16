@@ -41,13 +41,17 @@ func run() -> void:
 	check(saw_cargo,"physical tray picks up inventory")
 	check(game.state.data.served == 1 and game.state.data.cargo.is_empty(),"walk, pickup and delivery award once")
 	var saw_eating = false
+	var dessert_on_table = false
 	for frame in range(320):
 		await create_timer(.1).timeout
 		game.day_time = 0.0
-		for d in game.world.diners: if d.state == "eating": saw_eating = true
+		for d in game.world.diners:
+			if d.state == "eating":
+				saw_eating = true
+				if is_instance_valid(d.meal) and d.meal.global_position.y > 1.10: dessert_on_table = true
 		if not game.world.dirty_plates.is_empty(): break
-	check(saw_eating,"served guest stays to eat the dessert")
-	check(not game.world.dirty_plates.is_empty(),"guest leaves a used plate behind")
+	check(saw_eating and dessert_on_table,"dessert remains visible on top of the dining table")
+	check(not game.world.dirty_plates.is_empty() and game.world.dirty_plates[0].dirty.global_position.y > 1.10,"guest leaves a visible used plate before closing")
 	check(game.world.departing.size()>0,"served customer departs through restaurant")
 	var xp_before = int(game.state.data.xp)
 	game.world_tap("dirty",game.world.dirty_plates[0].index)
@@ -69,8 +73,10 @@ func run() -> void:
 		if game.state.data.served > 1: break
 	check(saw_bake and game.state.data.served == 2,"empty inventory triggers hands-on baking and delivery")
 	check(game.state.data.coins > 300,"service and perfect baking generate income")
-	game.day_time = game.day_length - 0.1
-	await create_timer(0.5).timeout
+	game.day_time = game.day_length - 24.1
+	for frame in range(420):
+		await create_timer(0.1).timeout
+		if not game.day_running: break
 	check(not game.day_running and game.world.closed,"day closes at closing time")
 	check(int(game.state.data.day) == 2,"closing advances to the next day")
 	game.close_sheet()

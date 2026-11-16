@@ -59,6 +59,7 @@ var day_clock: HUD.DayClock
 var goal_bar: HUD.GoalBar
 var flash: ColorRect
 var day_running = false
+var closing_announced = false
 var next_day_button: CandyButton
 var results_pending = false
 var gacha: GachaShow
@@ -1244,7 +1245,12 @@ func _process(delta: float) -> void:
 		day_time += delta
 		world.outdoor.set_daytime(day_time/day_length)
 		day_clock.left = maxf(0,day_length-day_time)
-		if day_time >= day_length: end_day()
+		world.closing_in = day_clock.left
+		if world.closing_in <= 36.0: world.closed = true
+		if world.closing_in <= 24.0 and not closing_announced:
+			closing_announced = true
+			world.prepare_closing()
+		if day_time >= day_length and world.departing.is_empty() and world.diners.is_empty(): end_day()
 	state.busy_kinds = world.busy_kinds()
 	var idle_between_days = not day_running and not modal.visible and not results_pending and active_tab != "shop" and not minigame.visible and not reveal_locked
 	if idle_between_days != next_day_button.visible:
@@ -1253,7 +1259,7 @@ func _process(delta: float) -> void:
 			next_day_button.text = "開始第 %d 天" % int(state.data.day)
 			next_day_button.breathe = state.data.motion
 			UIKit.pop_in(next_day_button,0.0,0.4)
-	if day_running and not modal.visible:
+	if day_running and not modal.visible and world.closing_in > 36.0:
 		# Patience only runs once the guest has sat down.
 		for i in range(mini(world.people.size(),state.data.patience.size())):
 			var person = world.people[i]
@@ -1369,6 +1375,7 @@ func show_day_start() -> void:
 func start_day() -> void:
 	close_sheet()
 	day_running = true
+	closing_announced = false
 	day_time = 0.0
 	day_stats = {"earned":0,"served":0,"tips":0,"best":0,"perfect":0,"hearts":0}
 	goal_bar.reset(state.day_goals(day_length))

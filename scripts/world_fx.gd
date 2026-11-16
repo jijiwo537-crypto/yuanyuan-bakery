@@ -49,6 +49,17 @@ func spawn(kind: int, pos: Vector3, vel: Vector3, life: float, size: float, colo
 	if parts.size() >= MAX: parts.pop_front()
 	parts.append({"k":kind,"p":pos,"v":vel,"life":life,"max":life,"s":size,"c":color,"g":grav,"grow":grow,"rot":randf()*TAU,"spin":spin})
 
+func footstep(pos: Vector3) -> void:
+	# A small soft contact cloud and one glint, all in the pooled draw call.
+	var count = 1 if reduced else 3
+	for i in range(count):
+		var angle = randf()*TAU
+		var radius = randf_range(0.025,0.09)
+		var drift = Vector3(cos(angle),0,sin(angle))
+		spawn(PUFF,pos+drift*radius+Vector3.UP*0.035,drift*0.11+Vector3.UP*0.10,0.40,randf_range(0.08,0.13),Color(0.94,0.82,0.69,0.42),0.0,0.22)
+	if not reduced:
+		spawn(SPARKLE,pos+Vector3(randf_range(-0.08,0.08),0.08,randf_range(-0.08,0.08)),Vector3.UP*0.28,0.33,0.08,Color(1.0,0.91,0.72,0.56),0.0,-0.07)
+
 func dust(pos: Vector3, amount: int = 4) -> void:
 	if reduced: amount = 1
 	for i in range(amount):

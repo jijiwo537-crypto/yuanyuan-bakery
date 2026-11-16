@@ -78,6 +78,7 @@ func set_legs(phase_value: float, amount: float) -> void:
 		mat.set_shader_parameter("walk_amount",amount)
 var meal: Node3D
 var meal_time = 0.0
+var meal_length = MEAL_LENGTH
 const MEAL_LENGTH = 24.0
 var ground_y = 0.12
 
@@ -127,8 +128,9 @@ func start_eating(recipe: int, stay: bool = false) -> void:
 			if child is StaticBody3D: child.queue_free()
 	state = "eating"
 	meal_time = 0.0
+	meal_length = minf(MEAL_LENGTH,maxf(1.0,world.closing_in-12.0))
 	if not chair.is_empty():
-		meal = world.dessert(world,chair.table+chair.inward*(-0.28)+Vector3(0,0.83,0),recipe,0.74)
+		meal = world.dessert(world,world.table_serving_position(chair),recipe,0.74)
 
 func release_chair() -> void:
 	if not chair.is_empty():
@@ -192,7 +194,7 @@ func _process(delta: float) -> void:
 			face(chair.table-chair.home,delta,4)
 			position.y = chair.top-0.06
 			meal_time += delta
-			var k = meal_time/MEAL_LENGTH
+			var k = meal_time/meal_length
 			# Little bites: lean in, nibble, sit back happy.
 			var bite = maxf(0,sin(meal_time*5.0))
 			body.rotation.x = lerpf(body.rotation.x,0.18*bite,1-exp(-delta*10))
@@ -201,7 +203,7 @@ func _process(delta: float) -> void:
 			if is_instance_valid(meal): meal.scale = Vector3.ONE*0.74*maxf(0.4,1.0-k)
 			if int(meal_time*1.2) != int((meal_time-delta)*1.2) and is_instance_valid(world.fx):
 				world.fx.hearts(global_position+Vector3(0,1.5,0),1)
-			if meal_time >= MEAL_LENGTH:
+			if meal_time >= meal_length or world.closing_in <= 12.0:
 				if is_instance_valid(meal): meal.queue_free()
 				state = "seated"
 				if get_meta("stay",false):
@@ -328,18 +330,19 @@ func walk(delta: float) -> void:
 		last_goal_distance = INF
 		return
 	moving_amount = move_toward(moving_amount,1,delta*4)
-	var step = speed*delta*yield_factor
+	var hurry = 1.35 if state == "exit" and world.closing_in <= 24.0 else 1.0
+	var step = speed*hurry*delta*yield_factor
 	if gait == "laide":
 		step *= maxf(0.0,sin(phase))*PI
 	var heading = dir.normalized()
-	if not stroll: heading = avoid(heading,delta)
+	if not stroll and state != "exit": heading = avoid(heading,delta)
 	# Detect lack of progress against the original waypoint, including a
 	# blocked standing guest. Detour around the nearest actor on clear floor.
 	var distance = dir.length()
 	if distance >= last_goal_distance-0.008: blocked_duration += delta
 	else: blocked_duration = maxf(0.0,blocked_duration-delta)
 	last_goal_distance = distance
-	if blocked_duration > 0.8 and not stroll:
+	if blocked_duration > 0.8 and not stroll and state != "exit":
 		var blocker: Node3D = null
 		var nearest = INF
 		for other in world.walkers():
@@ -359,7 +362,14 @@ func walk(delta: float) -> void:
 				route.push_front(detour)
 				last_goal_distance = INF
 		blocked_duration = 0.0
-	position += heading*minf(step,dir.length())
+	var next = position+heading*minf(step,dir.length())
+	var occupied = false
+	for other in world.walkers():
+		if other == self or not is_instance_valid(other): continue
+		if next.distance_to(other.position) < 0.40 and next.distance_to(other.position) <= position.distance_to(other.position):
+			occupied = true
+			break
+	if not occupied and (state == "exit" or world.guest_walkable(next) or not world.guest_walkable(position)): position = next
 	position.y = ground_y
 	face(dir,delta,10)
 	if not stroll and position.distance_to(Vector3(-7.1,0.12,3.75)) < 1.6: world.door_open_request = true

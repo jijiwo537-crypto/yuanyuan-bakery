@@ -22,7 +22,7 @@ def finish(kind):
 clear()
 snow=mat('Snow feather','edf5fa',.91); ink=mat('Graphite flight feathers','302d36',.75)
 chestnut=mat('Chestnut scapulars','b58053',.82);beak=mat('Tiny slate beak','41424b',.45)
-ebony=mat('Black bead eyes','201d26',.37);spark=mat('Eye gleam','fffaf0',.50)
+ebony=mat('Black bead eyes','201d26',.37);spark=mat('Soft eye reflection','62646a',.78)
 silhouette('Riceball snow plumage',[(.13,.20,.19),(.17,.43,.34),(.41,.58,.46),(.67,.605,.47),(.88,.56,.43),(1.10,.455,.365),(1.32,.36,.29),(1.44,.23,.205),(1.48,.09,.09),(1.49,.014,.014)],snow)
 for side in [-1,1]:
     for j in range(3):
@@ -31,13 +31,19 @@ for side in [-1,1]:
     mantle=uv('Chestnut shoulder',(side*.485,-.015,.80),(.097,.214,.23),chestnut);mantle.rotation_euler[0]=-.35
     uv('Cream wing stripe',(side*.558,-.09,.73),(.033,.09,.13),snow)
     eye=uv('Gentle upright eye',(side*.207,-.311,1.155),(.040,.026,.062),ebony);eye.rotation_euler[2]=side*.35
-    uv('Sewn highlight',(side*.207-.011,-.334,1.178),(.012,.009,.014),spark,12,8)
+    uv('Sewn highlight',(side*.207-.011,-.334,1.178),(.006,.004,.007),spark,12,8)
     for x in [-.05,0,.05]:uv('Little charcoal toe',(side*.235+x,-.14,.125),(.048,.095,.053),ink,16,10)
     tail=uv('Long graduated tail',(side*.054,.57,.44),(.084,.47,.069),ink);tail.rotation_euler[0]=.30
     quill=uv('Ivory outer tail',(side*.118,.60,.46),(.032,.42,.036),snow);quill.rotation_euler[0]=.30
-uv('Small lower mandible',(0,-.431,1.027),(.081,.087,.044),ink)
-uv('Softly pointed beak',(0,-.431,1.063),(.096,.111,.055),beak)
+# A shallow black inverted triangle, flush with the face.
+mesh=bpy.data.meshes.new('Flat black beak')
+mesh.from_pydata([(-.067,-.477,1.10),(.067,-.477,1.10),(0,-.477,1.005),(-.067,-.483,1.10),(.067,-.483,1.10),(0,-.483,1.005)],[],[(0,1,2),(5,4,3),(0,3,4,1),(1,4,5,2),(2,5,3,0)])
+mesh.update()
+obj=bpy.data.objects.new('Flat inverted beak',mesh)
+bpy.context.collection.objects.link(obj)
+applymat(obj,mat('Black beak','141416',.91))
 finish('riceball')
+if os.environ.get('YUAN_GUEST_PART') == 'riceball': raise SystemExit
 clear()
 green=mat('Leaf green skin','82bc59',.84);underside=mat('Soft green lower lip','699c4a',.87)
 olive=mat('Frog olive folds','64974b',.84);dark=mat('Frog dark eyes and mouth','28452e',.78);eye=mat('Frog ink eye','202c26',.79)
