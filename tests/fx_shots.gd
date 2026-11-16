@@ -120,7 +120,7 @@ func shot_styles() -> void:
 	var only = OS.get_environment("STYLE") if OS.has_environment("STYLE") else ""
 	for name in PopText.STYLES:
 		if only != "" and only != name: continue
-		PopText.style = name
+		PopText.set_style(name)
 		var fx = game.fx
 		fx.number_pop(Vector2(250,250),128,game.GOLD,"coin_still",46)
 		fx.number_pop(Vector2(250,370),12,fx.XP_BLUE,"",34,"+"," EXP")
@@ -132,10 +132,10 @@ func shot_styles() -> void:
 		fx.dish_pop(game.recipe_icons[1],Vector2(880,620),"完成！",1,game.GOLD)
 		for g in range(5):
 			var look: Dictionary = MiniGame.GRADE_LOOK[4-g]
-			var w = PopText.spawn(fx,Vector2(1280,170+g*135),MiniGame.GRADES[4-g],look.size,look.palette,null,0.0,3.0)
+			var w = PopText.spawn(fx,Vector2(1280,170+g*135),MiniGame.GRADES[4-g],look.size,look.palette,null,0.0,3.0,"candy")
 			w.rise = 0.0
 			w.mood = "sad" if g == 4 else "happy"
-		await wait(52)
+		await wait(60)
 		await capture("style_"+name)
 		await wait(140)
 

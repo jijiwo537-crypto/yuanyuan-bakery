@@ -170,7 +170,7 @@ func show_verdict(g: int) -> void:
 	if is_instance_valid(word): word.queue_free()
 	var look: Dictionary = GRADE_LOOK[g]
 	var at = Vector2(size.x*0.5,size.y*0.5)
-	word = PopText.spawn(self,at,GRADES[g],look.size,look.palette,null,0.0,0.62)
+	word = PopText.spawn(self,at,GRADES[g],look.size,look.palette,null,0.0,0.62,"candy")
 	word.rise = 16.0 if g > 0 else -8.0
 	word.stagger = 0.022
 	word.mood = "sad" if g == 0 else "happy"

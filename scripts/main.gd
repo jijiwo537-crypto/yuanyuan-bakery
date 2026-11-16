@@ -106,7 +106,7 @@ func _ready() -> void:
 	var digits = "+-0123456789"
 	PopText.prewarm(ui,[[digits+" EXP",48],[digits,58],[digits+"好感度 Lv.UPGRADE!",48],["LEVEL UP!",58],
 		["完美出爐！",70],["好吃！完成！",58],["下一份！小圓圓送餐中吃完還想再點！",40],
-		["MISSOKGOOD",58],["GREAT",70],["PERFECT!",84]])
+		["MISSOKGOOD",58,"candy"],["GREAT",70,"candy"],["PERFECT!",84,"candy"]])
 	world.refresh_upgrade_props(state)
 	get_viewport().size_changed.connect(fit_playfield)
 	refresh()

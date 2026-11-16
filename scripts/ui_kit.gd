@@ -30,22 +30,37 @@ static func font() -> Font:
 	if _font == null: _font = load("res://assets/fonts/NotoSansTC-Regular.otf")
 	return _font
 
-static var _display: FontVariation
-## Display face for reward lettering and the baking game: Fredoka Bold for
-## numerals and Latin, Chiron GoRound TC Heavy for Chinese (a subset built by
-## tools/build_fonts.py), then Noto Sans TC for anything the subset lacks.
-static func display() -> FontVariation:
-	if _display == null:
+## Display families for reward lettering and the baking game, each a Latin
+## face for numerals and a Traditional Chinese face of matching weight (subsets
+## built by tools/build_fonts.py), then Noto Sans TC for anything missing.
+const DISPLAY_FAMILIES = {
+	"round":["Fredoka-Bold","ChironGoRoundTC-Heavy"],
+	"serif":["Fraunces-Soft","NotoSerifTC-Black"],
+	"hand":["LXGWWenKaiTC-Bold",""],
+	"sans":["Nunito-ExtraBold","NotoSansTC-Bold"],
+}
+static var display_family = "round"
+static var _displays := {}
+static func display(family: String = "") -> FontVariation:
+	if family == "": family = display_family
+	if not _displays.has(family):
+		var files: Array = DISPLAY_FAMILIES.get(family,DISPLAY_FAMILIES.round)
 		var spare = FontVariation.new()
 		spare.base_font = font()
 		spare.variation_embolden = 1.1
-		var cjk = FontVariation.new()
-		cjk.base_font = load("res://assets/fonts/ChironGoRoundTC-Heavy.ttf")
-		cjk.fallbacks = [spare]
-		_display = FontVariation.new()
-		_display.base_font = load("res://assets/fonts/Fredoka-Bold.ttf")
-		_display.fallbacks = [cjk]
-	return _display
+		var chain: Array[Font] = [spare]
+		if files[1] != "":
+			var cjk = FontVariation.new()
+			cjk.base_font = load("res://assets/fonts/%s.ttf" % files[1])
+			cjk.fallbacks = chain
+			chain = [cjk]
+		var face = FontVariation.new()
+		face.base_font = load("res://assets/fonts/%s.ttf" % files[0])
+		# The brush face has no heavier weight, so it is thickened a little.
+		if family == "hand": face.variation_embolden = 0.9
+		face.fallbacks = chain
+		_displays[family] = face
+	return _displays[family]
 
 static func bold() -> FontVariation:
 	if _bold == null:

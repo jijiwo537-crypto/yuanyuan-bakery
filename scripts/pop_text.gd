@@ -17,22 +17,33 @@ extends Control
 ## digits roll and lock left to right, one highlight sweeps across the word,
 ## then it drifts up and fades.
 
-## Looks. `outline`, `lip` and `halo` are visible widths as fractions of the
-## font size.
-##  face    "tint" (palette gradient), "light" (cream, palette only at the
-##          foot) or "white"
-##  ink     "deep" (dark tone of the palette), "cocoa" (the HUD's ink brown)
-##          or "mid" (the palette's own mid tone)
-##  halo    width of a white sticker border outside the outline (0 = none)
+## Looks. Widths (`outline`, `lip`, `halo`, `drop`) are visible widths as
+## fractions of the font size.
+##  font    which display family (see UIKit.display)
+##  face    "tint" palette gradient, "paper" cream with the palette at the
+##          foot, "white", "flat" one pastel tone, "deep" the dark tone
+##  ink     outline colour: "deep" dark tone of the palette, "cocoa" the HUD's
+##          ink brown, "cream" a light keyline
+##  shadow  "contact" one tight shade, "soft" a blurred shade (many faint
+##          copies), "none"
+##  drop    hard offset shadow in the dark tone, as in two-colour printing
+##  halo    white sticker border outside the outline
+##  bounce  0 = letters fade and settle, 1 = drop in with squash and sparkle
+##  track   extra space between letters
 const STYLES = {
-	"candy":{"face":"tint","ink":"deep","outline":0.075,"lip":0.07,"halo":0.0,"gloss":0.18},
-	"cream":{"face":"light","ink":"cocoa","outline":0.075,"lip":0.065,"halo":0.0,"gloss":0.0},
-	"sticker":{"face":"tint","ink":"deep","outline":0.05,"lip":0.05,"halo":0.075,"gloss":0.18},
-	"clean":{"face":"white","ink":"mid","outline":0.07,"lip":0.0,"halo":0.0,"gloss":0.0},
+	"candy":{"font":"round","face":"tint","ink":"deep","outline":0.075,"lip":0.07,"halo":0.0,"gloss":0.18,"shadow":"contact","drop":0.0,"bounce":1.0,"track":0.0,"tilt":0.0},
+	"serif":{"font":"serif","face":"paper","ink":"deep","outline":0.03,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"soft","drop":0.0,"bounce":0.3,"track":0.02,"tilt":0.0},
+	"story":{"font":"hand","face":"paper","ink":"cocoa","outline":0.055,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"soft","drop":0.0,"bounce":0.6,"track":0.0,"tilt":0.05},
+	"minimal":{"font":"sans","face":"white","ink":"deep","outline":0.0,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"soft","drop":0.0,"bounce":0.15,"track":0.03,"tilt":0.0},
+	"print":{"font":"round","face":"flat","ink":"deep","outline":0.0,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"none","drop":0.07,"bounce":0.6,"track":0.02,"tilt":0.0},
+	"menu":{"font":"serif","face":"deep","ink":"cream","outline":0.075,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"soft","drop":0.0,"bounce":0.3,"track":0.02,"tilt":0.0},
 }
 ## Godot's outline size is roughly three times the width that ends up visible.
 const STROKE = 3.0
 static var style = "candy"
+
+static func set_style(name: String) -> void:
+	style = name if STYLES.has(name) else "candy"
 
 ## [face top, face bottom, lip (side of the letter), ink (outline)]
 const PALETTES = {
@@ -68,6 +79,8 @@ var glints: Array = []
 var face_layer: Control
 var face_material: ShaderMaterial
 var look: Dictionary
+## Which entry of STYLES this word uses (the baking grades always use "candy").
+var look_name = "candy"
 var cols: Array
 var font: Font
 var baseline = 0.0
@@ -82,8 +95,9 @@ static func tier(size_px: int) -> int:
 		if absi(s-size_px) < absi(best-size_px): best = s
 	return best
 
-static func spawn(parent: Node, at: Vector2, label: String, size_px: int, colors: String = "gold", icon_tex: Texture2D = null, digits_roll: float = 0.0, duration: float = 1.6) -> PopText:
+static func spawn(parent: Node, at: Vector2, label: String, size_px: int, colors: String = "gold", icon_tex: Texture2D = null, digits_roll: float = 0.0, duration: float = 1.6, look_name: String = "") -> PopText:
 	var p = PopText.new()
+	p.look_name = look_name if STYLES.has(look_name) else style
 	p.text = label.replace("！","!").replace("？","?")
 	p.px = tier(size_px)
 	p.palette = colors
@@ -98,14 +112,15 @@ static func spawn(parent: Node, at: Vector2, label: String, size_px: int, colors
 
 func build() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	font = UIKit.display()
-	look = STYLES.get(style,STYLES.candy)
+	look = STYLES[look_name]
+	font = UIKit.display(look.font)
 	cols = PALETTES.get(palette,PALETTES.gold)
 	width = 0.0
 	var widths = []
 	for ch in text:
 		var w = font.get_string_size(ch,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
 		if ch == " ": w = px*0.24
+		w += px*look.track
 		widths.append(w)
 		width += w
 	var icon_w = px*1.12 if icon else 0.0
@@ -117,7 +132,7 @@ func build() -> void:
 	var digits = 0
 	for ch in text: if ch.is_valid_int(): digits += 1
 	for i in range(text.length()):
-		var g = {"x":x+widths[i]*0.5,"w":widths[i],"char":text[i],"show":text[i],"digit":text[i].is_valid_int(),"lock":0.0,"pop":0.0,"pos":Vector2.ZERO,"scale":Vector2.ZERO,"rot":0.0,"a":0.0,"flash":0.0}
+		var g = {"x":x+widths[i]*0.5,"w":widths[i],"char":text[i],"show":text[i],"digit":text[i].is_valid_int(),"lock":0.0,"pop":0.0,"pos":Vector2.ZERO,"scale":Vector2.ZERO,"rot":0.0,"a":0.0,"flash":0.0,"lean":randf_range(-1,1)*look.tilt}
 		if g.digit:
 			g.lock = roll*(0.5+0.5*float(digit_i)/maxf(1.0,float(digits-1)))
 			digit_i += 1
@@ -132,9 +147,18 @@ func build() -> void:
 		"light":
 			top = Color("fffefa")
 			bottom = Color("fff3da").lerp(cols[1],0.3)
+		"paper":
+			top = Color("fffdf6")
+			bottom = Color("fff0d2").lerp(cols[1],0.5)
 		"white":
 			top = Color.WHITE
 			bottom = Color("fff6ea")
+		"flat":
+			top = cols[0].lerp(cols[1],0.3)
+			bottom = top
+		"deep":
+			top = cols[3].lerp(cols[2],0.12)
+			bottom = cols[3]
 	face_material.set_shader_parameter("top_color",top)
 	face_material.set_shader_parameter("bottom_color",bottom)
 	face_material.set_shader_parameter("top_y",baseline-px*0.72)
@@ -151,7 +175,7 @@ func build() -> void:
 func ink() -> Color:
 	match look.ink:
 		"cocoa": return UIKit.COCOA
-		"mid": return cols[2].darkened(0.12)
+		"cream": return Color("fff8ea")
 	return cols[3]
 
 func _process(delta: float) -> void:
@@ -166,23 +190,25 @@ func _process(delta: float) -> void:
 		var out = clampf((t-(life-0.28)+(n-i)*0.01)/0.26,0,1) if mode != "hold" else 0.0
 		g.pop = maxf(0.0,g.pop-delta*6.0)
 		# Drop in from just above, overshoot, then a soft squash as it lands.
-		var s = ShopCeremony.out_back(k,2.4)
-		var land = maxf(0.0,1.0-absf(k-0.78)*5.0) if k < 1.0 else 0.0
-		var sx = s*(1.0+0.10*land+0.16*g.pop)*(1.0-0.12*out)
-		var sy = s*(1.0-0.10*land+0.16*g.pop)*(1.0-0.12*out)
-		var y = -(1.0-ShopCeremony.out_cubic(k))*px*0.45+sin(t*3.6-i*0.55)*px*0.014*wave*k-out*px*0.3
+		# Calm looks settle from 85% with a fade; lively ones overshoot and squash.
+		var b: float = look.bounce
+		var s = lerpf(lerpf(0.85,1.0,ShopCeremony.out_cubic(k)),ShopCeremony.out_back(k,2.4),b)
+		var land = (maxf(0.0,1.0-absf(k-0.78)*5.0) if k < 1.0 else 0.0)*b
+		var sx = s*(1.0+0.10*land+0.16*g.pop*b)*(1.0-0.12*out)
+		var sy = s*(1.0-0.10*land+0.16*g.pop*b)*(1.0-0.12*out)
+		var y = -(1.0-ShopCeremony.out_cubic(k))*px*lerpf(-0.18,0.45,b)+sin(t*3.6-i*0.55)*px*0.014*wave*k*b-out*px*0.3
 		g.scale = Vector2(sx,sy) if k > 0.0 else Vector2.ZERO
 		g.pos = Vector2(g.x,y)
-		g.rot = (1.0-k)*-0.12*(1.0 if i%2 == 0 else -1.0)
+		g.rot = (1.0-k)*-0.12*(1.0 if i%2 == 0 else -1.0)*b+g.lean
 		if mood == "sad":
 			g.rot = k*0.16*(1.0 if i%2 == 0 else -1.0)
 			g.pos.y = ShopCeremony.out_cubic(k)*px*0.10*(1.0 if i%2 == 0 else 0.4)-out*px*0.1
 			g.scale = Vector2.ONE*ShopCeremony.out_cubic(k)*(1.0-0.12*out) if k > 0.0 else Vector2.ZERO
-		g.a = minf(1.0,k*5.0)*(1.0-out)
-		g.flash = maxf(0.0,1.0-absf(t-i*stagger-0.2)*9.0)*0.55+g.pop*0.5
+		g.a = minf(1.0,k*lerpf(2.2,5.0,b))*(1.0-out)
+		g.flash = (maxf(0.0,1.0-absf(t-i*stagger-0.2)*9.0)*0.55+g.pop*0.5)*b
 		if k >= 1.0 and not g.has("landed"):
 			g.landed = true
-			if g.char != " " and randf() < 0.3: glints.append({"p":Vector2(g.x+randf_range(-0.25,0.25)*px,randf_range(-0.5,-0.1)*px),"t":0.0})
+			if g.char != " " and randf() < 0.3*b: glints.append({"p":Vector2(g.x+randf_range(-0.25,0.25)*px,randf_range(-0.5,-0.1)*px),"t":0.0})
 		if g.digit:
 			if t < g.lock:
 				if int(t*30) != int((t-delta)*30): g.show = str(randi()%10)
@@ -209,11 +235,31 @@ func _draw() -> void:
 	var lip = Vector2(0,px*look.lip)
 	var halo = stroke(px,look.halo) if look.halo > 0.0 else 0
 	var dark = ink()
-	# Soft contact shadow under the letters.
-	for g in glyphs:
-		if g.a <= 0.0 or g.char == " ": continue
-		put(g,lip+Vector2(0,px*0.06))
-		draw_string_outline(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ol+halo+stroke(px,0.035),Color(0.16,0.07,0.03,0.2*g.a))
+	var deep: Color = cols[3]
+	match look.shadow:
+		"contact":
+			for g in glyphs:
+				if g.a <= 0.0 or g.char == " ": continue
+				put(g,lip+Vector2(0,px*0.06))
+				draw_string_outline(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ol+halo+stroke(px,0.035),Color(0.16,0.07,0.03,0.2*g.a))
+		"soft":
+			# A blurred shade: sixteen faint copies on two rings, set a little low.
+			for g in glyphs:
+				if g.a <= 0.0 or g.char == " ": continue
+				for ring in [0.03,0.065]:
+					for d in range(8):
+						var o = Vector2(cos(TAU*d/8.0+ring*40.0),sin(TAU*d/8.0+ring*40.0))*px*ring+Vector2(0,px*0.055)
+						put(g,o)
+						var shade = Color(0.2,0.09,0.04,0.05*g.a)
+						if look.outline > 0.0: draw_string_outline(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ol,shade)
+						else: draw_string(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(shade,0.1*g.a))
+	if look.drop > 0.0:
+		for g in glyphs:
+			if g.a <= 0.0 or g.char == " ": continue
+			# Stacked copies make one solid block shadow down and to the right.
+			for step in range(1,5):
+				put(g,Vector2(px*look.drop,px*look.drop*1.1)*step/4.0)
+				draw_string(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(deep,g.a))
 	if halo > 0:
 		for g in glyphs:
 			if g.a <= 0.0 or g.char == " ": continue
@@ -221,7 +267,7 @@ func _draw() -> void:
 				put(g,o)
 				draw_string_outline(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ol+halo,Color(1,1,1,g.a))
 	for g in glyphs:
-		if g.a <= 0.0 or g.char == " ": continue
+		if g.a <= 0.0 or g.char == " " or look.outline <= 0.0: continue
 		for o in ([lip,Vector2.ZERO] if look.lip > 0.0 else [Vector2.ZERO]):
 			put(g,o)
 			draw_string_outline(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ol,Color(dark,g.a))
@@ -258,17 +304,17 @@ func draw_faces() -> void:
 		# b = 1 marks plain white geometry for the shader.
 		f.draw_colored_polygon(UIKit.star_points(gl.p,s,s*0.14,4,0.0),Color(0,0,1,1.0-k))
 
-## Rasterises the glyphs the rewards use (pairs of [text, size]) in one
+## Rasterises the glyphs the rewards use ([text, size] or [text, size, look]) in one
 ## off-screen draw during loading, and draws one faint letter on screen so the
 ## lettering shader's pipeline is compiled before the first reward.
 static func prewarm(parent: Node, phrases: Array) -> void:
 	var c = Control.new()
 	c.position = Vector2(-4000,-4000)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var f = UIKit.display()
-	var l = STYLES.get(style,STYLES.candy)
 	c.draw.connect(func():
 		for p in phrases:
+			var l: Dictionary = STYLES[p[2] if p.size() > 2 else style]
+			var f = UIKit.display(l.font)
 			var words = str(p[0]).replace("！","!").replace("？","?")
 			var s = tier(int(p[1]))
 			var ol = stroke(s,l.outline)
