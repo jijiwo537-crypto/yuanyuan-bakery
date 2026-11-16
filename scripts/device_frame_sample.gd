@@ -11,6 +11,7 @@ var reward_stress := false
 var ceremony_stress := false
 var gacha_stress := false
 var phase_intervals := {"service":[],"rewards":[],"gacha":[],"ceremony":[]}
+var second_intervals := {}
 var active_window := true
 
 func _notification(what: int) -> void:
@@ -37,6 +38,9 @@ func _process(_delta: float) -> void:
 		intervals.append(ms)
 		var phase = "service" if elapsed < 18.0 else ("rewards" if elapsed < 27.0 else ("gacha" if elapsed < 34.0 else "ceremony"))
 		phase_intervals[phase].append(ms)
+		var second_key := int(elapsed)
+		if not second_intervals.has(second_key): second_intervals[second_key] = []
+		second_intervals[second_key].append(ms)
 	previous=now
 	if elapsed>12.0 and not ordered and game.world.people[0].get_meta("seated",false):
 		ordered=true
@@ -65,12 +69,17 @@ func _process(_delta: float) -> void:
 	var total=intervals.reduce(func(x,y): return x+y,0.0)
 	intervals.sort()
 	var phase_report = {}
+	var second_report = {}
+	for sec in second_intervals:
+		var values: Array = second_intervals[sec]
+		values.sort()
+		second_report[str(sec)] = {"frames":values.size(),"p95_ms":values[int(values.size()*0.95)]}
 	for key in phase_intervals:
 		var values: Array = phase_intervals[key]
 		if values.is_empty(): continue
 		values.sort()
 		phase_report[key] = {"frames":values.size(),"p95_ms":values[int(values.size()*0.95)],"p99_ms":values[int(values.size()*0.99)],"max_ms":values.back()}
-	var report={"model":OS.get_model_name(),"sample_seconds":total/1000.0,"frames":intervals.size(),"average_fps":intervals.size()*1000./total,"p50_ms":intervals[int(intervals.size()*.50)],"p95_ms":intervals[int(intervals.size()*.95)],"p99_ms":intervals[int(intervals.size()*.99)],"slowest_ms":intervals.back(),"served":game.state.data.served,"reward_stress":reward_stress,"gacha_stress":gacha_stress,"ceremony_stress":ceremony_stress,"phases":phase_report,"render_width":game.viewport.size.x,"render_height":game.viewport.size.y,"msaa":game.viewport.msaa_3d}
+	var report={"model":OS.get_model_name(),"sample_seconds":total/1000.0,"frames":intervals.size(),"average_fps":intervals.size()*1000./total,"p50_ms":intervals[int(intervals.size()*.50)],"p95_ms":intervals[int(intervals.size()*.95)],"p99_ms":intervals[int(intervals.size()*.99)],"slowest_ms":intervals.back(),"served":game.state.data.served,"reward_stress":reward_stress,"gacha_stress":gacha_stress,"ceremony_stress":ceremony_stress,"phases":phase_report,"seconds":second_report,"render_width":game.viewport.size.x,"render_height":game.viewport.size.y,"msaa":game.viewport.msaa_3d}
 	var file=FileAccess.open("user://frame_sample.json",FileAccess.WRITE)
 	if file: file.store_string(JSON.stringify(report,"  ")); file.close()
 	await RenderingServer.frame_post_draw

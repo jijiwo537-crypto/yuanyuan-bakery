@@ -103,7 +103,6 @@ func _process(delta: float) -> void:
 		word = PopText.spawn(self,Vector2(800,555),title,118 if mode == "open" else 104,"pink" if mode == "open" else "night",null,0.0,length-land-0.15)
 		word.stagger = 0.075 if mode == "open" else 0.13
 		word.rise = 0.0
-		word.flourish = "ceremony"
 		word.wave = 1.4 if mode == "open" else 0.8
 		if not motion: word.stagger = 0.0
 	for c in confetti:
@@ -154,7 +153,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	for s in sparks:
 		var k = s.life/s.max
-		if k <= 0.02: continue
+		if k <= 0.12: continue
 		draw_colored_polygon(UIKit.star_points(s.p,s.s*k,s.s*0.22*k,4,t*3.0),Color(1,0.97,0.8,k))
 
 ## Soft radial darkening towards the screen edges.
@@ -176,11 +175,12 @@ func draw_open(out: float) -> void:
 	if t >= land:
 		var k = out_cubic(span(land,land+0.5))*(1.0-out)
 		var rad = 520.0*k
-		for i in range(16):
-			var a0 = t*0.25+TAU*i/16.0
-			var a1 = a0+TAU/32.0
-			var col = Color(1.0,0.88,0.55,0.55*k)
-			draw_polygon(PackedVector2Array([CENTER,CENTER+Vector2(cos(a0),sin(a0))*rad,CENTER+Vector2(cos(a1),sin(a1))*rad]),PackedColorArray([col,Color(col,0),Color(col,0)]))
+		if rad > 2.0:
+			for i in range(16):
+				var a0 = t*0.25+TAU*i/16.0
+				var a1 = a0+TAU/32.0
+				var col = Color(1.0,0.88,0.55,0.55*k)
+				draw_polygon(PackedVector2Array([CENTER,CENTER+Vector2(cos(a0),sin(a0))*rad,CENTER+Vector2(cos(a1),sin(a1))*rad]),PackedColorArray([col,Color(col,0),Color(col,0)]))
 		for i in range(5): draw_circle(CENTER,(240-i*40)*k,Color(1,0.95,0.8,0.07*k))
 		var ring = span(land,land+0.45)
 		if ring < 1.0:
