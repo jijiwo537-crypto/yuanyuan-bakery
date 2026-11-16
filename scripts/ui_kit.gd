@@ -31,17 +31,19 @@ static func font() -> Font:
 	return _font
 
 static var _display: FontVariation
-## Display face for reward numbers and announcements: Rubik Black for
-## numerals and Latin, falling back to a heavy Noto Sans TC for Chinese.
+## Display face for reward lettering and the baking game: Fredoka Bold for
+## numerals and Latin, Chiron GoRound TC Heavy for Chinese (a subset built by
+## tools/build_fonts.py), then Noto Sans TC for anything the subset lacks.
 static func display() -> FontVariation:
 	if _display == null:
+		var spare = FontVariation.new()
+		spare.base_font = font()
+		spare.variation_embolden = 1.1
 		var cjk = FontVariation.new()
-		cjk.base_font = font()
-		cjk.variation_embolden = 1.1
-		var latin: FontFile = load("res://assets/fonts/Rubik.ttf")
+		cjk.base_font = load("res://assets/fonts/ChironGoRoundTC-Heavy.ttf")
+		cjk.fallbacks = [spare]
 		_display = FontVariation.new()
-		_display.base_font = latin
-		_display.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):850}
+		_display.base_font = load("res://assets/fonts/Fredoka-Bold.ttf")
 		_display.fallbacks = [cjk]
 	return _display
 

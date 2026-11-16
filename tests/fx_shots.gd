@@ -1,0 +1,145 @@
+extends SceneTree
+## Captures reward lettering, the baking minigame and the level bar at chosen
+## frames. Run with --fixed-fps 60 so every capture lands on the same frame.
+##   SHOTS=text,mini,xp,kitchen  OUT=/path  godot --path . --fixed-fps 60 --script res://tests/fx_shots.gd
+var game
+var out_dir = "res://docs/"
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func wait(frames: int) -> void:
+	for i in range(frames): await process_frame
+
+func capture(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(out_dir+name+".png")
+	print("CAPTURE ",name)
+
+func run() -> void:
+	if OS.has_environment("OUT"): out_dir = OS.get_environment("OUT")
+	var shots = OS.get_environment("SHOTS").split(",") if OS.has_environment("SHOTS") else PackedStringArray(["text","mini","xp"])
+	game = load("res://scenes/main.tscn").instantiate()
+	game.state.save_path = "user://fx_shots_test_only.json"
+	for path in [game.state.save_path,game.state.save_path+".bak"]:
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
+	game.state.data.tutorial = true
+	root.add_child(game)
+	await wait(50)
+	game.modal.visible = false
+	game.close_sheet()
+	await wait(10)
+	if OS.has_environment("FREEZE"):
+		# Hold the 3D picture so 2D-only captures render quickly.
+		game.viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	for s in shots:
+		if has_method("shot_"+s): await call("shot_"+s)
+	for path in [game.state.save_path,game.state.save_path+".bak"]:
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
+	quit()
+
+func shot_text() -> void:
+	var fx = game.fx
+	fx.number_pop(Vector2(330,330),128,game.GOLD,"coin_still",46)
+	fx.number_pop(Vector2(330,470),12,fx.XP_BLUE,"",34,"+"," EXP")
+	fx.number_pop(Vector2(330,590),2,Color("ff7d98"),"heart",30)
+	fx.float_text(Vector2(330,700),"下一份！",game.GOLD,26)
+	fx.dish_pop(game.recipe_icons[0],Vector2(800,420),"完美出爐！",3,game.GOLD)
+	fx.dish_pop(game.recipe_icons[1],Vector2(1250,360),"完成！",1,game.GOLD)
+	fx.dish_pop(game.recipe_icons[2],Vector2(1250,640),"好吃！",2,game.GOLD)
+	fx.float_text(Vector2(800,700),"好感度 Lv.3",Color("ff7d98"),40)
+	await wait(8)
+	await capture("text_a")
+	await wait(40)
+	await capture("text_b")
+	await wait(60)
+
+func shot_mini() -> void:
+	var m = game.minigame
+	var colors = {"whisk":"f8c85e","oven":"f590a0","piping":"f7b2bd","pour":"b98a5e"}
+	for kind in ["whisk","oven","piping","pour"]:
+		m.start([kind,"oven","piping"] if kind != "oven" else ["whisk","oven","piping"],{"whisk":0,"oven":0,"piping":0},Color(colors[kind]))
+		if kind == "oven": m.step = 1
+		await wait(20)
+		if kind == "whisk": await capture("mini_ready")
+		await wait(45)
+		if kind == "whisk":
+			m.taps = 5
+			m.splash.append({"p":Vector2(250,150),"v":Vector2(-60,-200),"life":0.5,"s":6.0})
+			m.ripples.append(0.3)
+		if kind in ["piping","pour"]: m.fill = 0.58; m.holding = true
+		await wait(8)
+		await capture("mini_"+kind)
+		m.holding = false
+	for g in range(5):
+		m.start(["oven","whisk"],{"whisk":0,"oven":0,"piping":0},Color("f8c85e"))
+		await wait(62)
+		m.grade(g)
+		await wait(16)
+		await capture("mini_grade%d" % g)
+		await wait(34)
+	m.visible = false
+
+func shot_xp() -> void:
+	game.fx.xp_gain(Vector2(700,500),12,3,0.2,0.62,false)
+	await wait(56)
+	await capture("xp_a")
+	await wait(30)
+	await capture("xp_b")
+	game.fx.level_up(4)
+	await wait(50)
+	await capture("levelup")
+
+## Close views of the work area from a few angles, to check nothing floats.
+func shot_kitchen() -> void:
+	var w = game.world
+	w.set_process(false)
+	var views = [[Vector3(1.0,5.2,3.6),Vector3(1.0,1.0,-2.6)],[Vector3(5.5,3.2,0.6),Vector3(1.5,1.0,-2.4)],[Vector3(-3.5,3.4,1.2),Vector3(0.5,1.0,-2.4)],[Vector3(1.2,2.4,1.6),Vector3(1.0,1.2,-0.8)]]
+	for i in range(views.size()):
+		w.camera.position = views[i][0]
+		w.camera.look_at(views[i][1])
+		w.camera.fov = 42
+		await wait(3)
+		await capture("kitchen%d" % i)
+	w.set_process(true)
+
+func reward_samples() -> void:
+	var fx = game.fx
+	fx.number_pop(Vector2(300,250),128,game.GOLD,"coin_still",46)
+	fx.number_pop(Vector2(300,380),12,fx.XP_BLUE,"",34,"+"," EXP")
+	fx.number_pop(Vector2(300,490),2,Color("ff7d98"),"heart",30)
+	fx.float_text(Vector2(300,600),"下一份！",game.GOLD,26)
+	fx.float_text(Vector2(300,720),"好感度 Lv.3",Color("ff7d98"),40)
+	fx.dish_pop(game.recipe_icons[0],Vector2(800,330),"完美出爐！",3,game.GOLD)
+	fx.dish_pop(game.recipe_icons[1],Vector2(1250,300),"完成！",1,game.GOLD)
+	fx.dish_pop(game.recipe_icons[2],Vector2(1250,620),"好吃！",2,game.GOLD)
+
+## One capture per lettering style, for choosing between them: the reward
+## words on the left and centre, the five baking grades down the right.
+func shot_styles() -> void:
+	var only = OS.get_environment("STYLE") if OS.has_environment("STYLE") else ""
+	for name in PopText.STYLES:
+		if only != "" and only != name: continue
+		PopText.style = name
+		var fx = game.fx
+		fx.number_pop(Vector2(250,250),128,game.GOLD,"coin_still",46)
+		fx.number_pop(Vector2(250,370),12,fx.XP_BLUE,"",34,"+"," EXP")
+		fx.number_pop(Vector2(250,480),2,Color("ff7d98"),"heart",30)
+		fx.float_text(Vector2(250,590),"下一份！",game.GOLD,26)
+		fx.float_text(Vector2(250,700),"好感度 Lv.3",Color("ff7d98"),40)
+		fx.dish_pop(game.recipe_icons[0],Vector2(720,300),"完美出爐！",3,game.GOLD)
+		fx.dish_pop(game.recipe_icons[2],Vector2(560,620),"好吃！",2,game.GOLD)
+		fx.dish_pop(game.recipe_icons[1],Vector2(880,620),"完成！",1,game.GOLD)
+		for g in range(5):
+			var look: Dictionary = MiniGame.GRADE_LOOK[4-g]
+			var w = PopText.spawn(fx,Vector2(1280,170+g*135),MiniGame.GRADES[4-g],look.size,look.palette,null,0.0,3.0)
+			w.rise = 0.0
+			w.mood = "sad" if g == 4 else "happy"
+		await wait(52)
+		await capture("style_"+name)
+		await wait(140)
+
+func shot_still() -> void:
+	await wait(4)
+	await capture("still")
+	print("render ",game.viewport.size," scale ",game.render_scale," window ",DisplayServer.window_get_size())

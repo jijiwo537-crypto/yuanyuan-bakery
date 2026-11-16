@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://ddktonu1c0h6j"
-path="res://.godot/imported/Rubik.ttf-dd823a89773b021ea57a561d07694502.fontdata"
+uid="uid://colwoo0mlait3"
+path="res://.godot/imported/ChironGoRoundTC-Heavy.ttf-207839509631edd453f5914053e02778.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Rubik.ttf"
-dest_files=["res://.godot/imported/Rubik.ttf-dd823a89773b021ea57a561d07694502.fontdata"]
+source_file="res://assets/fonts/ChironGoRoundTC-Heavy.ttf"
+dest_files=["res://.godot/imported/ChironGoRoundTC-Heavy.ttf-207839509631edd453f5914053e02778.fontdata"]
 
 [params]
 

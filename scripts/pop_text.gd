@@ -1,217 +1,284 @@
 class_name PopText
 extends Control
-## Reward numbers and announcements, styled like premium action-game damage
-## and reward numbers rather than cute stickers:
-##  * Rubik Black numerals (heavy Noto Sans TC for Chinese), slight italic lean
-##  * a near-white polished face with only its lower half tinted
-##  * a thin dark outline and a soft coloured glow aura behind
-## and, above all, motion:
-##  * letters slam in from the right with a speed lean that straightens on
-##    impact, a white impact flash and a small overshoot
-##  * digits roll and lock left to right, each lock gives a tiny kick
-##  * a specular highlight sweeps across the whole word after it lands
-##  * the glow breathes, glints sparkle on the letters, then the word lifts
-##    away, letters spreading slightly as they fade
+## Reward numbers and announcements ("+128", "+12 EXP", "完美出爐！").
+##
+## Lettering is drawn the way casual-game logos are built, as flat layers with
+## no glow behind them: a soft contact shadow, one clean outline, a thin
+## "thickness" lip under the face, and a face with a gentle top-to-bottom
+## gradient and a single gloss. Fredoka Bold sets numerals and Latin, Chiron
+## GoRound TC Heavy sets Chinese, so both scripts share one rounded weight.
+##
+## Everything is one canvas item drawn in passes (all shadows, all outlines,
+## all faces), so a neighbour's outline never covers a face. Sizes snap to a
+## few tiers and `prewarm` rasterises their glyphs during loading, so nothing
+## is rasterised while a reward plays.
+##
+## Motion: each letter drops in with a soft squash and a small overshoot,
+## digits roll and lock left to right, one highlight sweeps across the word,
+## then it drifts up and fades.
 
-## [face top, face bottom, glow, outline]
-const PALETTES = {
-	"gold":[Color("ffffff"),Color("ffd66b"),Color("ffae00"),Color("2a1700")],
-	"orange":[Color("ffffff"),Color("ffc894"),Color("ff6a1f"),Color("2b1203")],
-	"exp":[Color("ffffff"),Color("a8e6ff"),Color("1fa8ff"),Color("061a33")],
-	"pink":[Color("ffffff"),Color("ffc0d8"),Color("ff3d84"),Color("2e0818")],
-	"mint":[Color("ffffff"),Color("b4f7d9"),Color("19d68f"),Color("04261a")],
-	"cream":[Color("ffffff"),Color("ffe9c7"),Color("ffc469"),Color("26180e")],
-	"night":[Color("ffffff"),Color("d6ccff"),Color("8a6bff"),Color("140e30")],
+## Looks. `outline`, `lip` and `halo` are visible widths as fractions of the
+## font size.
+##  face    "tint" (palette gradient), "light" (cream, palette only at the
+##          foot) or "white"
+##  ink     "deep" (dark tone of the palette), "cocoa" (the HUD's ink brown)
+##          or "mid" (the palette's own mid tone)
+##  halo    width of a white sticker border outside the outline (0 = none)
+const STYLES = {
+	"candy":{"face":"tint","ink":"deep","outline":0.075,"lip":0.07,"halo":0.0,"gloss":0.18},
+	"cream":{"face":"light","ink":"cocoa","outline":0.075,"lip":0.065,"halo":0.0,"gloss":0.0},
+	"sticker":{"face":"tint","ink":"deep","outline":0.05,"lip":0.05,"halo":0.075,"gloss":0.18},
+	"clean":{"face":"white","ink":"mid","outline":0.07,"lip":0.0,"halo":0.0,"gloss":0.0},
 }
-const LEAN = -0.18
+## Godot's outline size is roughly three times the width that ends up visible.
+const STROKE = 3.0
+static var style = "candy"
+
+## [face top, face bottom, lip (side of the letter), ink (outline)]
+const PALETTES = {
+	"gold":[Color("fff0a6"),Color("ffb52e"),Color("d9790b"),Color("6b3a10")],
+	"orange":[Color("ffd9a0"),Color("ff8f3a"),Color("d15a14"),Color("6e2e0c")],
+	"exp":[Color("c9f1ff"),Color("58bdff"),Color("2a86d9"),Color("143f75")],
+	"pink":[Color("ffd0df"),Color("ff729f"),Color("d6417a"),Color("7a2145")],
+	"mint":[Color("d2fbe6"),Color("58dba6"),Color("27a878"),Color("12533e")],
+	"cream":[Color("ffffff"),Color("ffe7bd"),Color("d3a97d"),Color("4a2f27")],
+	"night":[Color("ece6ff"),Color("a993ff"),Color("6d57d8"),Color("271c57")],
+	"grey":[Color("f4efe9"),Color("c9bcae"),Color("9c8d7f"),Color("4a3e36")],
+}
+const TIERS = [26,32,40,48,58,70,84,104,118]
 
 var text = ""
 var px = 48
 var palette = "gold"
 var glyphs: Array = []
-var icon_rect: TextureRect
+var icon: Texture2D
 var t = 0.0
 var life = 1.6
 var mode = "reward"
 var roll = 0.0
-var stagger = 0.04
+var stagger = 0.035
 var wave = 1.0
 var rainbow = false
 var rise = 40.0
+## "sad" letters sag and tilt instead of bouncing (a missed step).
+var mood = "happy"
 var origin = Vector2.ZERO
 var width = 0.0
 var glints: Array = []
-var glow_color = Color.WHITE
-var glint_layer: Control
+var face_layer: Control
+var face_material: ShaderMaterial
+var look: Dictionary
+var cols: Array
+var font: Font
+var baseline = 0.0
+var icon_x = 0.0
 
-static func spawn(parent: Node, at: Vector2, label: String, size_px: int, colors: String = "gold", icon: Texture2D = null, digits_roll: float = 0.0, duration: float = 1.6) -> PopText:
+static func stroke(size_px: int, visible: float) -> int:
+	return maxi(3,int(round(size_px*visible*STROKE)))
+
+static func tier(size_px: int) -> int:
+	var best = TIERS[0]
+	for s in TIERS:
+		if absi(s-size_px) < absi(best-size_px): best = s
+	return best
+
+static func spawn(parent: Node, at: Vector2, label: String, size_px: int, colors: String = "gold", icon_tex: Texture2D = null, digits_roll: float = 0.0, duration: float = 1.6) -> PopText:
 	var p = PopText.new()
-	p.text = label.replace("！","!")
-	p.px = size_px
+	p.text = label.replace("！","!").replace("？","?")
+	p.px = tier(size_px)
 	p.palette = colors
 	p.roll = digits_roll
 	p.life = duration
 	p.origin = at
+	p.icon = icon_tex
 	parent.add_child(p)
-	p.build(icon)
+	p.build()
 	p.position = at
 	return p
 
-func label_for(ch: String, f: Font, color: Color, outline: Color, outline_px: int) -> Label:
-	var l = Label.new()
-	l.text = ch
-	l.add_theme_font_override("font",f)
-	l.add_theme_font_size_override("font_size",px)
-	l.add_theme_color_override("font_color",color)
-	l.add_theme_color_override("font_outline_color",outline)
-	l.add_theme_constant_override("outline_size",outline_px)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
-
-func build(icon: Texture2D = null) -> void:
+func build() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var f = UIKit.display()
-	var cols: Array = PALETTES.get(palette,PALETTES.gold)
-	glow_color = cols[2]
-	var gap = px*0.01
-	var widths = []
+	font = UIKit.display()
+	look = STYLES.get(style,STYLES.candy)
+	cols = PALETTES.get(palette,PALETTES.gold)
 	width = 0.0
+	var widths = []
 	for ch in text:
-		var w = f.get_string_size(ch,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+		var w = font.get_string_size(ch,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+		if ch == " ": w = px*0.24
 		widths.append(w)
-		width += w+gap
-	var icon_w = px*1.15 if icon else 0.0
+		width += w
+	var icon_w = px*1.12 if icon else 0.0
 	width += icon_w
-	var ascent = f.get_ascent(px)
-	var ol = maxi(5,int(px*0.17))
-	# Layers back to front: two glow halos, a drop shadow, outline, face.
-	var specs = [
-		[Color(cols[2],0.16),int(px*0.95),Vector2.ZERO],
-		[Color(cols[2],0.30),int(px*0.5),Vector2.ZERO],
-		[Color(0,0,0,0.35),ol,Vector2(px*0.03,px*0.07)],
-		[cols[3],ol,Vector2.ZERO],
-		[Color.WHITE,0,Vector2.ZERO],
-	]
-	var roots = []
-	for k in range(specs.size()):
-		var root_layer = Node2D.new()
-		add_child(root_layer)
-		roots.append(root_layer)
+	# Optical centre of the capitals and numerals sits on the origin.
+	baseline = px*0.35
 	var x = -width*0.5
-	for i in range(text.length()):
-		var holders = []
-		var labels = []
-		var cx = x+widths[i]*0.5
-		for li in range(specs.size()):
-			var holder = Node2D.new()
-			holder.position = Vector2(cx,0)
-			holder.scale = Vector2.ZERO
-			roots[li].add_child(holder)
-			holders.append(holder)
-			var sp = specs[li]
-			var l = label_for(text[i],f,sp[0],sp[0],sp[1])
-			l.position = Vector2(-widths[i]*0.5,-ascent*0.62)+sp[2]
-			if li == specs.size()-1:
-				var m = ShaderMaterial.new()
-				m.shader = preload("res://shaders/candy_text.gdshader")
-				m.set_shader_parameter("top_color",cols[0])
-				m.set_shader_parameter("mid_color",cols[0].lerp(cols[1],0.25))
-				m.set_shader_parameter("bottom_color",cols[1])
-				m.set_shader_parameter("top_y",ascent-px*0.72)
-				m.set_shader_parameter("bottom_y",ascent+px*0.02)
-				m.set_shader_parameter("glyph_x",cx-widths[i]*0.5+width*0.5)
-				m.set_shader_parameter("sweep_width",px*0.35)
-				l.material = m
-			holder.add_child(l)
-			labels.append(l)
-		glyphs.append({"nodes":holders,"x":cx,"labels":labels,"char":text[i],"digit":text[i].is_valid_int(),"lock":0.0,"pop":0.0})
-		x += widths[i]+gap
-	if icon:
-		icon_rect = TextureRect.new()
-		icon_rect.texture = icon
-		icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon_rect.size = Vector2(px*1.3,px*1.3)
-		icon_rect.pivot_offset = icon_rect.size*0.5
-		icon_rect.position = Vector2(x+px*0.05,-px*0.62)
-		icon_rect.scale = Vector2.ZERO
-		icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(icon_rect)
-	glint_layer = Control.new()
-	glint_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glint_layer.draw.connect(draw_glints)
-	add_child(glint_layer)
 	var digit_i = 0
-	var digits = count_digits()
-	for g in glyphs:
+	var digits = 0
+	for ch in text: if ch.is_valid_int(): digits += 1
+	for i in range(text.length()):
+		var g = {"x":x+widths[i]*0.5,"w":widths[i],"char":text[i],"show":text[i],"digit":text[i].is_valid_int(),"lock":0.0,"pop":0.0,"pos":Vector2.ZERO,"scale":Vector2.ZERO,"rot":0.0,"a":0.0,"flash":0.0}
 		if g.digit:
 			g.lock = roll*(0.5+0.5*float(digit_i)/maxf(1.0,float(digits-1)))
 			digit_i += 1
+		glyphs.append(g)
+		x += widths[i]
+	icon_x = x+icon_w*0.5+px*0.04
+	face_material = ShaderMaterial.new()
+	face_material.shader = preload("res://shaders/candy_text.gdshader")
+	var top: Color = cols[0]
+	var bottom: Color = cols[1]
+	match look.face:
+		"light":
+			top = Color("fffefa")
+			bottom = Color("fff3da").lerp(cols[1],0.3)
+		"white":
+			top = Color.WHITE
+			bottom = Color("fff6ea")
+	face_material.set_shader_parameter("top_color",top)
+	face_material.set_shader_parameter("bottom_color",bottom)
+	face_material.set_shader_parameter("top_y",baseline-px*0.72)
+	face_material.set_shader_parameter("bottom_y",baseline+px*0.04)
+	face_material.set_shader_parameter("gloss",look.gloss)
+	face_material.set_shader_parameter("sweep_width",px*0.3)
+	face_material.set_shader_parameter("word_width",width)
+	face_layer = Control.new()
+	face_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face_layer.material = face_material
+	face_layer.draw.connect(draw_faces)
+	add_child(face_layer)
 
-func count_digits() -> int:
-	var n = 0
-	for ch in text: if ch.is_valid_int(): n += 1
-	return n
-
-func set_glyph(g: Dictionary, ch: String) -> void:
-	for l in g.labels: l.text = ch
+func ink() -> Color:
+	match look.ink:
+		"cocoa": return UIKit.COCOA
+		"mid": return cols[2].darkened(0.12)
+	return cols[3]
 
 func _process(delta: float) -> void:
 	t += delta
 	var n = glyphs.size()
-	var land_all = n*stagger+0.2
-	var sweep_t = clampf((t-land_all)/0.45,0,1)
-	var sweep_x = lerpf(-px,width+px,sweep_t) if t > land_all else -10000.0
+	var land_all = n*stagger+0.22
+	var sweep_t = clampf((t-land_all)/0.5,0,1)
+	face_material.set_shader_parameter("sweep",lerpf(-px,width+px,sweep_t) if t > land_all and sweep_t < 1.0 else -100000.0)
 	for i in range(n):
 		var g = glyphs[i]
-		var k = clampf((t-i*stagger)/0.2,0,1)
-		var e = ShopCeremony.out_cubic(k)
-		var out = clampf((t-(life-0.3)+(n-i)*0.012)/0.28,0,1) if mode != "hold" else 0.0
+		var k = clampf((t-i*stagger)/0.26,0,1)
+		var out = clampf((t-(life-0.28)+(n-i)*0.01)/0.26,0,1) if mode != "hold" else 0.0
 		g.pop = maxf(0.0,g.pop-delta*6.0)
-		# Slam: from wide and leaning hard, straighten with a squash on impact.
-		var impact = maxf(0.0,1.0-absf(t-i*stagger-0.2)*10.0)
-		var sx = lerpf(1.7,1.0,e)*(1.0+0.12*impact+0.15*g.pop)*(1.0-0.1*out)
-		var sy = lerpf(0.4,1.0,e)*(1.0-0.08*impact+0.15*g.pop)*(1.0-0.1*out)
-		var spread = (float(i)-n*0.5)*px*0.08*out
-		var y = sin(t*4.0-i*0.5)*px*0.012*wave*k-out*px*0.35
-		var slide = (1.0-e)*px*1.4
-		for li in range(g.nodes.size()):
-			var node: Node2D = g.nodes[li]
-			node.scale = Vector2(sx,sy) if k > 0.0 else Vector2.ZERO
-			node.skew = LEAN+(1.0-e)*-0.5
-			node.position = Vector2(g.x+slide+spread,y)
-			var a = minf(1.0,k*4.0)*(1.0-out)
-			if li < 2: a *= 0.75+0.25*sin(t*6.0+i)
-			node.modulate.a = a
-		var m: ShaderMaterial = g.labels.back().material
-		m.set_shader_parameter("flash",impact*0.9+g.pop*0.6)
-		m.set_shader_parameter("sweep",sweep_x)
+		# Drop in from just above, overshoot, then a soft squash as it lands.
+		var s = ShopCeremony.out_back(k,2.4)
+		var land = maxf(0.0,1.0-absf(k-0.78)*5.0) if k < 1.0 else 0.0
+		var sx = s*(1.0+0.10*land+0.16*g.pop)*(1.0-0.12*out)
+		var sy = s*(1.0-0.10*land+0.16*g.pop)*(1.0-0.12*out)
+		var y = -(1.0-ShopCeremony.out_cubic(k))*px*0.45+sin(t*3.6-i*0.55)*px*0.014*wave*k-out*px*0.3
+		g.scale = Vector2(sx,sy) if k > 0.0 else Vector2.ZERO
+		g.pos = Vector2(g.x,y)
+		g.rot = (1.0-k)*-0.12*(1.0 if i%2 == 0 else -1.0)
+		if mood == "sad":
+			g.rot = k*0.16*(1.0 if i%2 == 0 else -1.0)
+			g.pos.y = ShopCeremony.out_cubic(k)*px*0.10*(1.0 if i%2 == 0 else 0.4)-out*px*0.1
+			g.scale = Vector2.ONE*ShopCeremony.out_cubic(k)*(1.0-0.12*out) if k > 0.0 else Vector2.ZERO
+		g.a = minf(1.0,k*5.0)*(1.0-out)
+		g.flash = maxf(0.0,1.0-absf(t-i*stagger-0.2)*9.0)*0.55+g.pop*0.5
 		if k >= 1.0 and not g.has("landed"):
 			g.landed = true
-			if randf() < 0.6: glints.append({"p":Vector2(g.x+randf_range(-0.3,0.3)*px,randf_range(-0.45,0.1)*px),"t":0.0})
+			if g.char != " " and randf() < 0.3: glints.append({"p":Vector2(g.x+randf_range(-0.25,0.25)*px,randf_range(-0.5,-0.1)*px),"t":0.0})
 		if g.digit:
 			if t < g.lock:
-				if int(t*30) != int((t-delta)*30): set_glyph(g,str(randi()%10))
+				if int(t*30) != int((t-delta)*30): g.show = str(randi()%10)
 			elif not g.has("locked"):
 				g.locked = true
-				set_glyph(g,g.char)
+				g.show = g.char
 				if roll > 0.0: g.pop = 1.0
-	if icon_rect:
-		var k = clampf((t-n*stagger)/0.28,0,1)
-		var out = clampf((t-(life-0.3))/0.28,0,1) if mode != "hold" else 0.0
-		icon_rect.scale = Vector2.ONE*(ShopCeremony.out_back(k,2.6)*(1.0-0.1*out))
-		icon_rect.rotation = (1.0-k)*0.8+sin(t*4.0)*0.06
-		icon_rect.modulate.a = 1.0-out
 	for gl in glints: gl.t += delta
 	glints = glints.filter(func(gl): return gl.t < 0.45)
-	glint_layer.queue_redraw()
 	if mode == "reward":
-		position = origin+Vector2(0,-rise*ShopCeremony.out_cubic(t/0.5)-t*6.0)
-		if t >= life: queue_free()
+		position = origin+Vector2(0,-rise*ShopCeremony.out_cubic(t/0.55)-t*5.0)
+		if t >= life:
+			queue_free()
+			return
+	queue_redraw()
+	face_layer.queue_redraw()
 
-## Four-point glints that flare on letters as they land.
-func draw_glints() -> void:
+func put(g: Dictionary, offset: Vector2 = Vector2.ZERO) -> void:
+	draw_set_transform(g.pos+offset,g.rot,g.scale)
+
+## Back layers, one pass each across the whole word.
+func _draw() -> void:
+	var ol = stroke(px,look.outline)
+	var lip = Vector2(0,px*look.lip)
+	var halo = stroke(px,look.halo) if look.halo > 0.0 else 0
+	var dark = ink()
+	# Soft contact shadow under the letters.
+	for g in glyphs:
+		if g.a <= 0.0 or g.char == " ": continue
+		put(g,lip+Vector2(0,px*0.06))
+		draw_string_outline(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ol+halo+stroke(px,0.035),Color(0.16,0.07,0.03,0.2*g.a))
+	if halo > 0:
+		for g in glyphs:
+			if g.a <= 0.0 or g.char == " ": continue
+			for o in [Vector2.ZERO,lip]:
+				put(g,o)
+				draw_string_outline(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ol+halo,Color(1,1,1,g.a))
+	for g in glyphs:
+		if g.a <= 0.0 or g.char == " ": continue
+		for o in ([lip,Vector2.ZERO] if look.lip > 0.0 else [Vector2.ZERO]):
+			put(g,o)
+			draw_string_outline(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ol,Color(dark,g.a))
+	if look.lip > 0.0:
+		var side: Color = cols[2] if look.ink != "cocoa" else cols[2].lerp(UIKit.COCOA,0.25)
+		for g in glyphs:
+			if g.a <= 0.0 or g.char == " ": continue
+			put(g,lip)
+			draw_string(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(side,g.a))
+	if icon:
+		var n = glyphs.size()
+		var k = clampf((t-n*stagger)/0.3,0,1)
+		var out = clampf((t-(life-0.28))/0.26,0,1) if mode != "hold" else 0.0
+		var s = ShopCeremony.out_back(k,2.6)*(1.0-0.12*out)
+		var side_px = px*1.22
+		draw_set_transform(Vector2(icon_x,-px*0.02-out*px*0.3),(1.0-k)*0.7+sin(t*3.6)*0.05,Vector2.ONE*s)
+		draw_texture_rect(icon,Rect2(-Vector2(side_px,side_px)*0.5,Vector2(side_px,side_px)),false,Color(1,1,1,1.0-out))
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+
+## Faces, then the small glints that flare on a few letters as they land.
+## The vertex colour carries per-letter data for the shader:
+## r = where the letter sits across the word, g = flash, a = opacity.
+func draw_faces() -> void:
+	var f = face_layer
+	for g in glyphs:
+		if g.a <= 0.0 or g.char == " ": continue
+		f.draw_set_transform(g.pos,g.rot,g.scale)
+		f.draw_string(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color((g.x+width*0.5)/maxf(1.0,width),g.flash,0.0,g.a))
+	f.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	for gl in glints:
 		var k = gl.t/0.45
-		var s = px*0.32*sin(k*PI)
-		glint_layer.draw_circle(gl.p,s*0.3,Color(glow_color,0.5*(1.0-k)))
-		glint_layer.draw_colored_polygon(UIKit.star_points(gl.p,s,s*0.12,4,0.0),Color(1,1,1,1.0-k))
+		var s = px*0.26*sin(k*PI)
+		if s < 1.5: continue
+		# b = 1 marks plain white geometry for the shader.
+		f.draw_colored_polygon(UIKit.star_points(gl.p,s,s*0.14,4,0.0),Color(0,0,1,1.0-k))
+
+## Rasterises the glyphs the rewards use (pairs of [text, size]) in one
+## off-screen draw during loading, and draws one faint letter on screen so the
+## lettering shader's pipeline is compiled before the first reward.
+static func prewarm(parent: Node, phrases: Array) -> void:
+	var c = Control.new()
+	c.position = Vector2(-4000,-4000)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var f = UIKit.display()
+	var l = STYLES.get(style,STYLES.candy)
+	c.draw.connect(func():
+		for p in phrases:
+			var words = str(p[0]).replace("！","!").replace("？","?")
+			var s = tier(int(p[1]))
+			var ol = stroke(s,l.outline)
+			var halo = stroke(s,l.halo) if l.halo > 0.0 else 0
+			var sizes = {ol:true,ol+halo:true,ol+halo+stroke(s,0.035):true}
+			c.draw_string(f,Vector2.ZERO,words,HORIZONTAL_ALIGNMENT_LEFT,-1,s,Color.WHITE)
+			for o in sizes: c.draw_string_outline(f,Vector2.ZERO,words,HORIZONTAL_ALIGNMENT_LEFT,-1,s,o,Color.WHITE))
+	parent.add_child(c)
+	var probe = spawn(parent,Vector2(4,4),"0",26,"gold",null,0.0,0.2)
+	probe.modulate.a = 0.02
+	await parent.get_tree().process_frame
+	await parent.get_tree().process_frame
+	c.queue_free()

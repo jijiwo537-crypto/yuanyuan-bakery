@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="150" viewBox="0 0 220 150">
+  <defs>
+    <linearGradient id="in" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9cfe0"/><stop offset="1" stop-color="#d7ecf5"/></linearGradient>
+  </defs>
+  <ellipse cx="110" cy="52" rx="98" ry="34" fill="url(#in)" stroke="#4a2f27" stroke-width="4"/>
+  <path d="M30 44 Q110 14 190 44" fill="none" stroke="#8fbdd2" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="190" viewBox="0 0 110 190">
+  <defs>
+    <linearGradient id="bag" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd3de"/><stop offset="0.5" stop-color="#f9a3b6"/><stop offset="1" stop-color="#e2768f"/></linearGradient>
+    <linearGradient id="tip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#aebbc4"/></linearGradient>
+  </defs>
+  <path d="M43 150 L50 184 L60 184 L67 150z" fill="url(#tip)" stroke="#4a2f27" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M47 164 H63 M49 174 H61" stroke="#4a2f27" stroke-width="2" opacity="0.4"/>
+  <path d="M18 44 C8 60 30 132 41 154 H69 C80 132 102 60 92 44 C80 30 30 30 18 44z" fill="url(#bag)" stroke="#4a2f27" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M26 22 C14 10 34 2 44 12 C52 2 68 4 70 14 C84 6 98 20 84 30 C92 36 88 46 78 44 L32 44 C20 46 16 34 26 22z" fill="#ffc0cf" stroke="#4a2f27" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M24 46 C40 54 70 54 86 46" fill="none" stroke="#4a2f27" stroke-width="4" stroke-linecap="round"/>
+  <path d="M30 62 C30 88 40 122 48 142" fill="none" stroke="#fff0f4" stroke-width="7" stroke-linecap="round" opacity="0.8"/>
+  <path d="M40 20 q4 8 0 16 M58 16 q3 9 -1 18" fill="none" stroke="#e2768f" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+</svg>
