@@ -476,6 +476,10 @@ func _ready() -> void:
 	add_child(camera)
 	build_room()
 	update_camera()
+	crowd_solver = CrowdSolver.new()
+	crowd_solver.world = self
+	crowd_solver.process_priority = 100
+	add_child(crowd_solver)
 
 func build_room() -> void:
 	# The shop shell has its chairs cut out (tools/split_chairs.gd); each chair
@@ -1095,6 +1099,12 @@ func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Nod
 	root.scale = Vector3.ONE*size
 	if not kind.begins_with("drink"): cylinder(root,Vector3(0,0.035,0),0.42,0.065,"fff2dc")
 	match kind:
+		"prism":
+			var cake = Node3D.new()
+			cake.position.y = 0.06
+			cake.scale = Vector3.ONE*0.6
+			root.add_child(cake)
+			preload("res://scripts/prism_cake.gd").build(self,cake)
 		"pudding":
 			cylinder(root,Vector3(0,0.22,0),0.29,0.34,"f1cb78",0.23)
 			cylinder(root,Vector3(0,0.4,0),0.24,0.035,"aa7349")
@@ -1511,6 +1521,65 @@ func step_guests(delta: float) -> void:
 	departing = departing.filter(func(actor): return is_instance_valid(actor) and not actor.is_queued_for_deletion())
 	if is_instance_valid(door): door.rotation.y = lerpf(door.rotation.y,-1.25 if door_open_request else 0.0,1-exp(-delta*4))
 	door_open_request = false
+
+# ------------------------------------------------------------ crowd
+## Runs after every walker has moved this frame (high process priority), so
+## bodies are separated before anything is drawn.
+class CrowdSolver extends Node:
+	var world
+	func _process(_delta: float) -> void:
+		if is_instance_valid(world): world.resolve_crowd()
+
+var crowd_solver: CrowdSolver
+
+## [node, radius, mobility]. Mobility 0 means "solid, never pushed": guests in
+## the middle of pulling out a chair or hopping are animated precisely.
+func crowd_bodies() -> Array:
+	var out: Array = []
+	if is_instance_valid(manager):
+		out.append([manager,0.34,0.22 if not path.is_empty() else 0.45])
+	for m in minis:
+		if is_instance_valid(m) and m.visible: out.append([m,0.22,1.0])
+	if is_instance_valid(customer_root):
+		for child in customer_root.get_children():
+			if not child is GuestActor or not child.visible or child.is_queued_for_deletion() or child.delay > 0.0: continue
+			if child.state in ["enter","exit","wait"]: out.append([child,0.28,0.8])
+			elif child.state in ["pull","hop_on","hop_off","tuck","untuck","exit_chair"]: out.append([child,0.26,0.0])
+	return out
+
+## Pairwise soft-body separation. Pushes are split by mobility and only land on
+## walkable floor (walkers already outside the grid, at the door or strolling
+## past, move freely), so nobody is shoved into furniture.
+func resolve_crowd() -> void:
+	var bodies = crowd_bodies()
+	var n = bodies.size()
+	if n < 2: return
+	for _pass in range(2):
+		for i in range(n):
+			for j in range(i+1,n):
+				var a: Node3D = bodies[i][0]
+				var b: Node3D = bodies[j][0]
+				var d = Vector2(b.position.x-a.position.x,b.position.z-a.position.z)
+				var gap = float(bodies[i][1])+float(bodies[j][1])
+				var l = d.length()
+				if l >= gap: continue
+				var ma = float(bodies[i][2])
+				var mb = float(bodies[j][2])
+				if ma+mb <= 0.0: continue
+				var normal = d/l if l > 0.0005 else Vector2(1,0).rotated(float(i*7+j*13))
+				var overlap = gap-l
+				nudge(a,-normal*overlap*ma/(ma+mb))
+				nudge(b,normal*overlap*mb/(ma+mb))
+
+func nudge(actor: Node3D, by: Vector2) -> void:
+	if by.length_squared() < 1e-8: return
+	var from = actor.position
+	var free = not walkable(from)
+	for candidate in [Vector3(by.x,0,by.y),Vector3(by.x,0,0),Vector3(0,0,by.y)]:
+		var to = from+candidate
+		if free or walkable(to):
+			actor.position = Vector3(to.x,from.y,to.z)
+			return
 
 func build_sunlight() -> void:
 	atmosphere = InkCamera.install(camera,true,1.42)

@@ -89,15 +89,19 @@ func _gui_input(event: InputEvent) -> void:
 				shake = 1.0
 				for i in range(3): splash.append({"p":Vector2(size.x*0.5,size.y*0.52),"v":Vector2(randf_range(-160,160),randf_range(-220,-90)),"life":0.5})
 				if feedback:
-					feedback.blip(520.0*pow(2.0,taps/12.0*2.0),0.08,-12)
+					feedback.sound("whisk",taps*0.8)
+					feedback.blip(feedback.pentatonic(taps,523.25),0.08,-14)
 					feedback.buzz(0.35,10)
 				if taps >= need: grade(4 if st < 1.3 else (3 if st < 1.8 else (2 if st < 2.4 else 1)))
 		"oven":
 			if event.pressed:
+				if feedback: feedback.sound("oven_stop")
 				var a = absf(needle_angle_norm()-0.5)/zone_half()
 				grade(4 if a < 1.0 else (3 if a < 1.7 else (2 if a < 2.6 else (1 if a < 3.8 else 0))))
 		"piping","pour":
-			if event.pressed: holding = true
+			if event.pressed:
+				holding = true
+				if feedback: feedback.sound("pour")
 			elif holding:
 				holding = false
 				var b = band()
@@ -127,9 +131,10 @@ func grade(g: int) -> void:
 	UIKit.punch(self,0.03+0.012*g,0.3)
 	step_result.emit(perfect)
 	if feedback:
-		if g >= 3: feedback.fanfare()
-		elif g >= 1: feedback.blip(523.25*pow(1.26,g),0.16,-9)
-		else: feedback.play("error")
+		if g == 4: feedback.play("perfect")
+		elif g == 3: feedback.play("grade_great")
+		elif g >= 1: feedback.play("grade_good")
+		else: feedback.play("grade_miss")
 	step += 1
 	if step >= steps.size():
 		done = true

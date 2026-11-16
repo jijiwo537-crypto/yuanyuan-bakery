@@ -73,6 +73,32 @@ func run() -> void:
 		if game.state.data.served > 1: break
 	check(saw_bake and game.state.data.served == 2,"empty inventory triggers hands-on baking and delivery")
 	check(game.state.data.coins > 300,"service and perfect baking generate income")
+	# A dish nobody is waiting for never stays on the tray.
+	var unwanted = -1
+	for i in game.state.unlocked_recipes():
+		if not game.state.data.orders.has(i) and not game.state.data.orders.has(float(i)): unwanted = i
+	if unwanted >= 0:
+		var stock_before = int(game.state.data.stock[unwanted])
+		game.state.data.cargo = [unwanted]
+		game.refresh()
+		check(game.world.carry_root.visible,"tray shows a carried dish")
+		game.reconcile_cargo()
+		check(game.state.data.cargo.is_empty() and not game.world.carry_root.visible and int(game.state.data.stock[unwanted]) == stock_before+1,"orphaned dish returns to the display and the tray hides")
+	# Bodies never overlap: two helpers dropped onto Yuanyuan get pushed apart.
+	game.world.sync_minis(2)
+	for m in game.world.minis:
+		m.job = {"kind":"test"}
+		m.route = []
+		m.position = game.world.manager.position+Vector3(0.02,0,0)
+	await create_timer(0.5).timeout
+	var closest = INF
+	var bodies = [game.world.manager]+game.world.minis
+	for i in range(bodies.size()):
+		for j in range(i+1,bodies.size()):
+			var d = Vector2(bodies[i].position.x-bodies[j].position.x,bodies[i].position.z-bodies[j].position.z).length()
+			closest = minf(closest,d)
+	check(closest >= 0.42,"characters are separated instead of overlapping (closest %.2f)" % closest)
+	for m in game.world.minis: m.job = {}
 	game.day_time = game.day_length - 24.1
 	for frame in range(420):
 		await create_timer(0.1).timeout

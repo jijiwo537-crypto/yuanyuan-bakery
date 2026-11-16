@@ -158,6 +158,14 @@ class CurrencyPill extends Control:
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 		var tex = IconStudio.tex(icon+"_still") if icon in ["coin","star"] else IconStudio.tex(icon)
 		var s = h*1.08*(1.0+0.18*wiggle)
+		if wiggle > 0.0 or gain_t > 0.0:
+			# Collection glow: a warm halo and a sheen across the pill.
+			var glow = maxf(wiggle,gain_t*0.6)
+			var tint = Color(1,0.85,0.4) if icon == "coin" else Color(1,0.6,0.8)
+			for i in range(4): draw_circle(Vector2(h*0.5,h*0.5),h*(0.55+i*0.12)*(1.0+0.2*glow),Color(tint,0.10*glow))
+			var sx = body.position.x+body.size.x*fposmod(t*2.2,1.4)-20
+			if sx < body.end.x-10:
+				draw_colored_polygon(PackedVector2Array([Vector2(sx,body.position.y+2),Vector2(sx+22,body.position.y+2),Vector2(sx+8,body.end.y-2),Vector2(sx-14,body.end.y-2)]),Color(1,1,1,0.55*glow))
 		if tex: draw_texture_rect(tex,Rect2(Vector2(h*0.5-s*0.5,h*0.5-s*0.52),Vector2(s,s)),false)
 		if gain_t > 0 and gain != 0:
 			var gs = "+%d" % gain

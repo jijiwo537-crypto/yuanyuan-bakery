@@ -132,6 +132,54 @@ func start_eating(recipe: int, stay: bool = false) -> void:
 	if not chair.is_empty():
 		meal = world.dessert(world,world.table_serving_position(chair),recipe,0.74)
 
+## Table slab (apron and top) relative to a seated body, and its radius.
+const TABLE_RADIUS = 0.79
+const SLAB_LOW = 0.33
+const SLAB_HIGH = 0.56
+static var body_profiles := {}
+var seat_cache := {}
+
+## Body points that could meet the table slab, in this actor's frame.
+func body_profile() -> PackedVector2Array:
+	if body_profiles.has(gait): return body_profiles[gait]
+	var pts := PackedVector2Array()
+	for m in body.find_children("*","MeshInstance3D",true,false):
+		var xf: Transform3D = m.transform
+		var n: Node = m.get_parent()
+		while n != null and n != body:
+			if n is Node3D: xf = n.transform*xf
+			n = n.get_parent()
+		xf = body.transform*xf
+		for sidx in m.mesh.get_surface_count():
+			var verts: PackedVector3Array = m.mesh.surface_get_arrays(sidx)[Mesh.ARRAY_VERTEX]
+			var stride = maxi(1,verts.size()/600)
+			for i in range(0,verts.size(),stride):
+				var v = xf*verts[i]
+				if v.y >= SLAB_LOW and v.y <= SLAB_HIGH and v.z > 0.0: pts.append(Vector2(v.x,v.z))
+	body_profiles[gait] = pts
+	return pts
+
+## Signed distance along chair.out from the chair centre to where this guest
+## sits: -0.06 tucks right in; positive values keep a clear gap to the table.
+func seat_offset() -> float:
+	if chair.is_empty(): return -0.06
+	var key = chair.index
+	if seat_cache.has(key): return seat_cache[key]
+	var to_table = Vector2(chair.table.x-chair.home.x,chair.table.z-chair.home.z).length()
+	var pts = body_profile()
+	var o = -0.06
+	while o < 0.5:
+		var clear = true
+		for p in pts:
+			var along = to_table+o-p.y
+			if along*along+p.x*p.x < (TABLE_RADIUS+0.035)*(TABLE_RADIUS+0.035):
+				clear = false
+				break
+		if clear: break
+		o += 0.02
+	seat_cache[key] = o
+	return o
+
 func release_chair() -> void:
 	if not chair.is_empty():
 		world.free_chair(chair)
@@ -179,8 +227,11 @@ func _process(delta: float) -> void:
 		"tuck":
 			timer += delta
 			var k = smooth(timer/0.4)
-			chair_out(1.0-k)
-			position = chair.home+chair.out*0.4*(1.0-k)+chair.inward*0.06*k+Vector3(0,chair.top-0.06,0)
+			# Tuck in only as far as this body clears the table edge; a bigger
+			# guest keeps the chair a little pulled out instead of clipping.
+			var o = seat_offset()
+			chair_out(lerpf(1.0,maxf(0.0,o+0.06)/0.4,k))
+			position = chair.home+chair.out*lerpf(0.4,o,k)+Vector3(0,chair.top-0.06,0)
 			face(chair.table-chair.home,delta,6)
 			pose_idle(delta,1.0)
 			if timer >= 0.42:
@@ -215,8 +266,9 @@ func _process(delta: float) -> void:
 		"untuck":
 			timer += delta
 			var k = smooth(timer/0.35)
-			chair_out(k)
-			position = chair.home+chair.out*0.4*k+Vector3(0,chair.top-0.06,0)
+			var o = seat_offset()
+			chair_out(lerpf(maxf(0.0,o+0.06)/0.4,1.0,k))
+			position = chair.home+chair.out*lerpf(o,0.4,k)+Vector3(0,chair.top-0.06,0)
 			face(chair.out,delta,5)
 			pose_idle(delta,1.0)
 			if timer >= 0.38: start_hop(chair.approach,"exit_chair")
@@ -337,9 +389,11 @@ func walk(delta: float) -> void:
 	moving_amount = move_toward(moving_amount,1,delta*4)
 	var hurry = 1.35 if state == "exit" and world.closing_in <= 24.0 else 1.0
 	var step = speed*hurry*delta
-	if gait == "laide":
-		step *= maxf(0.0,sin(phase))*PI
 	var heading = dir.normalized()
+	# Indoors, steer around other walkers; the crowd solver keeps bodies apart.
+	if not stroll and state != "exit" and world.walkable(position):
+		heading = avoid(heading,delta)
+		step *= yield_factor
 	var next = position+heading*minf(step,dir.length())
 	if state == "exit" or world.guest_walkable(next) or not world.guest_walkable(position): position = next
 	position.y = ground_y
@@ -368,18 +422,10 @@ func pose_walk(delta: float) -> void:
 		var pulse = cos(phase*2.0)
 		body.scale = Vector3(1-0.03*pulse,1+0.05*pulse,1-0.03*pulse)
 		contact = bob < 0.15
-	elif gait == "laide":
-		var flight = maxf(0,swing)
-		var settle = maxf(0,-swing)
-		var frog = true
-		body.position = Vector3.UP*flight*0.081
-		body.rotation = Vector3(-0.085*cos(phase),0,0.025*sin(phase*0.5))
-		var stretch = 0.065*flight-0.085*settle
-		body.scale = Vector3(1-stretch*0.45,1+stretch,1-stretch*0.45)
-		set_legs(phase,0)
-		contact = swing <= 0
 	else:
-		var roll = 0.105 if gait == "mimi" else 0.065
+		# Laide strides on two webbed feet like everyone else, with a slight
+		# frog-ish sway instead of the old hop.
+		var roll = {"mimi":0.105,"laide":0.085}.get(gait,0.065)
 		set_legs(phase,moving_amount)
 		body.position = Vector3(-swing*0.022,bob*bob*0.042,0)
 		body.rotation = Vector3(0.045+0.025*cos(phase*2),0.045*sin(phase-0.3),swing*roll)

@@ -15,12 +15,13 @@ func _init() -> void:
 	fresh()
 
 func fresh() -> void:
-	data = {"version":1,"coins":280,"stars":6,"xp":0,"served":0,"stock":[],"job":{},"staff":false,"oven":0,"decor":0,"expansion":0,"orders":[0,0,0],"guests":[0,1,2],"collection":{},"equipped":"","draws":0,"pity_epic":0,"pity_legend":0,"pity_prism":0,"history":[],"last_seen":int(Time.get_unix_time_from_system()),"sound":true,"haptics":true,"motion":true,"day_claimed":"","tutorial":false}
+	data = {"version":1,"coins":280,"stars":6,"xp":0,"served":0,"stock":[],"job":{},"staff":false,"oven":0,"decor":0,"expansion":0,"orders":[0,0,0],"guests":[0,1,2],"collection":{},"equipped":"","menu":{},"draws":0,"pity_epic":0,"pity_legend":0,"pity_prism":0,"history":[],"last_seen":int(Time.get_unix_time_from_system()),"sound":true,"haptics":true,"motion":true,"day_claimed":"","tutorial":false}
 	data.stock = empty_stock()
 	data.stock[0] = 2
 	data.merge({"cargo":[],"combo":0,"combo_remaining":0.0,"best_combo":0,"shift_served":0,"shift_claimed":false,"quality":0,"patience":[100.0,100.0,100.0],"lost":0})
 	data.merge({"day":1,"whisk":0,"piping":0,"affection":{},"best_day_stars":{}})
 	data.merge({"achievements":{},"perfects":0,"cleaned":0,"three_stars":0,"upgrades":0,"minis":0,"visits":{}})
+	data.menu = starter_menu()
 
 const ACHIEVEMENTS = [
 	["first_serve","第一位客人","送出第一份甜點","served",1,2],
@@ -39,6 +40,9 @@ const ACHIEVEMENTS = [
 	["rainbow","虹光降臨","抽到虹光收藏","rainbow",1,20],
 	["upgrade_5","用心經營","完成 5 次升級","upgrades",5,5],
 	["rich","小富翁","同時擁有 1000 金幣","coins",1000,5],
+	["menu_8","豐盛菜單","菜單收集 8 道料理","menu",8,4],
+	["menu_all","全餐大師","菜單收集全部料理","menu_all",1,25],
+	["star_5","招牌料理","任一道料理升到 ★5","menu_star",5,8],
 ]
 
 func achievement_value(stat: String) -> int:
@@ -54,7 +58,13 @@ func achievement_value(stat: String) -> int:
 			for id in data.affection: best = maxi(best,affection_level(id))
 			return best
 		"draws": return int(data.draws)
-		"rainbow": return 1 if data.collection.has("rainbow") else 0
+		"rainbow": return 1 if owns(recipe_index("prism")) else 0
+		"menu": return menu_count()
+		"menu_all": return 1 if menu_count() >= catalog.recipes.size() else 0
+		"menu_star":
+			var best = 0
+			for i in range(catalog.recipes.size()): best = maxi(best,menu_stars(i))
+			return best
 		"upgrades": return int(data.get("upgrades",0))
 		"coins": return int(data.coins)
 	return 0
@@ -82,11 +92,45 @@ func stock_total() -> int:
 	for n in data.stock: total += int(n)
 	return total
 
-## Recipes unlocked at the shop's current level.
+# ------------------------------------------------------------ menu
+## The menu is what the shop can serve. Three starters are always on it; every
+## other dish comes from the capsule machine. Drawing a dish again raises its
+## star rank (each ★ above the first adds 10% to its price, up to ★5).
+const MAX_MENU_STARS = 5
+
+func starter_menu() -> Dictionary:
+	var out = {}
+	for r in catalog.recipes:
+		if r.get("starter",false): out[str(r.id)] = 1
+	return out
+
+func recipe_index(id: String) -> int:
+	for i in range(catalog.recipes.size()):
+		if str(catalog.recipes[i].id) == id: return i
+	return -1
+
+func owns(index: int) -> bool:
+	if index < 0 or index >= catalog.recipes.size(): return false
+	if not data.has("menu") or not data.menu is Dictionary: data.menu = starter_menu()
+	return int(data.menu.get(str(catalog.recipes[index].id),0)) > 0
+
+func menu_count() -> int:
+	var n = 0
+	for i in range(catalog.recipes.size()): if owns(i): n += 1
+	return n
+
+func menu_stars(index: int) -> int:
+	if not owns(index): return 0
+	return mini(MAX_MENU_STARS,int(data.menu.get(str(catalog.recipes[index].id),0)))
+
+func price_of(index: int) -> int:
+	return int(round(float(recipe(index).price)*(1.0+0.1*float(maxi(0,menu_stars(index)-1)))))
+
+## Recipes on the shop's menu.
 func unlocked_recipes() -> Array:
 	var out = []
 	for i in range(catalog.recipes.size()):
-		if level() >= int(catalog.recipes[i].level): out.append(i)
+		if owns(i): out.append(i)
 	return out
 
 func random_order() -> int:
@@ -106,7 +150,7 @@ func bake(index: int) -> String:
 	if index < 0 or index >= catalog.recipes.size(): return "找不到這份食譜"
 	var r = recipe(index)
 	if not data.job.is_empty(): return "烤箱正在忙碌中"
-	if level() < int(r.level): return "店鋪 Lv.%d 解鎖" % r.level
+	if not owns(index): return "這道料理還不在菜單上"
 	# A free basic batch prevents a permanent economic dead end.
 	var rescue = index == 0 and data.coins < 2 and stock_total() == 0
 	if data.coins < int(r.cost) and not rescue: return "金幣不足，先送出現有的甜點吧"
@@ -220,7 +264,7 @@ func complete_order(slot: int, manual: bool = true) -> Dictionary:
 		data.combo_remaining = combo_window()
 		data.best_combo = maxi(data.best_combo,data.combo)
 		data.affection[guest_id] = int(data.affection.get(guest_id,0)) + (2 if int(data.quality) >= 6 else 1)
-	var earned = int(recipe(index).price) + data.decor * 3
+	var earned = price_of(index) + data.decor * 3
 	var tip = int((data.combo-1)*1.5) + data.quality + (affection_level(guest_id)-1)*2 if manual else 0
 	if manual: data.quality = 0
 	earned += tip
@@ -245,7 +289,7 @@ func affection_level(id: String) -> int:
 func craft(index: int, quality: int) -> String:
 	if index < 0 or index >= catalog.recipes.size(): return "找不到這份食譜"
 	var r = recipe(index)
-	if level() < int(r.level): return "店鋪 Lv.%d 解鎖" % r.level
+	if not owns(index): return "這道料理還不在菜單上"
 	var rescue = index == 0 and data.coins < 2 and stock_total() == 0
 	if data.coins < int(r.cost) and not rescue: return "金幣不足"
 	data.coins -= 0 if rescue else int(r.cost)
@@ -327,26 +371,32 @@ func rarity_from_roll(roll: float, minimum: int = 0) -> int:
 		if target < 0.0: return i
 	return catalog.rarities.size() - 1
 
+## Draws a dish for the menu. The prize is committed and saved before the
+## show plays, so quitting mid-animation can neither lose nor reroll it.
 func draw() -> Dictionary:
 	if data.stars < 3: return {}
 	data.stars -= 3
 	var rarity = rarity_from_roll(rng.randf(), minimum_rarity())
-	var candidates = catalog.collectibles.filter(func(item): return int(item.rarity) == rarity)
-	var item: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)].duplicate()
-	var old = int(data.collection.get(item.id, 0))
-	data.collection[item.id] = old + 1
-	data.equipped = item.id
+	var candidates = []
+	for i in range(catalog.recipes.size()):
+		if int(catalog.recipes[i].get("rarity",0)) == rarity: candidates.append(i)
+	if candidates.is_empty(): candidates = [0]
+	var index: int = candidates[rng.randi_range(0, candidates.size() - 1)]
+	var r: Dictionary = catalog.recipes[index]
+	var id = str(r.id)
+	if not data.menu is Dictionary: data.menu = starter_menu()
+	var old = int(data.menu.get(id, 0))
+	var maxed = old >= MAX_MENU_STARS
+	data.menu[id] = mini(old + 1, MAX_MENU_STARS)
+	if maxed: data.stars += 1
 	data.draws += 1
 	data.pity_epic = 0 if rarity >= 2 else data.pity_epic + 1
 	data.pity_legend = 0 if rarity >= 3 else data.pity_legend + 1
 	data.pity_prism = 0 if rarity >= 4 else data.pity_prism + 1
-	item["duplicate"] = old > 0
-	if old > 0: data.stars += 1
-	data.history.push_front({"id":item.id,"rarity":rarity,"time":int(Time.get_unix_time_from_system())})
+	data.history.push_front({"id":id,"rarity":rarity,"time":int(Time.get_unix_time_from_system())})
 	if data.history.size() > 100: data.history.resize(100)
-	# Commit before the reveal: closing the app cannot reroll or lose this prize.
 	save_game()
-	return item
+	return {"id":id,"name":str(r.name),"rarity":rarity,"description":str(r.get("desc","")),"recipe":index,"duplicate":old > 0,"stars":menu_stars(index),"maxed":maxed,"price":price_of(index)}
 
 func claim_daily() -> bool:
 	var today = Time.get_date_string_from_system(true)
@@ -436,6 +486,14 @@ func load_game(path: String = "", now: int = -1) -> bool:
 	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism","day","whisk","piping","perfects","cleaned","three_stars","upgrades","minis"]: data[key] = int(data[key])
 	if data.staff and int(data.minis) == 0: data.minis = 1
 	if not data.achievements is Dictionary: data.achievements = {}
+	# Saves from before the menu capsule: keep every dish the shop's level had
+	# already unlocked, on top of the three starters.
+	if not loaded.has("menu") or not data.menu is Dictionary:
+		data.menu = starter_menu()
+		for r in catalog.recipes:
+			if level() >= int(r.get("level",99)) and int(r.get("rarity",0)) < 4: data.menu[str(r.id)] = 1
+	for i in range(data.orders.size()):
+		if not owns(int(data.orders[i])): data.orders[i] = random_order()
 	if not data.affection is Dictionary: data.affection = {}
 	while data.stock.size() < catalog.recipes.size(): data.stock.append(0)
 	if now < 0: now = int(Time.get_unix_time_from_system())

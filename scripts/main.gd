@@ -66,7 +66,9 @@ var gacha: GachaShow
 ## HUD groups pinned to the real screen edges on wide displays.
 var hud_left: Array = []
 var hud_right: Array = []
-var achievement_banner: HUD.AchievementBanner
+var achievement_banner: AchievementShow
+var trophy_button: Control
+var ceremony: ShopCeremony
 var clean_badges := {}
 var shop_ui: Control
 var shop_badges := {}
@@ -129,6 +131,8 @@ func fit_playfield() -> void:
 	# Keep the corner HUD inside the device's safe area (notch / Dynamic Island
 	# side and the rounded corners), measured in canvas units.
 	var inset = safe_insets(extent)
+	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x+14,112)
+	if is_instance_valid(ceremony): ceremony.bleed = game_margin+Vector2(OVERSCAN,OVERSCAN)+Vector2(8,8)
 	for node in hud_left:
 		if not node.has_meta("base_x"): node.set_meta("base_x",node.position.x)
 		node.position.x = float(node.get_meta("base_x"))-game_margin.x+inset.x
@@ -195,7 +199,7 @@ func button(parent: Node, text: String, rect: Rect2, action: Callable, palette: 
 	return b
 
 func icon_button(parent: Node, kind: String, pos: Vector2, action: Callable, hint: String, palette: String = "paper") -> CandyButton:
-	var sound_kind = "discovery" if kind in ["trophy","collection","book"] else ("glass" if kind in ["settings","gear"] else "paper")
+	var sound_kind = "discovery" if kind in ["trophy","collection","book"] else ("gear" if kind in ["settings","gear"] else "paper")
 	var b = button(parent,"",Rect2(pos,Vector2(62,62)),action,palette,21,false,sound_kind)
 	b.radius = 29
 	b.tooltip_text = hint
@@ -206,14 +210,20 @@ func icon_button(parent: Node, kind: String, pos: Vector2, action: Callable, hin
 	b.add_child(icon)
 	return b
 
+## Each button family has its own material: paper flicks, mint glass, sweet
+## strawberry pops, warm honey marimba and airy sky bells. A few captions get
+## a cue of their own.
 func button_sound(caption: String, palette: String) -> String:
-	if caption.contains("開店"): return "open"
-	if caption.contains("成就") or caption.contains("收藏"): return "discovery"
-	if caption.contains("升級") or caption.contains("購買"): return "upgrade"
-	if caption.contains("烘焙") or caption.contains("製作"): return "bake"
-	if palette == "paper": return "paper"
-	if palette == "strawberry": return "sweet"
-	if palette == "mint": return "glass"
+	if caption.contains("扭蛋") or caption.contains("轉一顆"): return "capsule"
+	if caption.contains("成就") or caption.contains("收藏") or caption.contains("預覽"): return "discovery"
+	if caption.contains("製作"): return "order"
+	if caption.is_empty() and palette == "strawberry": return "sheet_close"
+	match palette:
+		"paper": return "paper"
+		"strawberry": return "sweet"
+		"mint": return "glass"
+		"honey": return "honey"
+		"sky": return "sky"
 	return "tap"
 
 func tex_icon(parent: Node, texture: Texture2D, rect: Rect2) -> TextureRect:
@@ -298,7 +308,7 @@ func build_ui() -> void:
 		band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ui.add_child(band)
 	world.tapped.connect(world_tap)
-	world.ground_tapped.connect(func(point): feedback.play("tap"); pending_slot = -1; waiting_for_bake = false; world.walk_to(point); action_label.text = "")
+	world.ground_tapped.connect(func(point): feedback.play("floor"); pending_slot = -1; waiting_for_bake = false; world.walk_to(point); action_label.text = "")
 	world.arrived.connect(manager_arrived)
 	make_recipe_icons()
 	world.warm_up()
@@ -344,6 +354,7 @@ func build_ui() -> void:
 	gift_dot.size = Vector2(28,28)
 	gift.add_child(gift_dot)
 	var trophy = icon_button(ui,"trophy",Vector2(1500,186),show_achievements,"成就")
+	trophy_button = trophy
 	trophy.radius = 29
 	hud_right.append(trophy)
 	day_clock = HUD.DayClock.new()
@@ -398,8 +409,26 @@ func build_ui() -> void:
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flash.z_index = 40
 	ui.add_child(flash)
-	achievement_banner = HUD.AchievementBanner.new()
-	achievement_banner.size = Vector2(1600,200)
+	ceremony = ShopCeremony.new()
+	ceremony.size = Vector2(1600,900)
+	ceremony.z_index = 45
+	ceremony.beat.connect(ceremony_beat)
+	ui.add_child(ceremony)
+	achievement_banner = AchievementShow.new()
+	achievement_banner.size = Vector2(1600,900)
+	achievement_banner.started.connect(func(_a,_preview):
+		achievement_banner.dock = trophy_button.position+trophy_button.size*0.5
+		feedback.play("achievement")
+		world.shake = maxf(world.shake,0.0))
+	achievement_banner.reward_ready.connect(func(at,stars):
+		if stars > 0:
+			star_pill.hold = maxf(0.0,star_pill.hold-stars)
+			reward_fly(star_pill,"star",at,stars)
+		else: feedback.sound("star_land"))
+	achievement_banner.docked.connect(func():
+		UIKit.punch(trophy_button,0.3,0.4)
+		feedback.sound("stamp",4.0,-6.0)
+		feedback.buzz(0.5,30))
 	achievement_banner.z_index = 60
 	ui.add_child(achievement_banner)
 	toast_box = HUD.Toast.new()
@@ -491,17 +520,44 @@ func serve_or_bake(slot: int) -> void:
 ## each one lands instead of jumping before the player sees where it came from.
 func reward_fly(pill: HUD.CurrencyPill, icon: String, from: Vector2, amount: int) -> void:
 	if amount <= 0: return
-	var count = clampi(amount/5,3,9)
+	var coin = icon == "coin"
+	var count = clampi(amount/4,4,14) if coin else clampi(amount,1,6)
 	pill.hold += amount
 	var left = [count]
 	var share = float(amount)/count
-	fx.float_text(from+Vector2(0,-40),"+%d" % amount,GOLD if icon == "coin" else PINK,34)
-	fx.fly(icon+"_still" if icon == "star" else icon,from,pill.position+Vector2(pill.size.y*0.5,pill.size.y*0.5),count,func():
+	fx.number_pop(from+Vector2(0 if coin else 60,-60 if coin else -100),amount,GOLD if coin else PINK,icon+"_still",46 if coin else 38)
+	feedback.play("coin_shower" if coin and amount >= 30 else ("coin" if coin else "star_land"))
+	var scale_steps = [0,2,4,7,9,12,14,16,19,21,24,26,28,31]
+	var target = pill.position+Vector2(pill.size.y*0.5,pill.size.y*0.5)
+	fx.fountain(icon+"_still",from,target,count,func():
 		left[0] -= 1
+		var landed = count-left[0]
 		pill.hold = maxf(0.0,pill.hold-share) if left[0] > 0 else 0.0
-		feedback.play("tap")
-		if left[0] <= 0: pill.bump(amount)
-		else: pill.wiggle = 0.5)
+		feedback.sound("coin_land" if coin else "star_land",float(scale_steps[mini(landed-1,13)])-(12.0 if coin else 0.0),-2.0)
+		if left[0] <= 0:
+			pill.bump(amount)
+			feedback.sound("coin" if coin else "star_land",0.0,-4.0)
+			feedback.buzz(0.6,25)
+		else:
+			pill.wiggle = 0.6
+			feedback.buzz(0.25,6),50.0 if coin else 58.0)
+
+## EXP orbs into the level bar; a level up gets the full banner.
+func xp_visual(at: Vector2, amount: int, level_before: int, xp_before: int) -> void:
+	if amount <= 0: return
+	var floor_xp = (level_before-1)*(level_before-1)*24
+	var span = level_before*level_before*24-floor_xp
+	var k_from = float(xp_before-floor_xp)/float(span)
+	var lv = state.level()
+	var floor_now = (lv-1)*(lv-1)*24
+	var k_to = float(int(state.data.xp)-floor_now)/float(lv*lv*24-floor_now)
+	fx.xp_gain(at,amount,lv,k_from,k_to,lv > level_before)
+	feedback.sound("xp",0.0,-3.0,0.25)
+	if lv > level_before:
+		get_tree().create_timer(0.8).timeout.connect(func():
+			feedback.play("level_up")
+			fx.level_up(lv)
+			world.shake = maxf(world.shake,0.2))
 
 func request_order(slot: int) -> void:
 	if slot < 0 or slot >= state.data.orders.size() or int(state.data.guests[slot]) < 0: return
@@ -522,7 +578,7 @@ func request_order(slot: int) -> void:
 		if slot != cooking_slot and not queued_orders.has(slot):
 			queued_orders.append(slot)
 			fx.float_text(pin_at,"下一份！",GOLD,26)
-			feedback.play("tap")
+			feedback.play("order")
 		return
 	queued_orders.erase(slot)
 	var mt = world.manager.create_tween()
@@ -536,7 +592,7 @@ func request_order(slot: int) -> void:
 		world.walk_to(guest_access(slot),"deliver",slot)
 		action_label.text = "把%s送給客人" % state.recipe(recipe_index).short
 	else: go_prepare(slot)
-	feedback.play("tap")
+	feedback.play("order")
 
 ## Sends Yuanyuan to where this order comes from: the display case if one is
 ## ready, otherwise the station that makes it.
@@ -557,7 +613,7 @@ func manager_arrived(action: String, index: int) -> void:
 		"prepare":
 			var recipe_index = int(state.data.orders[index])
 			if state.pickup(recipe_index):
-				feedback.play("bake")
+				feedback.play("pickup")
 				refresh()
 				world.walk_to(guest_access(index),"deliver",index)
 				action_label.text = "端好囉，送去給客人！"
@@ -571,6 +627,8 @@ func manager_arrived(action: String, index: int) -> void:
 		"deliver":
 			var before_coins = int(state.data.coins)
 			var before_stars = int(state.data.stars)
+			var before_xp = int(state.data.xp)
+			var before_level = state.level()
 			var guest: Node3D = world.people[index] if index < world.people.size() else null
 			var dish = int(state.data.orders[index])
 			var guest_kind = int(state.data.guests[index])
@@ -587,6 +645,7 @@ func manager_arrived(action: String, index: int) -> void:
 				served_fx(guest,from,result,gained)
 				reward_fly(coin_pill,"coin",from,gained)
 				reward_fly(star_pill,"star",from+Vector2(20,-10),int(state.data.stars)-before_stars)
+				xp_visual(from+Vector2(-70,-20),int(state.data.xp)-before_xp,before_level,before_xp)
 				if not stays: world.release_guest(index)
 				state.save_game()
 				refresh()
@@ -598,7 +657,7 @@ func manager_arrived(action: String, index: int) -> void:
 			start_minigame(index,-1)
 		"clean":
 			if world.clean_plate(index):
-				feedback.play("upgrade")
+				feedback.play("clean")
 				world.play_animation("happy")
 				gain_xp(5,world_to_ui(world.chairs[index].home+Vector3(0,1.2,0)))
 				state.data.cleaned = int(state.data.get("cleaned",0))+1
@@ -609,7 +668,7 @@ func rhythm_mix(perfect: bool) -> void:
 
 func can_craft(index: int) -> bool:
 	var r = state.recipe(index)
-	if state.level() < int(r.level): toast("店鋪 Lv.%d 解鎖" % r.level); return false
+	if not state.owns(index): toast("這道料理還不在菜單上，去扭蛋機抽抽看！"); return false
 	var stock = state.stock_total()
 	if state.data.coins < int(r.cost) and not (index == 0 and stock == 0): toast("金幣不足"); feedback.play("error"); return false
 	return true
@@ -641,12 +700,14 @@ func minigame_done(quality: int, perfects: int) -> void:
 	var made_at: Vector3 = BakeryWorld.STATIONS[state.station(cooking_recipe)].glow
 	world.set_station("")
 	var oven = world_to_ui(made_at+Vector3(0,0.15,0))
-	fx.burst(oven,GOLD,30+perfects*12)
-	fx.float_text(oven+Vector2(0,-40),"完成！" if perfects < 2 else "完美出爐！",GOLD,38+perfects*4)
-	fx.fly(IconStudio.NAMES[cooking_recipe],oven,oven+Vector2(0,-60),1,func(): pass)
+	var steps = state.steps_for(cooking_recipe).size()
+	var grade_stars = 1+(1 if perfects >= 1 else 0)+(1 if perfects >= steps else 0)
+	fx.dish_pop(recipe_icons[cooking_recipe],oven,"完美出爐！" if perfects >= steps else ("好吃！" if perfects >= 1 else "完成！"),grade_stars,Color(state.recipe(cooking_recipe).color).lerp(GOLD,0.4))
+	fx.burst(oven+Vector2(0,-70),GOLD,26+perfects*14)
 	world.fx.sparkle(made_at,16+perfects*8)
-	feedback.buzz(0.5+0.15*perfects,25)
-	feedback.fanfare()
+	world.shake = maxf(world.shake,0.05+0.04*perfects)
+	feedback.play("dish_done")
+	if perfects >= steps: feedback.sound("perfect",2.0,-4.0,0.15)
 	refresh()
 	# Deliver to the guest it was made for, or anyone else waiting for it.
 	var target = -1
@@ -669,13 +730,16 @@ func minigame_done(quality: int, perfects: int) -> void:
 ## Serving a guest: dessert lands, guest beams, hearts and coins fly, and a
 ## combo lands like a hit in a fighting game.
 func served_fx(guest: Node3D, from: Vector2, result: Dictionary, gained: int) -> void:
-	feedback.play("coin")
+	feedback.play("serve")
+	fx.shockwave(from,GOLD,170,20)
+	fx.flash_glow(from,Color(1,0.85,0.5),200,0.45)
 	fx.burst(from,GOLD,30)
 	if guest is GuestActor: guest.celebrate()
 	if is_instance_valid(guest):
 		world.fx.hearts(guest.global_position+Vector3(0,1.4,0),3+mini(int(result.combo),6))
 		world.fx.sparkle(guest.global_position+Vector3(0,1.0,0),12)
-	fx.float_text(from+Vector2(70,-60),"♥ +%d" % (2 if int(result.tip) >= 6 else 1),Color("ff7d98"),28)
+	fx.number_pop(from+Vector2(110,-30),2 if int(result.tip) >= 6 else 1,Color("ff7d98"),"heart",30)
+	feedback.sound("heart",0.0,-6.0,0.35)
 	if result.heart_up:
 		var who = state.catalog.characters[0]
 		for c in state.catalog.characters:
@@ -775,6 +839,7 @@ func new_sheet(title: String, subtitle: String, height: float = 740, width: floa
 	cross.size = Vector2(40,40)
 	close.add_child(cross)
 	sheet.pivot_offset = Vector2(width*0.5,height*0.5)
+	feedback.sound("sheet_open")
 	if state.data.motion:
 		sheet.scale = Vector2.ONE*0.86
 		sheet.modulate.a = 0
@@ -790,6 +855,7 @@ func new_sheet(title: String, subtitle: String, height: float = 740, width: floa
 
 func close_sheet() -> void:
 	if reveal_locked: return
+	if modal.visible: feedback.sound("sheet_close")
 	modal.visible = false
 	active_tab = ""
 	if reveal_view != null: reveal_view.queue_free(); reveal_view = null; reveal_item = null
@@ -798,7 +864,7 @@ func close_sheet() -> void:
 
 func show_bake() -> void:
 	active_tab = "bake"
-	var p = new_sheet("甜點與飲品","選一道，圓圓會走到烤箱親手製作。",760,1040,true)
+	var p = new_sheet("今日菜單","菜單 %d / %d 道 · 選一道，圓圓會親手製作。其他料理在扭蛋機等你。" % [state.menu_count(),state.catalog.recipes.size()],760,1040,true)
 	var scroll = ScrollContainer.new()
 	scroll.position = Vector2(24,92)
 	scroll.size = Vector2(992,640)
@@ -816,10 +882,12 @@ func show_bake() -> void:
 	pad.add_child(grid)
 	# Unlocked first, then by level.
 	var order = range(state.catalog.recipes.size())
-	order.sort_custom(func(a,b): return int(state.recipe(a).level) < int(state.recipe(b).level))
+	order.sort_custom(func(a,b):
+		if state.owns(a) != state.owns(b): return state.owns(a)
+		return int(state.recipe(a).get("rarity",0)) < int(state.recipe(b).get("rarity",0)))
 	for i in order:
 		var r = state.recipe(i)
-		var locked = state.level() < int(r.level)
+		var locked = not state.owns(i)
 		var c = card(grid,Rect2(0,0,470,128),Color(r.color))
 		if locked: c.fill = Color("f3eadb")
 		var disc = HUD.Disc.new()
@@ -830,12 +898,17 @@ func show_bake() -> void:
 		var icon = tex_icon(c,recipe_icons[i],Rect2(10,4,116,116))
 		if locked: icon.modulate = Color(0.78,0.74,0.72,0.7)
 		label(c,r.name,Rect2(132,8,230,34),22,INK if not locked else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-		chip(c,Rect2(132,48,100,30),"售價 %d" % r.price,"coin")
+		chip(c,Rect2(132,48,100,30),"售價 %d" % state.price_of(i),"coin")
+		var tier_color = Color(state.catalog.rarities[int(r.get("rarity",0))].color)
+		var stars_text = "★".repeat(state.menu_stars(i))+"☆".repeat(BakeryState.MAX_MENU_STARS-state.menu_stars(i)) if not locked else state.catalog.rarities[int(r.get("rarity",0))].tag+"卡"
+		label(c,stars_text,Rect2(262,86,120,30),15,tier_color.darkened(0.25),HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		chip(c,Rect2(240,48,96,30),"成本 %d" % r.cost,"coin")
 		label(c,"現有 %d" % int(state.data.stock[i]),Rect2(134,86,120,30),15,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		var index = i
-		var b = button(c,"Lv.%d 解鎖" % r.level if locked else "製作",Rect2(346,72,108,42),func(): close_sheet(); pending_slot = -1; waiting_for_bake = false; world.walk_to(BakeryWorld.STATIONS[state.station(index)].stand,"cook",index),"mint",18)
-		b.disabled = locked or state.data.coins < int(r.cost)
+		var b = button(c,"去扭蛋" if locked else "製作",Rect2(346,72,108,42),func():
+			if not state.owns(index): show_gacha(); return
+			close_sheet(); pending_slot = -1; waiting_for_bake = false; world.walk_to(BakeryWorld.STATIONS[state.station(index)].stand,"cook",index),"paper" if locked else "mint",18,false,"capsule" if locked else "")
+		b.disabled = not locked and state.data.coins < int(r.cost)
 		if locked:
 			var lock = BakeryIcon.new()
 			lock.kind = "lock"
@@ -949,17 +1022,20 @@ func show_gacha() -> void:
 	gacha_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(gacha_ui)
 	var title = HUD.Ribbon.new()
-	title.text = "甜甜扭蛋機"
+	title.text = "菜單扭蛋機"
 	title.font_px = 32
 	title.size = Vector2(380,62)
 	title.position = Vector2(610,26)
 	gacha_ui.add_child(title)
-	chip(gacha_ui,Rect2(700,104,200,40),"擁有 %d 顆" % state.data.stars,"star")
-	var b = button(gacha_ui,"轉一顆幸運  {star}3",Rect2(560,700,480,90),draw_prize,"strawberry",30)
+	chip(gacha_ui,Rect2(590,104,200,40),"擁有 %d 顆" % state.data.stars,"star")
+	chip(gacha_ui,Rect2(810,104,200,40),"菜單 %d / %d" % [state.menu_count(),state.catalog.recipes.size()],"","book")
+	var hint = float_label(gacha_ui,"抽到新料理就會加入菜單 · 重複抽到讓料理升星、售價提高",Rect2(400,858,800,30),16,Color("ffe9c9"))
+	hint.modulate.a = 0.9
+	var b = button(gacha_ui,"轉一顆幸運  {star}3",Rect2(580,716,440,78),draw_prize,"strawberry",30)
 	b.breathe = state.data.motion and state.data.stars >= 3
 	b.disabled = state.data.stars < 3
-	button(gacha_ui,"機率與保底",Rect2(560,808,220,48),show_rates,"paper",18,true)
-	button(gacha_ui,"預覽虹光演出",Rect2(820,808,220,48),func(): play_gacha(state.catalog.collectibles.back(),true),"paper",18,true)
+	button(gacha_ui,"機率與保底",Rect2(560,806,220,46),show_rates,"paper",18,true)
+	button(gacha_ui,"預覽虹光演出",Rect2(820,806,220,46),func(): play_gacha(preview_prize(),true),"paper",18,true)
 	var close = button(gacha_ui,"",Rect2(1480,30,64,66),close_sheet,"strawberry")
 	close.radius = 30
 	var cross = BakeryIcon.new()
@@ -977,39 +1053,101 @@ func draw_prize() -> void:
 	refresh()
 	play_gacha(item,false)
 
+var result_box: Control
+
 func play_gacha(item: Dictionary, preview: bool) -> void:
 	if active_tab != "gacha" or not is_instance_valid(gacha): show_gacha()
+	if is_instance_valid(result_box): result_box.queue_free()
 	reveal_locked = true
 	gacha_ui.hide()
 	gacha.set_meta("preview",preview)
 	gacha.play(item,preview)
 
+## The rainbow dish, as a no-cost preview of the top-tier show.
+func preview_prize() -> Dictionary:
+	var index = state.recipe_index("prism")
+	var rec = state.recipe(index)
+	return {"id":"prism","name":rec.name,"rarity":4,"description":rec.get("desc",""),"recipe":index,"duplicate":state.owns(index),"stars":maxi(1,state.menu_stars(index)),"maxed":false,"price":state.price_of(index)}
+
+## Result card: rarity ribbon, the dish's name, NEW or a star rank-up, its
+## price and description, then the buttons.
 func gacha_result() -> void:
 	reveal_locked = false
-	check_achievements()
+	# Let the result card settle before any achievement takes the stage.
+	get_tree().create_timer(2.2).timeout.connect(check_achievements)
 	var item = gacha.item
 	var tier = clampi(int(item.rarity),0,4)
 	var r = state.catalog.rarities[tier]
+	var preview = gacha.get_meta("preview",false)
+	var motion = bool(state.data.motion)
 	var box = Control.new()
 	box.size = Vector2(1600,900)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gacha.get_parent().add_child(box)
+	result_box = box
 	var tag = HUD.Ribbon.new()
-	tag.text = "%s · %s" % [r.tag,r.name]
+	tag.text = "%s卡 · %s" % [r.tag,r.name]
 	tag.color = Color(r.color) if tier < 4 else Color("ff8fd0")
 	tag.font_px = 30
-	tag.size = Vector2(360,60)
-	tag.position = Vector2(620,24)
+	tag.size = Vector2(380,60)
+	tag.position = Vector2(610,24)
 	box.add_child(tag)
 	UIKit.pop_in(tag,0.0,0.3)
-	var name_label = float_label(box,item.name,Rect2(300,592,1000,80),56,Color(r.color) if tier < 4 else Color("fff2d2"))
-	UIKit.pop_in(name_label,0.05,0.4)
-	var preview = gacha.get_meta("preview",false)
-	var caption = "虹光演出預覽" if preview else (item.description+("  ·  重複收藏返還 1 顆甜星" if item.get("duplicate",false) else "  ·  新的相遇！"))
-	float_label(box,caption,Rect2(300,668,1000,40),21,Color("ffe9c9"))
-	var keep = button(box,"返回扭蛋" if preview else "好好珍藏  {heart}",Rect2(580,728,440,80),show_gacha,"honey" if tier >= 3 else "strawberry",28)
-	keep.breathe = state.data.motion
-	UIKit.pop_in(keep,0.3,0.6)
+	var card_rect = Rect2(470,560,660,236)
+	var c = panel(box,card_rect,28,true)
+	if motion:
+		c.pivot_offset = card_rect.size*0.5
+		c.scale = Vector2(0.6,0.6)
+		c.modulate.a = 0.0
+		var tw = c.create_tween().set_parallel(true)
+		tw.tween_property(c,"scale",Vector2.ONE,0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(c,"modulate:a",1.0,0.2)
+	var name_label = label(c,str(item.name),Rect2(20,16,620,56),40,Color(r.color).darkened(0.35) if tier < 4 else Color("d4559a"),HORIZONTAL_ALIGNMENT_CENTER,0,true)
+	UIKit.pop_in(name_label,0.1,0.4)
+	var is_new = not bool(item.get("duplicate",false))
+	var badge = HUD.Ribbon.new()
+	badge.font_px = 22
+	if preview: badge.text = "演出預覽"
+	elif is_new: badge.text = "NEW！加入菜單"
+	elif bool(item.get("maxed",false)): badge.text = "★5 滿星 · 返還 1 顆甜星"
+	else: badge.text = "料理升星！"
+	badge.color = Color("f36f9f") if is_new else Color("f8c85e")
+	badge.size = Vector2(UIKit.bold().get_string_size(badge.text,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+100,44)
+	badge.position = Vector2((card_rect.size.x-badge.size.x)*0.5,-26)
+	badge.rotation = -0.03
+	c.add_child(badge)
+	UIKit.pop_in(badge,0.35,0.2)
+	# Star rank: the new star stamps in with a sparkle.
+	var stars = int(item.get("stars",1))
+	for i in range(BakeryState.MAX_MENU_STARS):
+		var s = HUD.BigStar.new()
+		s.lit = i < stars
+		s.size = Vector2(46,46)
+		s.position = Vector2(card_rect.size.x*0.5-(BakeryState.MAX_MENU_STARS*52)*0.5+i*52,76)
+		c.add_child(s)
+		if motion:
+			s.pivot_offset = s.size*0.5
+			var fresh = i == stars-1 and not preview
+			s.scale = Vector2.ONE*(2.4 if fresh else 0.3)
+			s.modulate.a = 0.0
+			var d = 0.45+i*0.07+(0.25 if fresh else 0.0)
+			var st = s.create_tween().set_parallel(true)
+			st.tween_property(s,"scale",Vector2.ONE,0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(d)
+			st.tween_property(s,"modulate:a",1.0,0.12).set_delay(d)
+			if fresh:
+				var at = card_rect.position+s.position+s.size*0.5
+				get_tree().create_timer(d+0.25).timeout.connect(func():
+					feedback.play("star_slam%d" % clampi(stars-1,0,2))
+					fx.burst(at,GOLD,28)
+					fx.shockwave(at,GOLD,90,12))
+	label(c,"售價 %d 金幣  ·  %s" % [int(item.get("price",0)),str(item.description)],Rect2(24,128,612,34),18,MUTED,HORIZONTAL_ALIGNMENT_CENTER,0,true)
+	var keep = button(c,"返回扭蛋" if preview else "收進菜單  {heart}",Rect2(60,170,260,56),show_gacha,"honey" if tier >= 3 else "strawberry",24)
+	var again = button(c,"再轉一顆  {star}3",Rect2(340,170,260,56),draw_prize,"mint",22)
+	again.disabled = state.data.stars < 3
+	if motion:
+		UIKit.pop_in(keep,0.6,0.5)
+		UIKit.pop_in(again,0.7,0.5)
+		keep.breathe = true
 
 func show_prism(item: Dictionary, preview: bool) -> void:
 	play_gacha(item,preview)
@@ -1080,12 +1218,12 @@ func equip(id: String) -> void:
 	refresh()
 	close_sheet()
 	toast("已放上展示台")
-	feedback.play("upgrade")
+	feedback.play("discovery")
 
 func daily_gift() -> void:
 	if state.claim_daily():
 		toast("每日心意：收下 3 顆甜星吧！")
-		feedback.play("coin")
+		feedback.play("gift")
 		fx.burst(Vector2(1475,143),PINK)
 		reward_fly(star_pill,"star",Vector2(1475,143),3)
 	else: toast("今天已領取，明天 UTC 換日後再來吧")
@@ -1104,7 +1242,7 @@ func show_settings() -> void:
 		toggle.on = state.data[key]
 		toggle.position = Vector2(388,16)
 		toggle.size = Vector2(80,38)
-		toggle.toggled.connect(func(on): feedback.play("tap"); state.data[key] = on; state.save_game(); refresh())
+		toggle.toggled.connect(func(on): feedback.play("toggle_on" if on else "toggle_off"); state.data[key] = on; state.save_game(); refresh())
 		row.add_child(toggle)
 	# Frame rate: 120 is for ProMotion screens (iPhone 13 Pro and later Pro models).
 	var fps_row = card(p,Rect2(30,352,490,68))
@@ -1192,18 +1330,18 @@ func world_tap(kind: String, index: int) -> void:
 	match kind:
 		"bake":
 			if not minigame.visible: show_bake()
-		"collection": show_collection()
-		"gacha": show_gacha()
+		"collection": feedback.play("discovery"); show_collection()
+		"gacha": feedback.play("capsule"); show_gacha()
 		"upgrade": show_upgrades()
-		"guest": show_guest(index)
+		"guest": feedback.play("guest"); show_guest(index)
 		"shop":
 			if active_tab == "shop": shop_upgrade(BakeryWorld.SHOP_KINDS[index])
 		"dirty":
 			if index >= 0 and index < world.chairs.size():
 				world.walk_to(world.chairs[index].approach,"clean",index)
-				feedback.play("tap")
+				feedback.play("paper")
 		"manager":
-			feedback.play("tap")
+			feedback.play("heart")
 			world.fx.hearts(world.manager.position+Vector3(0,1.6,0),3)
 			var tw = world.manager.create_tween().set_trans(Tween.TRANS_SINE)
 			tw.tween_property(world.manager,"scale",Vector3.ONE*1.09,0.14)
@@ -1248,6 +1386,7 @@ func scene_input(event: InputEvent) -> void:
 
 func toast(text: String) -> void:
 	toast_box.show_text(text)
+	feedback.sound("toast")
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(world): return
@@ -1289,6 +1428,10 @@ func _process(delta: float) -> void:
 		if waiting_for_bake and pending_slot >= 0:
 			waiting_for_bake = false
 			go_prepare(pending_slot)
+	cargo_timer += delta
+	if cargo_timer >= 0.3:
+		cargo_timer = 0.0
+		reconcile_cargo()
 	auto_timer += delta
 	if day_running and auto_timer >= 0.4:
 		auto_timer = 0
@@ -1312,6 +1455,37 @@ func _process(delta: float) -> void:
 	if sounds_timer > 9:
 		sounds_timer = 0
 		pass
+
+var cargo_timer = 0.0
+
+## The tray only carries dishes someone is still waiting for. A dish whose
+## guest left, was served by a helper or changed their order goes back to the
+## display case, so Yuanyuan never walks around holding a plate for nobody.
+func reconcile_cargo() -> void:
+	if state.data.cargo.is_empty(): return
+	var wanted := {}
+	for s in range(state.data.orders.size()):
+		if int(state.data.guests[s]) < 0: continue
+		if s < world.people.size() and is_instance_valid(world.people[s]) and world.people[s].has_meta("served"): continue
+		var dish = int(state.data.orders[s])
+		wanted[dish] = int(wanted.get(dish,0))+1
+	var kept: Array = []
+	var returned = false
+	for dish in state.data.cargo:
+		var d = int(dish)
+		if int(wanted.get(d,0)) > 0:
+			wanted[d] = int(wanted[d])-1
+			kept.append(d)
+		else:
+			state.data.stock[d] = int(state.data.stock[d])+1
+			returned = true
+	if not returned: return
+	state.data.cargo = kept
+	if kept.is_empty() and world.destination_action == "deliver":
+		world.destination_action = ""
+		pending_slot = -1
+		action_label.text = ""
+	refresh()
 
 func music_phrase() -> void:
 	for note in [523.25,659.25,783.99,659.25]:
@@ -1396,8 +1570,8 @@ func start_day() -> void:
 	state.data.combo_remaining = 0.0
 	state.begin_day()
 	world.open_shop()
-	feedback.fanfare()
-	fx.ceremony("開店營業", "暖心甜點・即刻出爐", GOLD)
+	feedback.play("open_fanfare")
+	ceremony.play("open","開店營業","今天也把幸福做成甜點",state.data.motion)
 	refresh()
 
 func end_day() -> void:
@@ -1419,13 +1593,26 @@ func end_day() -> void:
 	check_achievements()
 	state.data.day = int(state.data.day)+1
 	state.save_game()
-	feedback.play("closing")
-	fx.ceremony("今日打烊", "謝謝每一位到訪的客人", GOLD)
+	feedback.play("close_fanfare")
+	ceremony.play("close","今日打烊","謝謝每一位到訪的客人",state.data.motion)
 	refresh()
 	results_pending = true
-	await get_tree().create_timer(1.6).timeout
+	await get_tree().create_timer(2.5 if state.data.motion else 1.2).timeout
 	results_pending = false
 	show_results()
+
+## Haptics and camera beats synced with the ceremony's choreography.
+func ceremony_beat(name: String) -> void:
+	match name:
+		"reveal": feedback.buzz(0.4,30)
+		"flip":
+			world.shake = maxf(world.shake,0.16)
+			feedback.buzz(1.0,60)
+		"title":
+			var letters = ceremony.title.length()
+			for i in range(letters):
+				feedback.blip(feedback.pentatonic(5+i*2,523.25),0.2,-12,i*0.6/letters)
+		"shut": feedback.buzz(0.3,40)
 
 func show_results() -> void:
 	active_tab = "results"
@@ -1457,7 +1644,7 @@ func show_results() -> void:
 		if star.lit:
 			var at = sheet_origin+star.position+star.size*0.5
 			get_tree().create_timer(delay+0.22).timeout.connect(func():
-				feedback.blip(784.0*pow(1.26,i),0.3,-6)
+				feedback.play("star_slam%d" % i)
 				feedback.buzz(0.4,20)
 				fx.burst(at,GOLD,36)
 				fx.sparkle(at,10)
@@ -1489,7 +1676,7 @@ func show_results() -> void:
 			v.text = fmt % n
 			if n != last[0] and n > 0 and (n-last[0] >= maxi(1,target/12) or n == target):
 				last[0] = n
-				feedback.blip(520.0+260.0*float(n)/maxf(1,target),0.05,-16),0.0,float(target),clampf(0.25+target*0.01,0.3,0.9)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				feedback.sound("count_tick",12.0*float(n)/maxf(1,target)),0.0,float(target),clampf(0.25+target*0.01,0.3,0.9)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		roll.tween_callback(func():
 			if target > 0:
 				UIKit.punch(v,0.25,0.3)
@@ -1547,7 +1734,7 @@ func show_results() -> void:
 ## Coins shower from the results into the coin pill (purely celebratory).
 func reward_fly_show(from: Vector2, count: int) -> void:
 	fx.fly("coin",from,coin_pill.position+Vector2(29,29),count,func():
-		feedback.play("tap")
+		feedback.sound("coin_land",randf_range(-1,3))
 		coin_pill.wiggle = 0.5)
 
 ## Round rubber-stamp verdict with a scalloped rim.
@@ -1585,30 +1772,33 @@ class ResultStamp extends Control:
 func gain_xp(amount: int, at: Vector2) -> void:
 	var before = state.level()
 	state.data.xp = int(state.data.xp)+amount
-	fx.float_text(at,"+%d EXP" % amount,Color("9fe0ff"),30)
-	fx.burst(at,Color("9fe0ff"),12)
-	xp_bar.pulse()
-	if state.level() > before:
-		feedback.fanfare()
-		fx.float_text(Vector2(800,380),"LEVEL UP!  Lv.%d" % state.level(),GOLD,56)
-		fx.burst(Vector2(800,380),GOLD,70)
+	xp_visual(at,amount,before,int(state.data.xp)-amount)
 	refresh()
 
 # ------------------------------------------------------------ achievements
 func check_achievements() -> void:
 	var fresh = state.check_achievements()
 	for a in fresh:
+		# The stars were paid already; hold them on the pill until they fly in.
+		star_pill.hold += int(a[5])
 		achievement_banner.push(a)
-		feedback.fanfare()
-		fx.burst(Vector2(800,118),GOLD,24)
 	if not fresh.is_empty():
 		refresh()
 		state.save_game()
+
+## Plays the unlock show with no reward, so it can be seen any time.
+func preview_achievement() -> void:
+	var sample: Array = ["preview","傳說連擊","達成 20 連續款待","combo",20,12]
+	for a in BakeryState.ACHIEVEMENTS:
+		if state.data.achievements.has(a[0]): sample = a
+	close_sheet()
+	achievement_banner.push(sample,true)
 
 func show_achievements() -> void:
 	active_tab = "achievements"
 	var done = state.data.achievements.size()
 	var p = new_sheet("成就","已達成 %d / %d" % [done,BakeryState.ACHIEVEMENTS.size()],780,1000,true)
+	button(p,"預覽成就演出",Rect2(36,34,210,46),preview_achievement,"honey",18)
 	var scroll = ScrollContainer.new()
 	scroll.position = Vector2(24,92)
 	scroll.size = Vector2(952,660)
@@ -1765,7 +1955,7 @@ func dispatch_minis() -> void:
 			if int(state.data.guests[s]) < 0 or s >= world.people.size() or not is_instance_valid(world.people[s]): continue
 			if not world.people[s].get_meta("seated",false): continue
 			var recipe = int(state.data.orders[s])
-			if state.level() < int(state.recipe(recipe).level): continue
+			if not state.owns(recipe): continue
 			mini_claims["slot%d" % s] = m
 			m.job = {"kind":"serve","slot":s,"recipe":recipe,"guest":world.people[s],"stage":"to_oven","moving":true}
 			m.go(BakeryWorld.STATIONS.display.stand+Vector3(0.9+0.55*world.minis.find(m),0,0.05))

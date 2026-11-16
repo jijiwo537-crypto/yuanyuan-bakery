@@ -13,7 +13,10 @@
    "steps": [
     "whisk",
     "oven"
-   ]
+   ],
+   "rarity": 0,
+   "desc": "焦糖苦甜，入口就化開的經典。",
+   "starter": true
   },
   {
    "id": "strawberry",
@@ -29,7 +32,9 @@
     "whisk",
     "oven",
     "piping"
-   ]
+   ],
+   "rarity": 1,
+   "desc": "鬆軟海綿蛋糕夾著滿滿莓果。"
   },
   {
    "id": "matcha",
@@ -45,7 +50,9 @@
     "whisk",
     "piping",
     "oven"
-   ]
+   ],
+   "rarity": 3,
+   "desc": "抹茶雲朵層層堆疊的招牌塔。"
   },
   {
    "id": "macaron",
@@ -60,7 +67,9 @@
    "steps": [
     "whisk",
     "piping"
-   ]
+   ],
+   "rarity": 0,
+   "desc": "粉嫩外殼裡藏著柔軟夾心。"
   },
   {
    "id": "cookie",
@@ -75,7 +84,10 @@
    "steps": [
     "whisk",
     "oven"
-   ]
+   ],
+   "rarity": 0,
+   "desc": "奶油香氣，一口一個停不下來。",
+   "starter": true
   },
   {
    "id": "latte",
@@ -90,7 +102,10 @@
    "steps": [
     "whisk",
     "pour"
-   ]
+   ],
+   "rarity": 0,
+   "desc": "綿密奶泡，配上一點拉花心意。",
+   "starter": true
   },
   {
    "id": "cupcake",
@@ -106,7 +121,9 @@
     "whisk",
     "oven",
     "piping"
-   ]
+   ],
+   "rarity": 1,
+   "desc": "旋轉奶油頂著一顆小紅莓。"
   },
   {
    "id": "donut",
@@ -121,7 +138,9 @@
    "steps": [
     "whisk",
     "oven"
-   ]
+   ],
+   "rarity": 1,
+   "desc": "草莓糖霜撒上彩色糖粒。"
   },
   {
    "id": "tea",
@@ -136,7 +155,9 @@
    "steps": [
     "pour",
     "whisk"
-   ]
+   ],
+   "rarity": 0,
+   "desc": "冰塊叮噹作響的午後紅茶。"
   },
   {
    "id": "roll",
@@ -152,7 +173,9 @@
     "whisk",
     "oven",
     "piping"
-   ]
+   ],
+   "rarity": 2,
+   "desc": "雲朵般的生乳，捲成一圈幸福。"
   },
   {
    "id": "tart",
@@ -168,7 +191,9 @@
     "whisk",
     "oven",
     "piping"
-   ]
+   ],
+   "rarity": 2,
+   "desc": "酸甜檸檬凝乳，清爽又閃亮。"
   },
   {
    "id": "strawberrymilk",
@@ -183,7 +208,9 @@
    "steps": [
     "whisk",
     "pour"
-   ]
+   ],
+   "rarity": 1,
+   "desc": "粉紅色的、會讓人笑出來的牛奶。"
   },
   {
    "id": "cocoa",
@@ -198,7 +225,9 @@
    "steps": [
     "whisk",
     "pour"
-   ]
+   ],
+   "rarity": 1,
+   "desc": "下雨天最想捧在手心的溫暖。"
   },
   {
    "id": "mochi",
@@ -213,7 +242,9 @@
    "steps": [
     "whisk",
     "piping"
-   ]
+   ],
+   "rarity": 2,
+   "desc": "Q 彈外皮包住一整顆草莓。"
   },
   {
    "id": "matchalatte",
@@ -228,7 +259,9 @@
    "steps": [
     "whisk",
     "pour"
-   ]
+   ],
+   "rarity": 2,
+   "desc": "微苦抹茶與牛奶的溫柔相遇。"
   },
   {
    "id": "parfait",
@@ -243,7 +276,9 @@
    "steps": [
     "pour",
     "piping"
-   ]
+   ],
+   "rarity": 3,
+   "desc": "一層一層，把整個夏天裝進杯子。"
   },
   {
    "id": "creampuff",
@@ -259,7 +294,9 @@
     "whisk",
     "oven",
     "piping"
-   ]
+   ],
+   "rarity": 3,
+   "desc": "酥脆外殼一咬就爆出卡士達。"
   },
   {
    "id": "cheesecake",
@@ -275,7 +312,27 @@
     "whisk",
     "oven",
     "piping"
-   ]
+   ],
+   "rarity": 3,
+   "desc": "濃郁起司搭配藍莓果醬的大人味。"
+  },
+  {
+   "id": "prism",
+   "name": "永恆虹光蛋糕",
+   "short": "虹光蛋糕",
+   "cost": 12,
+   "price": 128,
+   "seconds": 10,
+   "level": 1,
+   "color": "f4a9d3",
+   "kind": "prism",
+   "steps": [
+    "whisk",
+    "oven",
+    "piping"
+   ],
+   "rarity": 4,
+   "desc": "折射彩虹的糖霜，傳說中只出現在扭蛋裡。"
   }
  ],
  "rarities": [
@@ -421,7 +478,7 @@
    "id": "mimi",
    "name": "咪咪熊",
    "kind": "mimi",
-   "color": "c98f5c",
+   "color": "5b3a27",
    "lines": [
     "今天的蝴蝶結是新的喔！",
     "蜂蜜……有沒有加蜂蜜的甜點？",

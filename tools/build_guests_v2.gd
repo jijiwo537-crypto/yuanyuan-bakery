@@ -1,7 +1,7 @@
 extends SceneTree
 ## Builds the plush guests from soft primitives and writes GLB files:
 ##   guest_anthony.glb  安東尼 – grey elephant plush, floppy ears, long trunk
-##   guest_mimi.glb     咪咪熊 – caramel bear with a pink bow
+##   guest_mimi.glb     咪咪熊 – dark chocolate teddy bear with a satin bow
 ##   guest_riceball.glb 飯糰   – chubby onigiri-shaped long-tailed tit
 ##   guest_laide.glb    萊得   – round, droopy-eyed, grumpy frog
 ## Each has separate "Foot" nodes so the game can make them walk on two feet.
@@ -157,35 +157,48 @@ func add_teddy_pile(panel: MeshInstance3D, rng: RandomNumberGenerator, count: in
 	panel.add_child(fuzz)
 
 func mimi() -> Node3D:
-	var fur = mat("Caramel bear plush","c98f5c")
-	var cream = mat("Bear cream plush","f4e2c6")
-	var nose = mat("Bear nose","3a2620",0.3)
-	var bow = mat("Ribbon pink","f590a0",0.5)
-	var blush = mat("Bear blush","f4a08f")
+	# A classic, slightly dark teddy bear: chocolate mohair, jointed limbs with
+	# suede paw pads, a short sewn snout, stitched nose and a satin neck bow.
+	var fur = mat("Chocolate teddy mohair","5b3a27")
+	var suede = mat("Teddy suede pads","b48a62")
+	var snout = mat("Teddy snout plush","8a6243")
+	var nose = mat("Teddy stitched nose","1d1410",0.35)
+	var bow = mat("Teddy satin bow","9e2f3c",0.4)
+	var seam = mat("Teddy seam thread","3c2619",0.6)
 	var r = Node3D.new(); r.name = "Mimi"
-	blob(r,"Body",Vector3(0,0.4,0),Vector3(0.67,0.77,0.58),fur)
-	blob(r,"Belly",Vector3(0,0.4,0.17),Vector3(0.42,0.44,0.3),cream)
+	blob(r,"Body",Vector3(0,0.42,-0.01),Vector3(0.66,0.8,0.56),fur)
+	blob(r,"Tummy",Vector3(0,0.38,0.2),Vector3(0.36,0.4,0.2),snout)
 	for side in [-1,1]:
-		var foot = blob(r,"Foot",Vector3(0.18*side,0.09,0.08),Vector3(0.26,0.22,0.34),fur)
-		blob(foot,"Pad",Vector3(0,0,0.44),Vector3(0.63,0.59,0.16),cream)
-		blob(r,"Arm",Vector3(0.3*side,0.46,0.14),Vector3(0.19,0.39,0.20),fur,Vector3(0.3,0,-0.3*side))
-	var hc = Vector3(0,0.98,0.03)
-	blob(r,"Head",hc,Vector3(0.8,0.72,0.72),fur)
-	blob(r,"Muzzle",hc+Vector3(0,-0.12,0.3),Vector3(0.38,0.27,0.26),cream)
-	blob(r,"Nose",hc+Vector3(0,-0.06,0.435),Vector3(0.1,0.07,0.06),nose)
+		var foot = blob(r,"Foot",Vector3(0.19*side,0.1,0.07),Vector3(0.27,0.24,0.38),fur)
+		blob(foot,"Pad",Vector3(0,0,0.42),Vector3(0.68,0.64,0.18),suede)
+		var arm = blob(r,"Arm",Vector3(0.33*side,0.5,0.1),Vector3(0.2,0.46,0.22),fur,Vector3(0.35,0,-0.38*side))
+		blob(arm,"Paw pad",Vector3(0,-0.36,0.3),Vector3(0.62,0.3,0.25),suede)
+		blob(r,"Shoulder joint",Vector3(0.27*side,0.66,0.0),Vector3.ONE*0.05,seam)
+	var hc = Vector3(0,1.0,0.03)
+	blob(r,"Head",hc,Vector3(0.78,0.7,0.7),fur)
+	blob(r,"Cheek",hc+Vector3(0,-0.08,0.12),Vector3(0.66,0.48,0.5),fur)
+	blob(r,"Snout",hc+Vector3(0,-0.13,0.32),Vector3(0.32,0.24,0.24),snout)
+	blob(r,"Nose",hc+Vector3(0,-0.075,0.44),Vector3(0.12,0.075,0.06),nose)
+	blob(r,"Nose stitch",hc+Vector3(0,-0.14,0.435),Vector3(0.012,0.07,0.012),nose)
 	for side in [-1,1]:
-		blob(r,"Ear",hc+Vector3(0.28*side,0.3,-0.02),Vector3(0.29,0.29,0.155),fur)
-		blob(r,"Ear inner",hc+Vector3(0.28*side,0.29,0.04),Vector3(0.14,0.14,0.05),cream)
-		blob(r,"Blush",hc+Vector3(0.24*side,-0.12,0.28),Vector3(0.1,0.06,0.04),blush,Vector3(0,0.5*side,0))
-		blob(r,"Mouth",hc+Vector3(0.03*side,-0.16,0.395),Vector3(0.05,0.012,0.012),nose,Vector3(0,0,0.5*side))
-	eyes(r,hc+Vector3(0,0.03,0.33),0.14,0.065,0.0)
-	blob(r,"Bow",hc+Vector3(0.34,0.36,0.02),Vector3(0.14,0.1,0.08),bow,Vector3(0,0,0.5))
-	blob(r,"Bow",hc+Vector3(0.22,0.4,0.02),Vector3(0.14,0.1,0.08),bow,Vector3(0,0,-0.5))
-	blob(r,"Bow knot",hc+Vector3(0.28,0.38,0.04),Vector3.ONE*0.06,bow)
-	blob(r,"Tail",Vector3(0,0.3,-0.3),Vector3.ONE*0.1,fur)
+		blob(r,"Ear",hc+Vector3(0.29*side,0.28,-0.04),Vector3(0.27,0.26,0.13),fur)
+		blob(r,"Ear inner",hc+Vector3(0.29*side,0.27,0.015),Vector3(0.15,0.14,0.05),suede)
+		blob(r,"Mouth",hc+Vector3(0.035*side,-0.18,0.41),Vector3(0.05,0.012,0.012),nose,Vector3(0,0,0.55*side))
+	eyes(r,hc+Vector3(0,0.02,0.32),0.145,0.06,0.0)
+	# Centre head seam, like a sewn teddy.
+	for k in range(7):
+		var a = -0.2+k*0.14
+		blob(r,"Head seam",hc+Vector3(0,0.36*cos(a)-0.02,0.36*sin(a)-0.02),Vector3(0.012,0.012,0.05),seam,Vector3(-a,0,0))
+	# Satin bow at the neck.
+	blob(r,"Neck ribbon",Vector3(0,0.74,0.02),Vector3(0.6,0.07,0.52),bow)
+	blob(r,"Bow",Vector3(0.1,0.76,0.29),Vector3(0.16,0.11,0.07),bow,Vector3(0,0,0.45))
+	blob(r,"Bow",Vector3(-0.1,0.76,0.29),Vector3(0.16,0.11,0.07),bow,Vector3(0,0,-0.45))
+	blob(r,"Bow knot",Vector3(0,0.755,0.31),Vector3.ONE*0.065,bow)
+	for side in [-1,1]: blob(r,"Bow tail",Vector3(0.05*side,0.67,0.3),Vector3(0.05,0.13,0.03),bow,Vector3(0,0,0.25*side))
+	blob(r,"Tail",Vector3(0,0.28,-0.3),Vector3.ONE*0.1,fur)
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 1971
-	var pile = mat("Honey teddy pile","d5a16e")
+	var pile = mat("Chocolate teddy pile","6e4730")
 	pile.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for panel in r.get_children():
 		if panel.mesh.material == fur:
