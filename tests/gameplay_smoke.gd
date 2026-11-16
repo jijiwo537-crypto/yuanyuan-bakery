@@ -41,7 +41,7 @@ func run() -> void:
 	check(saw_cargo,"physical tray picks up inventory")
 	check(game.state.data.served == 1 and game.state.data.cargo.is_empty(),"walk, pickup and delivery award once")
 	var saw_eating = false
-	for frame in range(200):
+	for frame in range(320):
 		await create_timer(.1).timeout
 		game.day_time = 0.0
 		for d in game.world.diners: if d.state == "eating": saw_eating = true

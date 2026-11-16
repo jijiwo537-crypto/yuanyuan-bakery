@@ -7,4 +7,7 @@ GODOT="${GODOT:-godot}"
 mkdir -p builds/web
 "$GODOT" --headless --import
 "$GODOT" --headless --export-release "Web" builds/web/index.html
+mkdir -p builds/web/sculpt/models
+cp studio/sculpt/index.html builds/web/sculpt/index.html
+cp assets/models/guest_riceball.glb assets/models/guest_laide.glb builds/web/sculpt/models/
 echo "完成：builds/web/ （本機測試：cd builds/web && python3 -m http.server 8060）"

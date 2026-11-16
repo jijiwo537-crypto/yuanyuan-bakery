@@ -93,3 +93,5 @@ godot --path . --script res://tests/visual_smoke.gd
 ### iPhone 幀時間量測
 
 在開發簽署版的 App 資料容器 `Documents/measure_next_launch` 放入空檔，再啟動遊戲，會進入獨立測試存檔。遊戲先預熱六秒、安排兩次出餐，連續取樣約 36 秒。切到背景會重新開始計時。結果寫在同一容器的 `Documents/frame_sample.json`，記錄平均幀率、幀時間百分位、解析度與實際出餐數。測量結束後回到玩家存檔。
+
+飯糰與萊得的側面可以在[客人造型室](https://yuanyuan-guest-sculpt.abai.chatgpt.site)使用推移、膨脹、縮小與平滑筆刷修改，下載 GLTF 後用 tools/import_model.gd 匯入。

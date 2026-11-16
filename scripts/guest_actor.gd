@@ -128,7 +128,7 @@ func start_eating(recipe: int, stay: bool = false) -> void:
 	state = "eating"
 	meal_time = 0.0
 	if not chair.is_empty():
-		meal = world.dessert(world,chair.table+Vector3(0,0.72,0),recipe,0.56)
+		meal = world.dessert(world,chair.table+chair.inward*(-0.28)+Vector3(0,0.83,0),recipe,0.74)
 
 func release_chair() -> void:
 	if not chair.is_empty():
@@ -198,7 +198,7 @@ func _process(delta: float) -> void:
 			body.rotation.x = lerpf(body.rotation.x,0.18*bite,1-exp(-delta*10))
 			body.scale = body.scale.lerp(Vector3(1.0+0.04*bite,1.0-0.05*bite,1.0+0.04*bite),1-exp(-delta*10))
 			body.rotation.z = sin(meal_time*2.0)*0.06
-			if is_instance_valid(meal): meal.scale = Vector3.ONE*0.56*maxf(0.4,1.0-k)
+			if is_instance_valid(meal): meal.scale = Vector3.ONE*0.74*maxf(0.4,1.0-k)
 			if int(meal_time*1.2) != int((meal_time-delta)*1.2) and is_instance_valid(world.fx):
 				world.fx.hearts(global_position+Vector3(0,1.5,0),1)
 			if meal_time >= MEAL_LENGTH:
@@ -273,6 +273,8 @@ func hop(delta: float) -> void:
 
 var yield_factor = 1.0
 var stuck_time = 0.0
+var last_goal_distance = INF
+var blocked_duration = 0.0
 
 ## Local steering: slide around people walking nearby (step to the right when
 ## meeting head on, slow down behind someone) without leaving walkable floor.
@@ -323,13 +325,40 @@ func walk(delta: float) -> void:
 	dir.y = 0
 	if dir.length() < 0.08:
 		route.pop_front()
+		last_goal_distance = INF
 		return
 	moving_amount = move_toward(moving_amount,1,delta*4)
 	var step = speed*delta*yield_factor
-	if gait in ["riceball","laide"]:
+	if gait == "laide":
 		step *= maxf(0.0,sin(phase))*PI
 	var heading = dir.normalized()
 	if not stroll: heading = avoid(heading,delta)
+	# Detect lack of progress against the original waypoint, including a
+	# blocked standing guest. Detour around the nearest actor on clear floor.
+	var distance = dir.length()
+	if distance >= last_goal_distance-0.008: blocked_duration += delta
+	else: blocked_duration = maxf(0.0,blocked_duration-delta)
+	last_goal_distance = distance
+	if blocked_duration > 0.8 and not stroll:
+		var blocker: Node3D = null
+		var nearest = INF
+		for other in world.walkers():
+			if other == self or not is_instance_valid(other): continue
+			var gap = position.distance_to(other.position)
+			if gap < nearest and gap < 1.5: blocker = other; nearest = gap
+		if blocker != null:
+			var side = Vector3(-dir.z,0,dir.x).normalized()
+			var detour = Vector3.ZERO
+			for sign_value in [1.0,-1.0]:
+				var candidate = blocker.position+side*sign_value*0.85+dir.normalized()*0.35
+				candidate.y = ground_y
+				if world.guest_walkable(candidate) and world.clear_line(position,candidate):
+					detour = candidate
+					break
+			if detour != Vector3.ZERO:
+				route.push_front(detour)
+				last_goal_distance = INF
+		blocked_duration = 0.0
 	position += heading*minf(step,dir.length())
 	position.y = ground_y
 	face(dir,delta,10)
@@ -357,11 +386,11 @@ func pose_walk(delta: float) -> void:
 		var pulse = cos(phase*2.0)
 		body.scale = Vector3(1-0.03*pulse,1+0.05*pulse,1-0.03*pulse)
 		contact = bob < 0.15
-	elif gait in ["riceball","laide"]:
+	elif gait == "laide":
 		var flight = maxf(0,swing)
 		var settle = maxf(0,-swing)
-		var frog = gait == "laide"
-		body.position = Vector3.UP*flight*(0.081 if frog else 0.125)
+		var frog = true
+		body.position = Vector3.UP*flight*0.081
 		body.rotation = Vector3(-0.085*cos(phase),0,0.025*sin(phase*0.5))
 		var stretch = 0.065*flight-0.085*settle
 		body.scale = Vector3(1-stretch*0.45,1+stretch,1-stretch*0.45)

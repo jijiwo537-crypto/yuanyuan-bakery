@@ -1,4 +1,4 @@
-<title>圓圓模型液化室</title>
+<title>飯糰與萊得造型室</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap">
@@ -61,7 +61,7 @@ button.mint{border:0;background:var(--mint);color:#fff;box-shadow:0 4px 0 color-
 
 <div id="app">
   <header>
-    <h1>圓圓模型液化室</h1>
+    <h1>飯糰與萊得造型室</h1>
     <div class="models" id="models" role="group" aria-label="選擇角色"></div>
   </header>
   <div id="stage">
@@ -74,7 +74,7 @@ button.mint{border:0;background:var(--mint);color:#fff;box-shadow:0 4px 0 color-
       <div class="toggle"><span>左右對稱</span><input id="mirror" type="checkbox" checked></div>
       <div class="toggle"><span>顯示網格</span><input id="wire" type="checkbox"></div>
       <div class="row"><button class="act" id="undo" disabled>復原</button><button class="act" id="redo" disabled>重做</button><button class="act" id="reset">重來</button></div>
-      <div class="row"><button class="act mint" id="download">下載</button><button class="act primary" id="send">送給 Claude</button></div>
+      <div class="row"><button class="act mint" id="download">下載</button><button class="act primary" id="send">送出造型</button></div>
       <div class="status" id="status" aria-live="polite"></div>
     </div>
     <div class="hint" id="hint">在模型上拖曳就能雕塑；拖曳空白處旋轉視角，滾輪或雙指縮放</div>
@@ -91,10 +91,8 @@ import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 const MODELS = [
-  {id:"orange", name:"橘子", file:"models/orange.gltf.json", game:"assets/models/guest_orange.glb"},
-  {id:"riceball", name:"飯糰", file:"models/riceball.gltf.json", game:"assets/models/guest_riceball.glb"},
-  {id:"laide", name:"萊得", file:"models/laide.gltf.json", game:"assets/models/guest_laide.glb"},
-  {id:"yuanyuan", name:"圓圓", file:"models/yuanyuan.gltf.json", game:"assets/models/yuanyuan_mobile.glb"},
+  {id:"riceball", name:"飯糰", file:"models/guest_riceball.glb", game:"assets/models/guest_riceball.glb"},
+  {id:"laide", name:"萊得", file:"models/guest_laide.glb", game:"assets/models/guest_laide.glb"}
 ];
 const TOOLS = [
   {id:"grab", name:"推移", tip:"抓住表面拖動，像液化的向前變形", svg:'<path d="M5 12h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="12" r="3" fill="currentColor" opacity=".35"/>'},
@@ -417,7 +415,7 @@ $("download").onclick = async () => {
   if (!root) return;
   status("正在打包模型…");
   const text = await exportGltf();
-  if (!downloads){ status("這個檢視環境不支援下載，請改用「送給 Claude」"); return; }
+  if (!downloads){ const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([text],{type:"model/gltf+json"})); link.download = current.id+"_edited.gltf"; link.click(); setTimeout(()=>URL.revokeObjectURL(link.href),60000); status("已下載"); return; }
   try { await downloads.save({filename:`${current.id}_edited.gltf`, data:new Blob([text],{type:"model/gltf+json"})}); status("已下載"); }
   catch(e){ status(e && e.code === "declined" ? "已取消下載" : "下載失敗，請稍後再試"); }
 };

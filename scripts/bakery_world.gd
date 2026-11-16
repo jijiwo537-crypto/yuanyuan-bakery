@@ -1387,7 +1387,7 @@ func finished_eating(person: GuestActor) -> void:
 func leave_plate(chair: Dictionary) -> void:
 	if chair.dirty != null: return
 	var plate = Node3D.new()
-	plate.position = chair.home+chair.inward*0.62+Vector3(0,0.8,0)
+	plate.position = chair.table+chair.inward*(-0.28)+Vector3(0,0.83,0)
 	add_child(plate)
 	cylinder(plate,Vector3(0,0.02,0),0.2,0.03,"fff6e6")
 	for i in range(4):

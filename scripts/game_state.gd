@@ -256,8 +256,8 @@ func craft(index: int, quality: int) -> String:
 ## Coins needed today for one, two and three stars.
 func day_goals(seconds: float = 120.0) -> Array:
 	var d = int(data.day)
-	var base = int((70 + d*18 + int(data.expansion)*25)*seconds/60.0*0.75)
-	return [base,int(base*1.7),int(base*2.5)]
+	var base = int((45 + d*8 + int(data.expansion)*12)*seconds/120.0)
+	return [base,int(base*1.5),int(base*2.2)]
 
 ## Every sixth and seventh day is a weekend: a longer, busier shift.
 func is_holiday(day: int = -1) -> bool:

@@ -65,9 +65,9 @@ func run() -> void:
 	blob(cat,"Body",Vector3(0,0.38,0),Vector3(0.66,0.6,0.58),orange)
 	blob(cat,"Bib",Vector3(0,0.42,0.17),Vector3(0.42,0.44,0.3),cream)
 	for side in [-1,1]:
-		blob(cat,"Foot",Vector3(0.17*side,0.08,0.12),Vector3(0.2,0.14,0.27),cream)
+		blob(cat,"Foot",Vector3(0.17*side,0.08,0.12),Vector3(0.2,0.14,0.27),orange)
 		blob(cat,"Arm",Vector3(0.27*side,0.42,0.16),Vector3(0.15,0.27,0.16),orange,Vector3(0.35,0,-0.25*side))
-		blob(cat,"Paw",Vector3(0.25*side,0.3,0.25),Vector3(0.14,0.11,0.13),cream)
+		blob(cat,"Paw",Vector3(0.25*side,0.3,0.25),Vector3(0.14,0.11,0.13),orange)
 		blob(cat,"Side stripe",Vector3(0.3*side,0.46,-0.04),Vector3(0.06,0.24,0.2),stripe,Vector3(0,0,0.25*side))
 	# Head.
 	var hc = Vector3(0,0.98,0.02)
@@ -97,7 +97,7 @@ func run() -> void:
 		var r = lerpf(0.1,0.075,k)
 		blob(cat,"Tail",p,Vector3.ONE*r*2.0,stripe if i in [2,4,6] else orange)
 		prev = p
-	blob(cat,"Tail tip",prev+Vector3(0.02,0.06,0),Vector3.ONE*0.15,cream)
+	blob(cat,"Tail tip",prev+Vector3(0.02,0.06,0),Vector3.ONE*0.15,orange)
 	root.add_child(cat)
 	var doc = GLTFDocument.new()
 	var state = GLTFState.new()

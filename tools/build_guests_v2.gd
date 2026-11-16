@@ -66,7 +66,7 @@ func eyes(root: Node3D, center: Vector3, spread: float, size: float, forward: fl
 	var gleam = mat("Eye gleam","ffffff",0.2)
 	for side in [-1,1]:
 		var e = blob(root,"Eye",center+Vector3(spread*side,0,forward),Vector3(size,size*1.15,size*0.6),ink)
-		blob(root,"Gleam",e.position+Vector3(size*0.18*side,size*0.25,size*0.28),Vector3.ONE*size*0.32,gleam)
+		blob(root,"Gleam",e.position+Vector3(size*0.18*side,size*0.25,size*0.28),Vector3.ONE*size*0.12,gleam)
 
 func save(root: Node3D, path: String) -> void:
 	self.root.add_child(root)
@@ -216,7 +216,7 @@ func riceball() -> Node3D:
 	blob(r,"Tail edge",Vector3(0,0.36,-0.9),Vector3(0.14,0.04,0.3),white,Vector3(-0.15,0,0))
 	eyes(r,Vector3(0,0.9,0.36),0.13,0.06,0.0)
 	# Flat inverted-triangle beak.
-	prism(r,"Beak",[Vector2(-0.06,0.03),Vector2(0.06,0.03),Vector2(0,-0.06)],0.03,Vector3(0,0.8,0.44),beak)
+	prism(r,"Beak",[Vector2(-0.067,0.045),Vector2(0.067,0.045),Vector2(0,-0.058)],0.005,Vector3(0,0.8,0.455),mat("Black beak","171716",0.85))
 	return r
 
 func laide() -> Node3D:
@@ -245,6 +245,10 @@ func laide() -> Node3D:
 	return r
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("riceball-only"):
+		save(riceball(),"res://assets/models/guest_riceball.glb")
+		quit()
+		return
 	if OS.get_cmdline_user_args().has("mimi-only"):
 		save(mimi(),"res://assets/models/guest_mimi.glb")
 		quit()
