@@ -76,34 +76,85 @@ func save(root: Node3D, path: String) -> void:
 	if err == OK: err = doc.write_to_filesystem(state,path)
 	print("BUILT ",path," ",error_string(err))
 
+# Smooth loft through measured horizontal sections (height, centre depth, half width, half depth).
+func loft(parent: Node3D, label: String, sections: Array, material: Material) -> void:
+	var rings = []
+	for i in range(sections.size()-1):
+		var a: Vector4 = sections[maxi(i-1,0)]
+		var b: Vector4 = sections[i]
+		var c: Vector4 = sections[i+1]
+		var d: Vector4 = sections[mini(i+2,sections.size()-1)]
+		for step in range(4):
+			var t = step/4.0
+			rings.append((2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t)*0.5)
+	rings.append(sections.back())
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in range(rings.size()):
+		var section: Vector4 = rings[j]
+		for k in range(48):
+			var angle = TAU*k/48.0
+			st.add_vertex(Vector3(section.z*cos(angle),section.x,section.y+section.w*sin(angle)))
+			if j > 0:
+				var n = j*48+k
+				var m = j*48+(k+1)%48
+				for index in [n-48,m-48,n,m-48,m,n]: st.add_index(index)
+	st.generate_normals()
+	var part = MeshInstance3D.new()
+	part.name = label
+	part.mesh = st.commit()
+	part.material_override = material
+	parent.add_child(part)
+
 func anthony() -> Node3D:
-	var grey = mat("Elephant grey plush","9aa1a8")
-	var inner = mat("Elephant inner ear plush","c9bcc0")
-	var pale = mat("Elephant pale plush","b9c0c6")
-	var r = Node3D.new(); r.name = "Anthony"
-	blob(r,"Body",Vector3(0,0.42,0),Vector3(0.7,0.66,0.62),grey)
-	blob(r,"Belly",Vector3(0,0.42,0.16),Vector3(0.48,0.48,0.32),pale)
+	var grey = mat("Warm grey velour","a49f98")
+	var fold = mat("Ear lining","948f88")
+	var r = Node3D.new()
+	r.name = "Anthony"
+	blob(r,"Body",Vector3(0,0.48,-0.06),Vector3(0.8,0.88,0.73),grey)
+	blob(r,"Head",Vector3(0,1.02,0.06),Vector3(0.73,0.76,0.66),grey)
+	eyes(r,Vector3(0,1.10,0.348),0.183,0.067,0.0)
 	for side in [-1,1]:
-		blob(r,"Foot",Vector3(0.18*side,0.1,0.06),Vector3(0.24,0.2,0.28),grey)
-		blob(r,"Sole",Vector3(0.18*side,0.06,0.18),Vector3(0.17,0.08,0.06),pale)
-		blob(r,"Arm",Vector3(0.32*side,0.46,0.14),Vector3(0.17,0.3,0.18),grey,Vector3(0.3,0,-0.3*side))
-	var hc = Vector3(0,1.0,0.06)
-	blob(r,"Head",hc,Vector3(0.82,0.74,0.74),grey)
-	for side in [-1,1]:
-		# Big, flat, floppy ears hanging a little back.
-		blob(r,"Ear",hc+Vector3(0.44*side,-0.04,-0.06),Vector3(0.12,0.62,0.54),grey,Vector3(0,0.35*side,0.18*side))
-		blob(r,"Ear inner",hc+Vector3(0.425*side,-0.04,0.0),Vector3(0.06,0.48,0.4),inner,Vector3(0,0.35*side,0.18*side))
-	eyes(r,hc+Vector3(0,0.06,0.34),0.17,0.075,0.0)
-	# Long trunk: starts mid-face, hangs down and curls forward at the tip.
-	var prev = hc+Vector3(0,-0.06,0.36)
-	for i in range(8):
-		var k = float(i)/7.0
-		var p = hc+Vector3(0,-0.08-k*0.52,0.38+0.06*sin(k*PI*1.2)+k*k*0.14)
-		blob(r,"Trunk",p,Vector3.ONE*lerpf(0.22,0.12,k),grey)
-		prev = p
-	blob(r,"Trunk tip",prev+Vector3(0,-0.02,0.05),Vector3(0.13,0.1,0.08),pale)
-	blob(r,"Tail",Vector3(0,0.38,-0.32),Vector3(0.06,0.14,0.06),grey,Vector3(0.7,0,0))
+		var foot = blob(r,"Foot",Vector3(0.32*side,0.17,0.14),Vector3(0.32,0.34,0.52),grey,Vector3(-0.25,0.35*side,0))
+		blob(foot,"Pad",Vector3(0,0,0.43),Vector3(0.77,0.77,0.18),fold)
+		blob(r,"Foreleg",Vector3(0.208*side,0.40,0.29),Vector3(0.24,0.67,0.26),grey,Vector3(-0.32,0,-0.12*side))
+		var ear = blob(r,"Folded ear",Vector3(0.40*side,1,0.015),Vector3(0.40,0.65,0.21),grey,Vector3(0.12,0.38*side,0.20*side))
+		blob(ear,"Inset fold",Vector3(0.04*side,0.12,0.32),Vector3(0.77,0.65,0.30),fold)
+		blob(ear,"Rolled hem",Vector3(0.03*side,0.28,0.36),Vector3(0.89,0.20,0.37),grey,Vector3(0,0,-0.34*side))
+		var tusk = Node3D.new()
+		r.add_child(tusk)
+		tusk.position = Vector3(0.105*side,0.87,0.32)
+		tusk.rotation.z = -side*1.10
+		loft(tusk,"Ivory", [Vector4(0,0,0.045,0.045),Vector4(0.11,0.05,0.049,0.048),Vector4(0.20,0.078,0.030,0.028),Vector4(0.255,0.08,0.001,0.001)],mat("Ivory plush","ede8dd"))
+	var sections = []
+	for i in range(33):
+		var t = i/32.0
+		var radius = (0.082+0.047*t)*(1+0.045*cos(t*TAU*6))
+		if i == 0: radius = 0.002
+		sections.append(Vector4(0.20+0.90*t,0.47-0.16*t*t+0.043*sin(PI*t),radius,radius*0.92))
+	loft(r,"Pleated trunk",sections,grey)
 	return r
+
+# Seeded velvet pile follows each sewn panel, including moving paws.
+func add_teddy_pile(panel: MeshInstance3D, rng: RandomNumberGenerator, count: int, fur: Material) -> void:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(count):
+		var y = rng.randf_range(-1,1)
+		var a = rng.randf()*TAU
+		var ring = sqrt(1-y*y)
+		var n = Vector3(ring*cos(a),y,ring*sin(a))
+		var tangent = n.cross(Vector3.UP).normalized()
+		var centre = n*0.498
+		var width = rng.randf_range(0.005,0.010)
+		for point in [centre-tangent*width, centre+n*rng.randf_range(0.012,0.024)+Vector3.DOWN*0.009, centre+tangent*width]:
+			st.set_normal(n)
+			st.add_vertex(point)
+	var fuzz = MeshInstance3D.new()
+	fuzz.name = "Velvet pile"
+	fuzz.mesh = st.commit()
+	fuzz.mesh.surface_set_material(0,fur)
+	panel.add_child(fuzz)
 
 func mimi() -> Node3D:
 	var fur = mat("Caramel bear plush","c98f5c")
@@ -112,18 +163,18 @@ func mimi() -> Node3D:
 	var bow = mat("Ribbon pink","f590a0",0.5)
 	var blush = mat("Bear blush","f4a08f")
 	var r = Node3D.new(); r.name = "Mimi"
-	blob(r,"Body",Vector3(0,0.4,0),Vector3(0.66,0.64,0.58),fur)
+	blob(r,"Body",Vector3(0,0.4,0),Vector3(0.67,0.77,0.58),fur)
 	blob(r,"Belly",Vector3(0,0.4,0.17),Vector3(0.42,0.44,0.3),cream)
 	for side in [-1,1]:
-		blob(r,"Foot",Vector3(0.18*side,0.09,0.08),Vector3(0.22,0.18,0.28),fur)
-		blob(r,"Pad",Vector3(0.18*side,0.08,0.21),Vector3(0.14,0.12,0.04),cream)
-		blob(r,"Arm",Vector3(0.3*side,0.46,0.14),Vector3(0.16,0.28,0.17),fur,Vector3(0.3,0,-0.3*side))
+		var foot = blob(r,"Foot",Vector3(0.18*side,0.09,0.08),Vector3(0.26,0.22,0.34),fur)
+		blob(foot,"Pad",Vector3(0,0,0.44),Vector3(0.63,0.59,0.16),cream)
+		blob(r,"Arm",Vector3(0.3*side,0.46,0.14),Vector3(0.19,0.39,0.20),fur,Vector3(0.3,0,-0.3*side))
 	var hc = Vector3(0,0.98,0.03)
 	blob(r,"Head",hc,Vector3(0.8,0.72,0.72),fur)
-	blob(r,"Muzzle",hc+Vector3(0,-0.12,0.3),Vector3(0.32,0.24,0.2),cream)
-	blob(r,"Nose",hc+Vector3(0,-0.06,0.4),Vector3(0.1,0.07,0.06),nose)
+	blob(r,"Muzzle",hc+Vector3(0,-0.12,0.3),Vector3(0.38,0.27,0.26),cream)
+	blob(r,"Nose",hc+Vector3(0,-0.06,0.435),Vector3(0.1,0.07,0.06),nose)
 	for side in [-1,1]:
-		blob(r,"Ear",hc+Vector3(0.28*side,0.3,-0.02),Vector3(0.24,0.24,0.12),fur)
+		blob(r,"Ear",hc+Vector3(0.28*side,0.3,-0.02),Vector3(0.29,0.29,0.155),fur)
 		blob(r,"Ear inner",hc+Vector3(0.28*side,0.29,0.04),Vector3(0.14,0.14,0.05),cream)
 		blob(r,"Blush",hc+Vector3(0.24*side,-0.12,0.28),Vector3(0.1,0.06,0.04),blush,Vector3(0,0.5*side,0))
 		blob(r,"Mouth",hc+Vector3(0.03*side,-0.16,0.395),Vector3(0.05,0.012,0.012),nose,Vector3(0,0,0.5*side))
@@ -132,6 +183,13 @@ func mimi() -> Node3D:
 	blob(r,"Bow",hc+Vector3(0.22,0.4,0.02),Vector3(0.14,0.1,0.08),bow,Vector3(0,0,-0.5))
 	blob(r,"Bow knot",hc+Vector3(0.28,0.38,0.04),Vector3.ONE*0.06,bow)
 	blob(r,"Tail",Vector3(0,0.3,-0.3),Vector3.ONE*0.1,fur)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 1971
+	var pile = mat("Honey teddy pile","d5a16e")
+	pile.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for panel in r.get_children():
+		if panel.mesh.material == fur:
+			add_teddy_pile(panel,rng,roundi(6200*panel.scale.x*panel.scale.y),pile)
 	return r
 
 func riceball() -> Node3D:
@@ -162,38 +220,36 @@ func riceball() -> Node3D:
 	return r
 
 func laide() -> Node3D:
-	var green = mat("Leaf green skin","7fae4f")
-	var olive = mat("Frog olive folds","6a9443")
-	var belly = mat("Soft green lower lip","d9e7a8")
-	var ink = mat("Frog dark eyes and mouth","1f1a17",0.3)
-	var lid = mat("Sleepy lids","74a249")
-	var r = Node3D.new(); r.name = "Laide"
-	# Round dumpling body with the head merged in, the classic plush frog lump.
-	blob(r,"Body",Vector3(0,0.5,0),Vector3(1.0,0.88,0.82),green)
-	blob(r,"Belly",Vector3(0,0.42,0.24),Vector3(0.64,0.52,0.34),belly)
+	var green = mat("Moss plush","92b75d")
+	var ink = mat("Charcoal embroidery","29271e")
+	var r = Node3D.new()
+	r.name = "Laide"
+	loft(r,"Pear shaped plush",[Vector4(0.034,-0.02,0.01,0.01),Vector4(0.06,-0.025,0.33,0.31),Vector4(0.17,-0.04,0.45,0.405),Vector4(0.40,-0.048,0.49,0.45),Vector4(0.63,-0.018,0.45,0.412),Vector4(0.81,0.015,0.375,0.34),Vector4(0.98,0.033,0.245,0.24),Vector4(1.045,0.035,0.115,0.12),Vector4(1.06,0.035,0.001,0.001)],green)
 	for side in [-1,1]:
-		var e = blob(r,"Eye bump",Vector3(0.24*side,0.96,0.12),Vector3(0.3,0.28,0.28),green)
-		blob(r,"Eye",e.position+Vector3(0,0.0,0.12),Vector3(0.11,0.12,0.06),ink)
-		# Droopy lids give the lonely, unimpressed look.
-		blob(r,"Lid",e.position+Vector3(0,0.05,0.1),Vector3(0.2,0.1,0.12),lid,Vector3(0.3,0,-0.12*side))
-		blob(r,"Arm",Vector3(0.34*side,0.4,0.24),Vector3(0.16,0.28,0.16),green,Vector3(0.6,0,-0.25*side))
-		blob(r,"Fingers",Vector3(0.3*side,0.24,0.34),Vector3(0.16,0.07,0.12),olive)
-		var f = Node3D.new(); f.name = "Foot"; f.position = Vector3(0.22*side,0.07,0.12); r.add_child(f)
-		blob(f,"Flipper",Vector3.ZERO,Vector3(0.3,0.08,0.34),olive)
-	# A wide, downturned mouth.
-	var pts = []
-	for i in range(13):
-		var a = float(i)/12.0
-		pts.append(Vector3(lerpf(-0.24,0.24,a),0.72-0.05*sin(a*PI)+0.0,0.39+0.03*sin(a*PI)))
-	for i in range(pts.size()-1):
-		var seg = blob(r,"Mouth",(pts[i]+pts[i+1])*0.5,Vector3(0.05,0.018,0.018),ink)
-		seg.look_at_from_position(seg.position,pts[i+1],Vector3.UP)
-		seg.scale = Vector3(0.018,0.018,0.05)
+		blob(r,"Brow",Vector3(0.164*side,0.835,0.272),Vector3(0.19,0.145,0.15),green)
+		blob(r,"Eye",Vector3(0.162*side,0.839,0.337),Vector3(0.054,0.057,0.038),ink)
+		blob(r,"Nostril",Vector3(0.043*side,0.791,0.369),Vector3(0.018,0.025,0.018),ink)
+		blob(r,"Arm",Vector3(0.442*side,0.462,0.134),Vector3(0.158,0.29,0.184),green,Vector3(-0.54,0,0.33*side))
+		var foot = blob(r,"Foot",Vector3(0.337*side,0.131,0.287),Vector3(0.235,0.22,0.34),green,Vector3(-0.25,0.33*side,0))
+		for toe in range(-1,2):
+			blob(foot,"Toe",Vector3(toe*0.265,0.16,0.32),Vector3(0.39,0.66,0.39),green)
+	var previous = Vector3.ZERO
+	for i in range(25):
+		var u = (i-12)/12.0
+		var point = Vector3(0.263*u,0.716-0.077*u*u,0.389-0.085*u*u)
+		if i > 0:
+			var stitch = blob(r,"Mouth stitch",(point+previous)*0.5,Vector3(0.014,0.014,point.distance_to(previous)+0.009),ink)
+			stitch.rotation.y = atan2(point.x-previous.x,point.z-previous.z)
+			stitch.rotation.x = -asin((point-previous).normalized().y)
+		previous = point
 	return r
 
 func run() -> void:
+	if OS.get_cmdline_user_args().has("mimi-only"):
+		save(mimi(),"res://assets/models/guest_mimi.glb")
+		quit()
+		return
 	save(anthony(),"res://assets/models/guest_anthony.glb")
-	save(mimi(),"res://assets/models/guest_mimi.glb")
-	# 飯糰 and 萊得 keep their original models for now; their builders stay
-	# here for reference.
+	save(laide(),"res://assets/models/guest_laide.glb")
+	if not OS.get_cmdline_user_args().has("reference-pair"): save(mimi(),"res://assets/models/guest_mimi.glb")
 	quit()

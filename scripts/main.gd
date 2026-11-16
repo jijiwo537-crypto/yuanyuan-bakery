@@ -286,7 +286,7 @@ func build_ui() -> void:
 		band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		ui.add_child(band)
 	world.tapped.connect(world_tap)
-	world.ground_tapped.connect(func(point): pending_slot = -1; waiting_for_bake = false; world.walk_to(point); action_label.text = "")
+	world.ground_tapped.connect(func(point): feedback.play("tap"); pending_slot = -1; waiting_for_bake = false; world.walk_to(point); action_label.text = "")
 	world.arrived.connect(manager_arrived)
 	make_recipe_icons()
 	world.warm_up()

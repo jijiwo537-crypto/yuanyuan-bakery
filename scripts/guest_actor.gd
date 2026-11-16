@@ -78,7 +78,7 @@ func set_legs(phase_value: float, amount: float) -> void:
 		mat.set_shader_parameter("walk_amount",amount)
 var meal: Node3D
 var meal_time = 0.0
-const MEAL_LENGTH = 9.0
+const MEAL_LENGTH = 24.0
 var ground_y = 0.12
 
 func setup(w: BakeryWorld, model: Node3D, kind: String) -> void:
@@ -86,11 +86,11 @@ func setup(w: BakeryWorld, model: Node3D, kind: String) -> void:
 	body = model
 	add_child(body)
 	# Everyone walks on two feet; birds and frogs take quicker, shorter steps.
-	gait = "walk"
+	gait = kind
 	speed = 1.55 if kind in ["riceball","laide","mimi"] else 1.7
 	step_rate = 5.4 if kind in ["riceball","laide","mimi"] else 4.4
 	find_feet()
-	if feet.is_empty(): setup_legs()
+	if feet.is_empty() and gait not in ["orange","riceball"]: setup_legs()
 	t = randf()*10.0
 
 func enter(path: Array, seat: Dictionary, wait: float) -> void:
@@ -128,7 +128,7 @@ func start_eating(recipe: int, stay: bool = false) -> void:
 	state = "eating"
 	meal_time = 0.0
 	if not chair.is_empty():
-		meal = world.dessert(world,chair.home+chair.inward*0.62+Vector3(0,0.8,0),recipe,0.42)
+		meal = world.dessert(world,chair.table+Vector3(0,0.72,0),recipe,0.56)
 
 func release_chair() -> void:
 	if not chair.is_empty():
@@ -198,7 +198,7 @@ func _process(delta: float) -> void:
 			body.rotation.x = lerpf(body.rotation.x,0.18*bite,1-exp(-delta*10))
 			body.scale = body.scale.lerp(Vector3(1.0+0.04*bite,1.0-0.05*bite,1.0+0.04*bite),1-exp(-delta*10))
 			body.rotation.z = sin(meal_time*2.0)*0.06
-			if is_instance_valid(meal): meal.scale = Vector3.ONE*0.42*maxf(0.15,1.0-k)
+			if is_instance_valid(meal): meal.scale = Vector3.ONE*0.56*maxf(0.4,1.0-k)
 			if int(meal_time*1.2) != int((meal_time-delta)*1.2) and is_instance_valid(world.fx):
 				world.fx.hearts(global_position+Vector3(0,1.5,0),1)
 			if meal_time >= MEAL_LENGTH:
@@ -326,6 +326,8 @@ func walk(delta: float) -> void:
 		return
 	moving_amount = move_toward(moving_amount,1,delta*4)
 	var step = speed*delta*yield_factor
+	if gait in ["riceball","laide"]:
+		step *= maxf(0.0,sin(phase))*PI
 	var heading = dir.normalized()
 	if not stroll: heading = avoid(heading,delta)
 	position += heading*minf(step,dir.length())
@@ -337,16 +339,40 @@ func walk(delta: float) -> void:
 ## Two-legged stride: legs swing (shader), body bobs twice per cycle,
 ## sways side to side and leans into the walk.
 func pose_walk(delta: float) -> void:
-	phase += delta*step_rate
-	var cyc = phase
-	set_legs(cyc,1.0)
-	var bob = absf(sin(cyc))
-	body.position = Vector3(0,bob*0.035,0)
-	body.rotation.z = sin(cyc)*0.07
-	body.rotation.x = 0.06
-	body.rotation.y = sin(cyc)*0.05
-	body.scale = Vector3(1.0+0.015*bob,1.0-0.025*bob,1.0+0.015*bob)
+	var rate = step_rate
+	match gait:
+		"orange": rate = speed*4.4*PI
+		"anthony": rate = 6.3
+		"mimi": rate = 9.2
+		"laide": rate = 5.9
+		"riceball": rate = 7.0
+	phase += delta*rate
+	var swing = sin(phase)
+	var bob = absf(swing)
 	var contact = bob < 0.2
+	if gait == "orange":
+		# Original waddle from Orange's first appearance.
+		body.position = Vector3.UP*bob*0.07
+		body.rotation = Vector3(0.07,swing*0.06,swing*0.13)
+		var pulse = cos(phase*2.0)
+		body.scale = Vector3(1-0.03*pulse,1+0.05*pulse,1-0.03*pulse)
+		contact = bob < 0.15
+	elif gait in ["riceball","laide"]:
+		var flight = maxf(0,swing)
+		var settle = maxf(0,-swing)
+		var frog = gait == "laide"
+		body.position = Vector3.UP*flight*(0.081 if frog else 0.125)
+		body.rotation = Vector3(-0.085*cos(phase),0,0.025*sin(phase*0.5))
+		var stretch = 0.065*flight-0.085*settle
+		body.scale = Vector3(1-stretch*0.45,1+stretch,1-stretch*0.45)
+		set_legs(phase,0)
+		contact = swing <= 0
+	else:
+		var roll = 0.105 if gait == "mimi" else 0.065
+		set_legs(phase,moving_amount)
+		body.position = Vector3(-swing*0.022,bob*bob*0.042,0)
+		body.rotation = Vector3(0.045+0.025*cos(phase*2),0.045*sin(phase-0.3),swing*roll)
+		body.scale = Vector3.ONE+Vector3(0.018,-0.034,0.018)*cos(phase*2)
 	if contact and not last_contact: footstep.emit(global_position)
 	last_contact = contact
 

@@ -366,7 +366,8 @@ func refine(src: String, dst: String, neck: bool) -> void:
 			if neck and s == 0 and factor[i] > 0.0: d += shell_delta(p)*factor[i]
 			# Trunk root into the face.
 			if p.distance_to(trunk.c) < 0.5:
-				d += fillet_offset(p,head,trunk,0.16)
+				var width = 0.34 if neck else 0.16
+				d += fillet_offset(p,head,trunk,width) * (1.0-smoothstep(0.40,0.50,p.distance_to(trunk.c)) if neck else 1.0)
 			deltas[i] = d
 			if d.length() > 0.002: moved += 1
 		for i in range(verts.size()): verts[i] += deltas[i]
@@ -385,5 +386,5 @@ func refine(src: String, dst: String, neck: bool) -> void:
 
 func run() -> void:
 	refine("res://assets/models/yuanyuan_mobile.glb","res://assets/models/yuanyuan_refined.res",true)
-	refine("res://assets/models/yuanyuan_mobile.glb","res://assets/models/yuanyuan_mini_refined.res",false)
+	if not OS.get_cmdline_user_args().has("main-only"): refine("res://assets/models/yuanyuan_mobile.glb","res://assets/models/yuanyuan_mini_refined.res",false)
 	quit()
