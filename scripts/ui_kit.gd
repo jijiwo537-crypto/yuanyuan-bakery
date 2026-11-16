@@ -30,37 +30,9 @@ static func font() -> Font:
 	if _font == null: _font = load("res://assets/fonts/NotoSansTC-Regular.otf")
 	return _font
 
-## Display families for reward lettering and the baking game, each a Latin
-## face for numerals and a Traditional Chinese face of matching weight (subsets
-## built by tools/build_fonts.py), then Noto Sans TC for anything missing.
-const DISPLAY_FAMILIES = {
-	"round":["Fredoka-Bold","ChironGoRoundTC-Heavy"],
-	"serif":["Fraunces-Soft","NotoSerifTC-Black"],
-	"hand":["LXGWWenKaiTC-Bold",""],
-	"sans":["Nunito-ExtraBold","NotoSansTC-Bold"],
-}
-static var display_family = "round"
-static var _displays := {}
-static func display(family: String = "") -> FontVariation:
-	if family == "": family = display_family
-	if not _displays.has(family):
-		var files: Array = DISPLAY_FAMILIES.get(family,DISPLAY_FAMILIES.round)
-		var spare = FontVariation.new()
-		spare.base_font = font()
-		spare.variation_embolden = 1.1
-		var chain: Array[Font] = [spare]
-		if files[1] != "":
-			var cjk = FontVariation.new()
-			cjk.base_font = load("res://assets/fonts/%s.ttf" % files[1])
-			cjk.fallbacks = chain
-			chain = [cjk]
-		var face = FontVariation.new()
-		face.base_font = load("res://assets/fonts/%s.ttf" % files[0])
-		# The brush face has no heavier weight, so it is thickened a little.
-		if family == "hand": face.variation_embolden = 0.9
-		face.fallbacks = chain
-		_displays[family] = face
-	return _displays[family]
+## Face for reward lettering and the baking game: the HUD's own bold.
+static func display(_family: String = "") -> FontVariation:
+	return bold()
 
 static func bold() -> FontVariation:
 	if _bold == null:

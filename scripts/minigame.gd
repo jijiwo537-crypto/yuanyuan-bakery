@@ -123,17 +123,17 @@ func needle_angle_norm() -> float:
 	return 0.5+0.5*sin(needle)
 
 const GRADES = ["MISS","OK","GOOD","GREAT","PERFECT!"]
-## Each grade has its own lettering: colour, size and how much it celebrates.
+## Each grade keeps the game's flat ink lettering in its own colour and size;
+## the better the grade, the bigger the word.
 const GRADE_LOOK = [
-	{"palette":"grey","size":58,"rays":0,"stars":0},
-	{"palette":"exp","size":58,"rays":0,"stars":0},
-	{"palette":"mint","size":58,"rays":0,"stars":4},
-	{"palette":"pink","size":66,"rays":8,"stars":7},
-	{"palette":"gold","size":78,"rays":14,"stars":12},
+	{"palette":"grey","size":40},
+	{"palette":"exp","size":44},
+	{"palette":"mint","size":50},
+	{"palette":"pink","size":58},
+	{"palette":"gold","size":68},
 ]
 const GRADE_COLORS = [Color("b9aa9b"),Color("58bdff"),Color("58dba6"),Color("ff729f"),Color("ffc23e")]
 var verdict_grade = 0
-var twinkles: Array = []
 
 ## Kept for callers that only know perfect / good.
 func resolve(perfect: bool, good: bool) -> void:
@@ -165,20 +165,15 @@ func grade(g: int) -> void:
 		await get_tree().create_timer(0.45).timeout
 		begin_step()
 
-## The grade word lands dead centre of the card, in the reward lettering.
+## The grade word pops up in the middle of the card, tilted like a stamp.
 func show_verdict(g: int) -> void:
 	if is_instance_valid(word): word.queue_free()
 	var look: Dictionary = GRADE_LOOK[g]
-	var at = Vector2(size.x*0.5,size.y*0.5)
-	word = PopText.spawn(self,at,GRADES[g],look.size,look.palette,null,0.0,0.62,"candy")
-	word.rise = 16.0 if g > 0 else -8.0
-	word.stagger = 0.022
+	word = PopText.spawn(self,Vector2(size.x*0.5,size.y*0.42),GRADES[g],look.size,look.palette,null,0.0,0.7,"ink")
+	word.rotation = -0.08 if g > 0 else 0.05
+	word.rise = 26.0 if g > 0 else -10.0
+	word.stagger = 0.012
 	word.mood = "sad" if g == 0 else "happy"
-	twinkles.clear()
-	for i in range(int(look.stars)):
-		var a = randf()*TAU
-		var r = randf_range(0.55,1.0)
-		twinkles.append({"p":at+Vector2(cos(a)*170*r,sin(a)*62*r),"d":randf_range(0.0,0.25),"s":randf_range(9,18)})
 
 func _process(delta: float) -> void:
 	if not visible: return
@@ -444,37 +439,8 @@ func draw_piping() -> void:
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	draw_gauge()
 
-## Light behind the grade word: rays and a ring for the best grades, twinkles
-## around it, nothing for a miss. The word itself is the PopText in `word`.
 func draw_verdict() -> void:
-	if verdict_t <= 0.0: return
-	var look: Dictionary = GRADE_LOOK[verdict_grade]
-	var k = 1.0-verdict_t
-	var c = Vector2(size.x*0.5,size.y*0.5)
-	var col: Color = GRADE_COLORS[verdict_grade]
-	var fade = clampf(verdict_t*2.2,0,1)
-	draw_style_box(UIKit.box(Color(UIKit.CREAM,0.8*fade),30),Rect2(Vector2(8,26),size-Vector2(16,34)))
-	var rays = int(look.rays)
-	if rays > 0:
-		var grow = ShopCeremony.out_cubic(clampf(k*3.0,0,1))
-		for i in range(rays):
-			var a0 = t*0.5+TAU*i/rays
-			var a1 = a0+TAU/rays*0.42
-			var far = (150.0+rays*7.0)*grow
-			draw_polygon(PackedVector2Array([c,c+Vector2(cos(a0),sin(a0)*0.62)*far,c+Vector2(cos(a1),sin(a1)*0.62)*far]),PackedColorArray([Color(col,0.5*fade),Color(col,0.0),Color(col,0.0)]))
-	if verdict_grade >= 2:
-		var rk = clampf(k*2.6,0,1)
-		var e = ShopCeremony.out_cubic(rk)
-		draw_set_transform(c,0,Vector2(1,0.42))
-		draw_arc(Vector2.ZERO,60+150*e,0,TAU,56,Color(col.lightened(0.3),(1.0-rk)*0.9),maxf(1.5,12*(1.0-rk)),true)
-		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	for tw in twinkles:
-		var tk = clampf((k-tw.d)*3.2,0,1)
-		if tk <= 0.0 or tk >= 1.0: continue
-		var s = tw.s*sin(tk*PI)
-		if s < 1.5: continue
-		draw_colored_polygon(UIKit.star_points(tw.p,s+2.5,(s+2.5)*0.3,4,0.0),Color(INK,0.85))
-		draw_colored_polygon(UIKit.star_points(tw.p,s,s*0.26,4,0.0),Color("fff6d0") if verdict_grade < 4 else Color("ffe07a"))
+	pass
 
 func draw_ready() -> void:
 	var c2 = Vector2(size.x*0.5,size.y*0.5)

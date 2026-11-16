@@ -114,12 +114,11 @@ func reward_samples() -> void:
 	fx.dish_pop(game.recipe_icons[1],Vector2(1250,300),"完成！",1,game.GOLD)
 	fx.dish_pop(game.recipe_icons[2],Vector2(1250,620),"好吃！",2,game.GOLD)
 
-## One capture per lettering style, for choosing between them: the reward
-## words on the left and centre, the five baking grades down the right.
+## The reward words on the left and centre, the five baking grades down the right.
 func shot_styles() -> void:
 	var only = OS.get_environment("STYLE") if OS.has_environment("STYLE") else ""
 	for name in PopText.STYLES:
-		if only != "" and only != name: continue
+		if only != "" and not only.split(",").has(name): continue
 		PopText.set_style(name)
 		var fx = game.fx
 		fx.number_pop(Vector2(250,250),128,game.GOLD,"coin_still",46)
@@ -132,7 +131,7 @@ func shot_styles() -> void:
 		fx.dish_pop(game.recipe_icons[1],Vector2(880,620),"完成！",1,game.GOLD)
 		for g in range(5):
 			var look: Dictionary = MiniGame.GRADE_LOOK[4-g]
-			var w = PopText.spawn(fx,Vector2(1280,170+g*135),MiniGame.GRADES[4-g],look.size,look.palette,null,0.0,3.0,"candy")
+			var w = PopText.spawn(fx,Vector2(1280,170+g*135),MiniGame.GRADES[4-g],look.size,look.palette,null,0.0,3.0,"ink")
 			w.rise = 0.0
 			w.mood = "sad" if g == 4 else "happy"
 		await wait(60)

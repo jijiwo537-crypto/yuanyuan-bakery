@@ -33,9 +33,8 @@ Godot 4.7.2 / GDScript / Metal Mobile。橫式、離線的 3D 甜點店經營遊
 - `scripts/feedback.gd`：音效播放（24 聲道池、音高微變化、各按鈕材質專屬音色）與 Core Haptics 震動節奏。
 - `assets/sfx/`：70 個原創合成音效，由 `python3 tools/build_sfx.py`（僅需 numpy）重新產生：鐘琴、木琴、撥弦、FM、濾波噪音、合成殘響，全部在 C 大調／五聲音階上，重疊時也和諧。
 - `scripts/ceremony.gd`：開店（草莓徽章旋轉落下、衝擊波、光芒、彩帶，「開店囉！」）與打烊（夜色、月亮徽章、星星，「打烊囉」）演出，只有一個徽章和一句大字。
-- `scripts/pop_text.gd`、`shaders/candy_text.gdshader`：獎勵字（Fredoka Bold 數字與英文＋昭源環方 Heavy 中文）。字後面沒有光暈或底塊，只有接觸陰影、單一描邊、字厚與漸層字面；逐字落下回彈、數字滾動定格、整串掃光。`PopText.style` 可切換四種外觀（`candy`、`cream`、`sticker`、`clean`）。字級固定為幾個級距，`PopText.prewarm` 在載入時先把會用到的字形算好，演出時不再即時產生字形。
-- `scripts/minigame.gd`、`assets/bake/*.svg`：製作餐點的小遊戲。碗、打蛋器、烤箱儀表、蛋糕、擠花袋、杯子與量杯是向量插圖（以三倍大小匯入）；MISS／OK／GOOD／GREAT／PERFECT 各有自己的顏色、大小與光效，並置中顯示。
-- `tools/build_fonts.py`：從原始字型裁出遊戲實際用到的字（中文字型原檔 51 MB，裁切後約 0.5 MB）。新增中文文字後重新執行。
+- `scripts/pop_text.gd`、`shaders/candy_text.gdshader`：獎勵字與製作評分字。只有一種外觀，也就是遊戲原本的樣子：純色字面＋粗的可可色描邊，和 HUD 同一個粗體、和店內繪本線條同一種墨色；沒有漸層、光暈或底塊。整個字放大落下再回到原尺寸，數字滾動定格。字級固定為幾個級距，`PopText.prewarm` 在載入時先把會用到的字形算好，演出時不再即時產生字形。
+- `scripts/minigame.gd`、`assets/bake/*.svg`：製作餐點的小遊戲。碗、打蛋器、烤箱儀表、蛋糕、擠花袋、杯子與量杯是向量插圖（以三倍大小匯入）；MISS／OK／GOOD／GREAT／PERFECT 沿用原本的純色描邊字，各有自己的顏色與大小，並置中顯示。
 - `tools/fix_work_area.gd`：修正工作區懸空的櫃門（已套用在 `bakery_shell.scn`）。
 - `scripts/achievement_show.gd`：成就獎牌落下、衝擊波、緞帶與獎勵飛入、收進獎盃按鈕。
 - `scripts/visual_fx.gd`：金幣噴泉與吸入、數字跳動、衝擊波與光暈、出餐評分、經驗條與 LEVEL UP。
@@ -103,7 +102,7 @@ SHOTS=styles,mini,xp,kitchen godot --path . --fixed-fps 60 --script res://tests/
 
 ## 授權
 
-3D 場景、角色建模與程式為本專案製作；主角設計源自使用者提供的參考圖，其原始權利不因本專案而變更。Noto Sans CJK TC 使用 SIL Open Font License，全文在 `assets/fonts/OFL.txt`。獎勵字使用的 Fredoka 與昭源環方（Chiron GoRound TC）同為 SIL Open Font License，全文在 `assets/fonts/Fredoka-OFL.txt`、`assets/fonts/ChironGoRoundTC-OFL.txt`。Godot、Blender 為開發工具，不包含在遊戲原始資產的授權聲明中。
+3D 場景、角色建模與程式為本專案製作；主角設計源自使用者提供的參考圖，其原始權利不因本專案而變更。Noto Sans CJK TC 使用 SIL Open Font License，全文在 `assets/fonts/OFL.txt`。Godot、Blender 為開發工具，不包含在遊戲原始資產的授權聲明中。
 
 ### iPhone 幀時間量測
 

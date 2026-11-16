@@ -1,21 +1,17 @@
 class_name PopText
 extends Control
-## Reward numbers and announcements ("+128", "+12 EXP", "完美出爐！").
+## Reward numbers and announcements ("+128", "+12 EXP", "完美出爐！") and the
+## baking grades ("PERFECT!").
 ##
-## Lettering is drawn the way casual-game logos are built, as flat layers with
-## no glow behind them: a soft contact shadow, one clean outline, a thin
-## "thickness" lip under the face, and a face with a gentle top-to-bottom
-## gradient and a single gloss. Fredoka Bold sets numerals and Latin, Chiron
-## GoRound TC Heavy sets Chinese, so both scripts share one rounded weight.
+## One look, the game's own: a flat colour inside a thick cocoa ink line, in
+## the bold face of the HUD, the same ink as the 3D shop. No gradient, no
+## glow, nothing behind the letters. A word lands big and snaps to size,
+## digits roll and lock left to right, then it drifts up and fades.
 ##
-## Everything is one canvas item drawn in passes (all shadows, all outlines,
-## all faces), so a neighbour's outline never covers a face. Sizes snap to a
-## few tiers and `prewarm` rasterises their glyphs during loading, so nothing
-## is rasterised while a reward plays.
-##
-## Motion: each letter drops in with a soft squash and a small overshoot,
-## digits roll and lock left to right, one highlight sweeps across the word,
-## then it drifts up and fades.
+## Everything is one canvas item drawn in passes (outlines, then faces), so a
+## neighbour's outline never covers a face. Sizes snap to a few tiers and
+## `prewarm` rasterises their glyphs during loading, so nothing is rasterised
+## while a reward plays.
 
 ## Looks. Widths (`outline`, `lip`, `halo`, `drop`) are visible widths as
 ## fractions of the font size.
@@ -31,19 +27,18 @@ extends Control
 ##  bounce  0 = letters fade and settle, 1 = drop in with squash and sparkle
 ##  track   extra space between letters
 const STYLES = {
-	"candy":{"font":"round","face":"tint","ink":"deep","outline":0.075,"lip":0.07,"halo":0.0,"gloss":0.18,"shadow":"contact","drop":0.0,"bounce":1.0,"track":0.0,"tilt":0.0},
-	"serif":{"font":"serif","face":"paper","ink":"deep","outline":0.03,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"soft","drop":0.0,"bounce":0.3,"track":0.02,"tilt":0.0},
-	"story":{"font":"hand","face":"paper","ink":"cocoa","outline":0.055,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"soft","drop":0.0,"bounce":0.6,"track":0.0,"tilt":0.05},
-	"minimal":{"font":"sans","face":"white","ink":"deep","outline":0.0,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"soft","drop":0.0,"bounce":0.15,"track":0.03,"tilt":0.0},
-	"print":{"font":"round","face":"flat","ink":"deep","outline":0.0,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"none","drop":0.07,"bounce":0.6,"track":0.02,"tilt":0.0},
-	"menu":{"font":"serif","face":"deep","ink":"cream","outline":0.075,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"soft","drop":0.0,"bounce":0.3,"track":0.02,"tilt":0.0},
+	# The house look: one flat colour inside a thick cocoa ink line, in the same
+	# bold face as the HUD and the same ink as the 3D shop. No gradient, no depth.
+	"ink":{"font":"house","face":"solid","ink":"cocoa","outline":0.11,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"none","drop":0.0,"bounce":0.0,"track":0.0,"tilt":0.0,"plain":true},
 }
 ## Godot's outline size is roughly three times the width that ends up visible.
 const STROKE = 3.0
-static var style = "candy"
+## Flat fills for the house look, taken from the game's own colour chips.
+const SOLID = {"gold":Color("f8c85e"),"orange":Color("f9a65a"),"exp":Color("9fd3ea"),"pink":Color("f590a0"),"mint":Color("7ccfaf"),"cream":Color("fff7e8"),"night":Color("b9a8f0"),"grey":Color("c9b8a8")}
+static var style = "ink"
 
 static func set_style(name: String) -> void:
-	style = name if STYLES.has(name) else "candy"
+	style = name if STYLES.has(name) else "ink"
 
 ## [face top, face bottom, lip (side of the letter), ink (outline)]
 const PALETTES = {
@@ -85,6 +80,7 @@ var cols: Array
 var font: Font
 var baseline = 0.0
 var icon_x = 0.0
+var word_scale = 1.0
 
 static func stroke(size_px: int, visible: float) -> int:
 	return maxi(3,int(round(size_px*visible*STROKE)))
@@ -153,6 +149,9 @@ func build() -> void:
 		"white":
 			top = Color.WHITE
 			bottom = Color("fff6ea")
+		"solid":
+			top = SOLID.get(palette,SOLID.gold)
+			bottom = top
 		"flat":
 			top = cols[0].lerp(cols[1],0.3)
 			bottom = top
@@ -183,10 +182,11 @@ func _process(delta: float) -> void:
 	var n = glyphs.size()
 	var land_all = n*stagger+0.22
 	var sweep_t = clampf((t-land_all)/0.5,0,1)
-	face_material.set_shader_parameter("sweep",lerpf(-px,width+px,sweep_t) if t > land_all and sweep_t < 1.0 else -100000.0)
+	var plain: bool = look.get("plain",false)
+	face_material.set_shader_parameter("sweep",lerpf(-px,width+px,sweep_t) if t > land_all and sweep_t < 1.0 and not plain else -100000.0)
 	for i in range(n):
 		var g = glyphs[i]
-		var k = clampf((t-i*stagger)/0.26,0,1)
+		var k = clampf((t-i*(0.0 if plain else stagger))/(0.1 if plain else 0.26),0,1)
 		var out = clampf((t-(life-0.28)+(n-i)*0.01)/0.26,0,1) if mode != "hold" else 0.0
 		g.pop = maxf(0.0,g.pop-delta*6.0)
 		# Drop in from just above, overshoot, then a soft squash as it lands.
@@ -205,10 +205,10 @@ func _process(delta: float) -> void:
 			g.pos.y = ShopCeremony.out_cubic(k)*px*0.10*(1.0 if i%2 == 0 else 0.4)-out*px*0.1
 			g.scale = Vector2.ONE*ShopCeremony.out_cubic(k)*(1.0-0.12*out) if k > 0.0 else Vector2.ZERO
 		g.a = minf(1.0,k*lerpf(2.2,5.0,b))*(1.0-out)
-		g.flash = (maxf(0.0,1.0-absf(t-i*stagger-0.2)*9.0)*0.55+g.pop*0.5)*b
+		g.flash = (maxf(0.0,1.0-absf(t-i*stagger-0.2)*9.0)*0.55+g.pop*0.5)*b*(0.0 if plain else 1.0)
 		if k >= 1.0 and not g.has("landed"):
 			g.landed = true
-			if g.char != " " and randf() < 0.3*b: glints.append({"p":Vector2(g.x+randf_range(-0.25,0.25)*px,randf_range(-0.5,-0.1)*px),"t":0.0})
+			if g.char != " " and randf() < 0.3*b and not plain: glints.append({"p":Vector2(g.x+randf_range(-0.25,0.25)*px,randf_range(-0.5,-0.1)*px),"t":0.0})
 		if g.digit:
 			if t < g.lock:
 				if int(t*30) != int((t-delta)*30): g.show = str(randi()%10)
@@ -216,6 +216,10 @@ func _process(delta: float) -> void:
 				g.locked = true
 				g.show = g.char
 				if roll > 0.0: g.pop = 1.0
+	# The house look arrives as one word: it lands big and snaps to size.
+	# (Applied in the draw transforms: scaling the node itself would make the
+	# engine rasterise the glyphs again at every size on the way down.)
+	if plain: word_scale = 1.0+0.8*maxf(0.0,1.0-t*6.0)
 	for gl in glints: gl.t += delta
 	glints = glints.filter(func(gl): return gl.t < 0.45)
 	if mode == "reward":
@@ -227,7 +231,7 @@ func _process(delta: float) -> void:
 	face_layer.queue_redraw()
 
 func put(g: Dictionary, offset: Vector2 = Vector2.ZERO) -> void:
-	draw_set_transform(g.pos+offset,g.rot,g.scale)
+	draw_set_transform((g.pos+offset)*word_scale,g.rot,g.scale*word_scale)
 
 ## Back layers, one pass each across the whole word.
 func _draw() -> void:
@@ -283,7 +287,7 @@ func _draw() -> void:
 		var out = clampf((t-(life-0.28))/0.26,0,1) if mode != "hold" else 0.0
 		var s = ShopCeremony.out_back(k,2.6)*(1.0-0.12*out)
 		var side_px = px*1.22
-		draw_set_transform(Vector2(icon_x,-px*0.02-out*px*0.3),(1.0-k)*0.7+sin(t*3.6)*0.05,Vector2.ONE*s)
+		draw_set_transform(Vector2(icon_x,-px*0.02-out*px*0.3)*word_scale,(1.0-k)*0.7+sin(t*3.6)*0.05,Vector2.ONE*s*word_scale)
 		draw_texture_rect(icon,Rect2(-Vector2(side_px,side_px)*0.5,Vector2(side_px,side_px)),false,Color(1,1,1,1.0-out))
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
@@ -294,7 +298,7 @@ func draw_faces() -> void:
 	var f = face_layer
 	for g in glyphs:
 		if g.a <= 0.0 or g.char == " ": continue
-		f.draw_set_transform(g.pos,g.rot,g.scale)
+		f.draw_set_transform(g.pos*word_scale,g.rot,g.scale*word_scale)
 		f.draw_string(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color((g.x+width*0.5)/maxf(1.0,width),g.flash,0.0,g.a))
 	f.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	for gl in glints:
