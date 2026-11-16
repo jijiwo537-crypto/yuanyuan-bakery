@@ -33,7 +33,7 @@ Godot 4.7.2 / GDScript / Metal Mobile。橫式、離線的 3D 甜點店經營遊
 - `scripts/feedback.gd`：音效播放（24 聲道池、音高微變化、各按鈕材質專屬音色）與 Core Haptics 震動節奏。
 - `assets/sfx/`：70 個原創合成音效，由 `python3 tools/build_sfx.py`（僅需 numpy）重新產生：鐘琴、木琴、撥弦、FM、濾波噪音、合成殘響，全部在 C 大調／五聲音階上，重疊時也和諧。
 - `scripts/ceremony.gd`：開店（草莓徽章旋轉落下、衝擊波、光芒、彩帶，「開店囉！」）與打烊（夜色、月亮徽章、星星，「打烊囉」）演出，只有一個徽章和一句大字。
-- `scripts/pop_text.gd`、`shaders/candy_text.gdshader`：糖果立體字（漸層、光澤帶、白色內框、可可色外框、投影），逐字彈出、數字拉霸滾動後定格。
+- `scripts/pop_text.gd`、`shaders/candy_text.gdshader`：立體擠出字（Fredoka 圓體數字＋粉圓體中文、雙色漸層、同色系深色外框、厚度側面、柔和投影），逐字落下、數字拉霸滾動後定格。
 - `scripts/achievement_show.gd`：成就獎牌落下、衝擊波、緞帶與獎勵飛入、收進獎盃按鈕。
 - `scripts/visual_fx.gd`：金幣噴泉與吸入、數字跳動、衝擊波與光暈、出餐評分、經驗條與 LEVEL UP。
 - `scripts/gacha_show.gd`：菜單扭蛋機 3D 模型與演出；背景 `shaders/gacha_backdrop.gdshader` 為全螢幕延伸，光暈不會被裁切。
@@ -96,7 +96,7 @@ godot --path . --script res://tests/visual_smoke.gd
 
 ## 授權
 
-3D 場景、角色建模與程式為本專案製作；主角設計源自使用者提供的參考圖，其原始權利不因本專案而變更。Noto Sans CJK TC 使用 SIL Open Font License，全文在 `assets/fonts/OFL.txt`。Godot、Blender 為開發工具，不包含在遊戲原始資產的授權聲明中。
+3D 場景、角色建模與程式為本專案製作；主角設計源自使用者提供的參考圖，其原始權利不因本專案而變更。Noto Sans CJK TC 使用 SIL Open Font License，全文在 `assets/fonts/OFL.txt`。獎勵文字使用的 Fredoka 與 jf open 粉圓（Huninn）同為 SIL Open Font License，全文在 `assets/fonts/Fredoka-OFL.txt`、`assets/fonts/Huninn-OFL.txt`。Godot、Blender 為開發工具，不包含在遊戲原始資產的授權聲明中。
 
 ### iPhone 幀時間量測
 

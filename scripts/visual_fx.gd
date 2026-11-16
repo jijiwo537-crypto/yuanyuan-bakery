@@ -125,10 +125,9 @@ func fountain(icon: String, from: Vector2, to: Vector2, count: int, arrive: Call
 ## A finished dish bursts out of its station: halo, rays and a grade badge.
 func dish_pop(texture: Texture2D, pos: Vector2, caption: String, stars: int, color: Color) -> void:
 	dishes.append({"tex":texture,"pos":pos,"t":0.0,"life":1.9,"caption":caption,"stars":stars,"color":color})
-	var cap = PopText.spawn(self,pos+Vector2(0,40),caption,62 if stars >= 3 else 54,"gold" if stars >= 2 else "mint",null,0.0,1.8)
-	cap.stagger = 0.07
+	var cap = PopText.spawn(self,pos+Vector2(0,40),caption,60 if stars >= 3 else 52,["mint","orange","gold"][clampi(stars-1,0,2)],null,0.0,1.8)
+	cap.stagger = 0.06
 	cap.rise = 10.0
-	cap.rainbow = stars >= 3
 	rays(pos,Color(1,0.86,0.5),230,1.4)
 	flash_glow(pos,Color(1,0.9,0.6),220,0.5)
 	shockwave(pos,color,190,22)
@@ -155,13 +154,7 @@ func xp_gain(from: Vector2, amount: int, level: int, k_from: float, k_to: float,
 					xp_bar.target = k_to})
 
 func level_up(level: int) -> void:
-	var big = PopText.spawn(self,Vector2(800,320),"LEVEL UP!",110,"gold",null,0.0,2.4)
-	big.stagger = 0.06
-	big.rise = 0.0
-	big.rainbow = true
-	var lv = PopText.spawn(self,Vector2(800,430),"Lv.%d" % level,64,"exp",null,0.0,2.3)
-	lv.stagger = 0.08
-	lv.rise = 0.0
+	level_banner = {"t":0.0,"level":level}
 	burst(Vector2(800,330),Color("f8c85e"),80)
 	shockwave(Vector2(800,330),Color("f8c85e"),420,30)
 	rays(Vector2(800,330),Color(1,0.85,0.45),520,2.2)
@@ -298,6 +291,7 @@ func _draw() -> void:
 	for d in dishes: draw_dish(d)
 	draw_floaters()
 	draw_xp_bar()
+	if not level_banner.is_empty(): draw_level_banner()
 
 
 func draw_particles() -> void:

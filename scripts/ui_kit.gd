@@ -30,6 +30,21 @@ static func font() -> Font:
 	if _font == null: _font = load("res://assets/fonts/NotoSansTC-Regular.otf")
 	return _font
 
+static var _display: FontVariation
+## Display face for reward numbers and announcements: Fredoka (rounded, heavy
+## numerals and Latin) falling back to jf open 粉圓 (Huninn) for Chinese.
+static func display() -> FontVariation:
+	if _display == null:
+		var cjk = FontVariation.new()
+		cjk.base_font = load("res://assets/fonts/Huninn-Regular.ttf")
+		cjk.variation_embolden = 0.55
+		var latin: FontFile = load("res://assets/fonts/Fredoka.ttf")
+		_display = FontVariation.new()
+		_display.base_font = latin
+		_display.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):650}
+		_display.fallbacks = [cjk]
+	return _display
+
 static func bold() -> FontVariation:
 	if _bold == null:
 		_bold = FontVariation.new()
