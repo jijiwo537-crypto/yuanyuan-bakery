@@ -7,6 +7,10 @@ var previous: int
 var intervals: Array[float] = []
 var ordered := false
 var second := false
+var reward_stress := false
+var ceremony_stress := false
+var gacha_stress := false
+var phase_intervals := {"service":[],"rewards":[],"gacha":[],"ceremony":[]}
 var active_window := true
 
 func _notification(what: int) -> void:
@@ -28,7 +32,11 @@ func _process(_delta: float) -> void:
 	if not active_window: return
 	var now=Time.get_ticks_usec()
 	var elapsed=(now-start_us)/1000000.0
-	if elapsed>=6.0: intervals.append((now-previous)/1000.0)
+	if elapsed>=6.0:
+		var ms = (now-previous)/1000.0
+		intervals.append(ms)
+		var phase = "service" if elapsed < 18.0 else ("rewards" if elapsed < 27.0 else ("gacha" if elapsed < 34.0 else "ceremony"))
+		phase_intervals[phase].append(ms)
 	previous=now
 	if elapsed>12.0 and not ordered and game.world.people[0].get_meta("seated",false):
 		ordered=true
@@ -36,11 +44,31 @@ func _process(_delta: float) -> void:
 	if elapsed>27.0 and not second and game.world.people[1].get_meta("seated",false):
 		second=true
 		game.request_order(1)
+	if elapsed>27.0 and not gacha_stress:
+		gacha_stress=true
+		game.show_gacha()
+		game.draw_prize()
+	if elapsed>18.0 and not reward_stress:
+		reward_stress=true
+		var at=Vector2(800,420)
+		game.fx.number_pop(at,128,Color("f8c85e"),"coin_still",46)
+		game.fx.number_pop(at+Vector2(80,-80),42,Color("8fdcff"),"",34,"+"," EXP")
+		game.fx.number_pop(at+Vector2(-100,-80),3,Color("ff7d98"),"heart",30)
+		game.fx.dish_pop(game.recipe_icons[0],at+Vector2(120,60),"完美出爐！",3,Color("f8c85e"))
+	if elapsed>34.0 and not ceremony_stress:
+		ceremony_stress=true
+		game.ceremony.play("close","打烊囉","",true)
 	if elapsed<42.0 or intervals.is_empty(): return
 	set_process(false)
 	var total=intervals.reduce(func(x,y): return x+y,0.0)
 	intervals.sort()
-	var report={"model":OS.get_model_name(),"sample_seconds":total/1000.0,"frames":intervals.size(),"average_fps":intervals.size()*1000./total,"p50_ms":intervals[int(intervals.size()*.50)],"p95_ms":intervals[int(intervals.size()*.95)],"p99_ms":intervals[int(intervals.size()*.99)],"slowest_ms":intervals.back(),"served":game.state.data.served,"render_width":game.viewport.size.x,"render_height":game.viewport.size.y,"msaa":game.viewport.msaa_3d}
+	var phase_report = {}
+	for key in phase_intervals:
+		var values: Array = phase_intervals[key]
+		if values.is_empty(): continue
+		values.sort()
+		phase_report[key] = {"frames":values.size(),"p95_ms":values[int(values.size()*0.95)],"p99_ms":values[int(values.size()*0.99)],"max_ms":values.back()}
+	var report={"model":OS.get_model_name(),"sample_seconds":total/1000.0,"frames":intervals.size(),"average_fps":intervals.size()*1000./total,"p50_ms":intervals[int(intervals.size()*.50)],"p95_ms":intervals[int(intervals.size()*.95)],"p99_ms":intervals[int(intervals.size()*.99)],"slowest_ms":intervals.back(),"served":game.state.data.served,"reward_stress":reward_stress,"gacha_stress":gacha_stress,"ceremony_stress":ceremony_stress,"phases":phase_report,"render_width":game.viewport.size.x,"render_height":game.viewport.size.y,"msaa":game.viewport.msaa_3d}
 	var file=FileAccess.open("user://frame_sample.json",FileAccess.WRITE)
 	if file: file.store_string(JSON.stringify(report,"  ")); file.close()
 	await RenderingServer.frame_post_draw

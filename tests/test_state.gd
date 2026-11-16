@@ -40,19 +40,19 @@ func _initialize() -> void:
 	check(not s.upgrade("unknown").is_empty(),"unknown upgrade refused")
 	var counts = [0,0,0,0,0]
 	for i in range(100000): counts[s.rarity_from_roll((i+0.5)/100000.0)] += 1
-	check(counts == [62000,25000,9000,3900,100],"all configured rarity weights match distribution")
+	check(counts == [55000,27000,12000,5500,500],"all configured rarity weights match distribution")
 	check(s.rarity_from_roll(0.0,2) == 2,"epic pity conditional lower boundary")
 	check(s.rarity_from_roll(0.999999,3) == 4,"legend pity still includes prism")
 	s.data.stars = 0
 	check(s.draw().is_empty(),"draw does not issue without currency")
 	s.data.stars = 999
-	s.data.pity_epic = 29
-	check(s.draw().rarity >= 2 and s.data.pity_epic == 0,"30th draw epic guarantee")
-	s.data.pity_legend = 79
-	check(s.draw().rarity >= 3 and s.data.pity_legend == 0,"80th draw legend guarantee")
-	s.data.pity_prism = 199
+	s.data.pity_epic = 19
+	check(s.draw().rarity >= 2 and s.data.pity_epic == 0,"20th draw epic guarantee")
+	s.data.pity_legend = 59
+	check(s.draw().rarity >= 3 and s.data.pity_legend == 0,"60th draw legend guarantee")
+	s.data.pity_prism = 149
 	var prize = s.draw()
-	check(prize.rarity == 4 and s.data.pity_prism == 0,"200th draw prism guarantee")
+	check(prize.rarity == 4 and s.data.pity_prism == 0,"150th draw prism guarantee")
 	check(prize.id == "prism" and s.owns(prize.recipe) and s.unlocked_recipes().has(prize.recipe),"drawn dish joins the menu")
 	s.data.pity_prism = 199
 	before = s.data.stars

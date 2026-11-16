@@ -121,6 +121,7 @@ func _draw() -> void:
 	draw_medal(pos,Vector2(maxf(0.08,sx)*(2.0-squash),squash)*scale_k,cols,sin(t*2.0)*0.05*(1.0-leave))
 	for s in sparks:
 		var k = s.life/s.max
+		if k <= 0.02: continue
 		draw_colored_polygon(UIKit.star_points(s.p,s.s*k,s.s*0.22*k,4,t*4.0),Color(1,0.96,0.75,k))
 	if leave > 0.6: return
 	var ta = 1.0-clampf(leave/0.6,0,1)

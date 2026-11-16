@@ -339,31 +339,31 @@
   {
    "name": "日常",
    "tag": "白",
-   "weight": 62,
+   "weight": 55,
    "color": "e9e4da"
   },
   {
    "name": "珍藏",
    "tag": "藍",
-   "weight": 25,
+   "weight": 27,
    "color": "5fb4ff"
   },
   {
    "name": "夢幻",
    "tag": "紫",
-   "weight": 9,
+   "weight": 12,
    "color": "b26bff"
   },
   {
    "name": "傳說",
    "tag": "金",
-   "weight": 3.9,
+   "weight": 5.5,
    "color": "ffc93c"
   },
   {
    "name": "虹光",
    "tag": "彩虹",
-   "weight": 0.1,
+   "weight": 0.5,
    "color": "ff7fcf"
   }
  ],

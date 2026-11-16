@@ -40,6 +40,9 @@ var reveal_view: SubViewport
 var reveal_locked = false
 var sounds_timer = 0.0
 var render_scale := 1.0
+var render_quality := 1.0
+var frame_budget_samples: Array[float] = []
+var stable_budget_windows := 0
 var game_margin := Vector2.ZERO
 var scene_rect: TextureRect
 var pins: Array[Control] = []
@@ -122,7 +125,7 @@ func fit_playfield() -> void:
 	ui.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	ui.position = game_margin
 	ui.size = Vector2(1600,900)
-	render_scale = clampf(float(DisplayServer.window_get_size().y)/extent.y,1.0,1.04) if OS.get_name()=="iOS" else 1.0
+	render_scale = (clampf(float(DisplayServer.window_get_size().y)/extent.y,1.0,1.04)*render_quality) if OS.get_name()=="iOS" else 1.0
 	# Overscan: the 3D picture reaches a few units past every screen edge, so
 	# no seam (clear colour or a filtered border pixel) can show on the sides.
 	viewport.size = Vector2i(((extent+Vector2(OVERSCAN,OVERSCAN)*2)*render_scale).round())
@@ -131,7 +134,6 @@ func fit_playfield() -> void:
 	# Keep the corner HUD inside the device's safe area (notch / Dynamic Island
 	# side and the rounded corners), measured in canvas units.
 	var inset = safe_insets(extent)
-	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x,112)
 	if is_instance_valid(ceremony): ceremony.bleed = game_margin+Vector2(OVERSCAN,OVERSCAN)+Vector2(8,8)
 	for node in hud_left:
 		if not node.has_meta("base_x"): node.set_meta("base_x",node.position.x)
@@ -139,6 +141,9 @@ func fit_playfield() -> void:
 	for node in hud_right:
 		if not node.has_meta("base_x"): node.set_meta("base_x",node.position.x)
 		node.position.x = float(node.get_meta("base_x"))+game_margin.x-inset.y
+	# The XP track starts at pos + 30; the clock track starts at x + h*0.42.
+	# Place it after safe-area movement so both tracks share the same left edge.
+	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x+day_clock.size.y*0.42,112)
 
 ## Left and right safe-area insets in canvas units (zero on desktop).
 func safe_insets(extent: Vector2) -> Vector2:
@@ -1167,7 +1172,7 @@ func show_rates() -> void:
 		c.add_child(gem)
 		label(c,"%s  %s" % [r.tag,r.name],Rect2(48,14+i*48,400,40),21,Color(r.color).darkened(0.35),HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		label(c,"%s%%" % str(r.weight),Rect2(440,14+i*48,170,40),21,INK,HORIZONTAL_ALIGNMENT_RIGHT,0,true)
-	var info = "第 30 抽夢幻以上、第 80 抽傳說以上、第 200 抽保證虹光。\n獲得對應或更高稀有度會重置該計數；高階保底優先。\n保底時，在達標等級以上依原權重重新分配機率。\n同稀有度內物品等機率。重複品保留數量並返還 1 甜星。\n未出計數：夢幻 %d / 傳說 %d / 虹光 %d\n機率、收藏和時間均在本機運算。" % [state.data.pity_epic,state.data.pity_legend,state.data.pity_prism]
+	var info = "第 20 抽夢幻以上、第 60 抽傳說以上、第 150 抽保證虹光。\n獲得對應或更高稀有度會重置該計數；高階保底優先。\n保底時，在達標等級以上依原權重重新分配機率。\n同稀有度內物品等機率。重複品保留數量並返還 1 甜星。\n未出計數：夢幻 %d / 傳說 %d / 虹光 %d\n機率、收藏和時間均在本機運算。" % [state.data.pity_epic,state.data.pity_legend,state.data.pity_prism]
 	label(p,info,Rect2(48,420,630,200),16,MUTED)
 	button(p,"回到扭蛋",Rect2(160,664,400,62),show_gacha,"mint",22)
 
@@ -1388,8 +1393,33 @@ func toast(text: String) -> void:
 	toast_box.show_text(text)
 	feedback.sound("toast")
 
+func adjust_render_budget(delta: float) -> void:
+	if OS.get_name() != "iOS" or delta <= 0.0 or delta > 0.1: return
+	frame_budget_samples.append(delta*1000.0)
+	if frame_budget_samples.size() < 300: return
+	frame_budget_samples.sort()
+	var p95 = frame_budget_samples[285]
+	frame_budget_samples.clear()
+	if p95 > 19.0 and render_quality > 0.82:
+		render_quality = maxf(0.82,render_quality-0.06)
+		stable_budget_windows = 0
+	elif p95 < 17.5 and render_quality < 1.0:
+		stable_budget_windows += 1
+		if stable_budget_windows >= 4:
+			render_quality = minf(1.0,render_quality+0.03)
+			stable_budget_windows = 0
+	else:
+		stable_budget_windows = 0
+	var extent = get_viewport().get_visible_rect().size
+	var base_scale = clampf(float(DisplayServer.window_get_size().y)/extent.y,1.0,1.04)
+	var desired = base_scale*render_quality
+	if absf(desired-render_scale) > 0.005:
+		render_scale = desired
+		viewport.size = Vector2i(((extent+Vector2(OVERSCAN,OVERSCAN)*2)*render_scale).round())
+
 func _process(delta: float) -> void:
 	if not is_instance_valid(world): return
+	adjust_render_budget(delta)
 	boost_cooldown = maxf(0,boost_cooldown-delta)
 	if day_running:
 		day_time += delta

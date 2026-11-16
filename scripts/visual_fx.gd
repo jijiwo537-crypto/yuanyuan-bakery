@@ -48,6 +48,7 @@ func _ready() -> void:
 # ------------------------------------------------------------------ spawners
 func burst(pos: Vector2, color: Color, count: int = 24) -> void:
 	if reduced_motion: count = mini(count,5)
+	count = mini(count,mini(36,maxi(0,128-particles.size())))
 	for i in range(count):
 		var a = randf()*TAU
 		var kind = ["star","heart","sprinkle","dot","sprinkle"][randi()%5]
@@ -61,15 +62,18 @@ func sparkle(pos: Vector2, count: int = 6) -> void:
 
 ## Expanding ring (additive). Two rings, offset in time, read as a real shock.
 func shockwave(pos: Vector2, color: Color, radius: float = 140.0, width: float = 18.0) -> void:
+	if rings.size() >= 10: rings.pop_front()
 	rings.append({"pos":pos,"r":radius,"life":0.45,"max":0.45,"color":color,"w":width})
 	rings.append({"pos":pos,"r":radius*0.65,"life":0.32,"max":0.32,"color":Color(1,1,1),"w":width*0.5,"delay":0.05})
 
 ## Soft radial light flash (additive).
 func flash_glow(pos: Vector2, color: Color, radius: float = 160.0, life: float = 0.4) -> void:
+	if glows.size() >= 12: glows.pop_front()
 	glows.append({"pos":pos,"r":radius,"life":life,"max":life,"color":color})
 
 ## Spinning starburst of light rays behind an important moment.
 func rays(pos: Vector2, color: Color, radius: float = 180.0, life: float = 0.9) -> void:
+	if glows.size() >= 12: glows.pop_front()
 	glows.append({"pos":pos,"r":radius,"life":life,"max":life,"color":color,"rays":true,"spin":randf()*TAU})
 
 ## Picks the candy palette closest to a colour the caller asked for.
@@ -82,8 +86,12 @@ static func palette_for(color: Color) -> String:
 	return "gold"
 
 func float_text(pos: Vector2, text: String, color: Color = Color("f8c85e"), size_px: int = 30) -> PopText:
-	var p = PopText.spawn(self,pos,text,int(size_px*1.15),palette_for(color),null,0.0,1.5)
+	var dish_cue = text.contains("下一份") or text.contains("完成")
+	var p = PopText.spawn(self,pos,text,int(size_px*(1.28 if dish_cue else 1.15)),palette_for(color),IconStudio.tex("cupcake") if dish_cue else null,0.0,1.5)
 	p.rise = 50.0
+	if dish_cue:
+		p.flourish = "dish"
+		p.stagger = 0.055
 	return p
 
 ## A number that pops in letter by letter, its digits rolling like a slot
@@ -92,6 +100,7 @@ func number_pop(pos: Vector2, amount: int, color: Color, icon: String = "", size
 	var tex = IconStudio.tex(icon) if icon != "" else null
 	var p = PopText.spawn(self,pos,"%s%d%s" % [prefix,amount,suffix],int(size_px*1.2),palette_for(color),tex,0.0 if reduced_motion else 0.4,1.6)
 	p.rise = 60.0
+	p.flourish = "currency" if icon.contains("coin") else ("heart" if icon.contains("heart") else ("exp" if suffix.contains("EXP") else "reward"))
 	return p
 
 func ceremony(_title: String, _subtitle: String, _color: Color) -> void:
@@ -128,9 +137,10 @@ func dish_pop(texture: Texture2D, pos: Vector2, caption: String, stars: int, col
 	var cap = PopText.spawn(self,pos+Vector2(0,40),caption,60 if stars >= 3 else 52,["mint","orange","gold"][clampi(stars-1,0,2)],null,0.0,1.8)
 	cap.stagger = 0.06
 	cap.rise = 10.0
+	cap.flourish = "dish"
 	cap.rainbow = stars >= 2
 	if stars >= 2:
-		for i in range(2 if stars == 2 else 4):
+		for i in range(2):
 			rays(pos+Vector2(randf_range(-55,55),randf_range(-35,35)),Color.from_hsv(float(i)/4.0,0.75,1.0),120,0.8)
 	rays(pos,Color(1,0.86,0.5),230,1.4)
 	flash_glow(pos,Color(1,0.9,0.6),220,0.5)
@@ -407,29 +417,24 @@ func draw_xp_bar() -> void:
 	var slide = clampf(minf((2.6-xp_bar.show)*5.0,xp_bar.show*4.0),0,1)
 	var e = ShopCeremony.out_back(slide,1.4)
 	var base: Vector2 = xp_bar.pos+Vector2(-340*(1.0-e),0)
-	var body = Rect2(base+Vector2(30,10),Vector2(290,26))
-	draw_style_box(UIKit.box(UIKit.COCOA,16),body.grow(4))
-	draw_style_box(UIKit.box(Color("2c4a5c"),13),body)
-	var fill = Rect2(body.position+Vector2(3,3),Vector2(maxf(12.0,(body.size.x-6)*clampf(xp_bar.k,0,1)),body.size.y-6))
-	draw_style_box(UIKit.box(XP_BLUE,10),fill)
-	draw_style_box(UIKit.box(Color(1,1,1,0.35),8),Rect2(fill.position+Vector2(4,2),Vector2(maxf(4,fill.size.x-8),6)))
-	var sheen = fposmod(t*1.4,1.6)-0.3
-	if sheen > 0 and sheen < 1:
-		var x = fill.position.x+fill.size.x*sheen
-		draw_colored_polygon(PackedVector2Array([Vector2(x,fill.position.y),Vector2(x+16,fill.position.y),Vector2(x+6,fill.end.y),Vector2(x-10,fill.end.y)]),Color(1,1,1,0.45))
-	var badge = base+Vector2(28,23)
-	var pulse = 1.0+0.25*xp_bar.pulse
-	draw_set_transform(badge,0,Vector2.ONE*pulse)
-	UIKit.inked_circle(self,Vector2.ZERO,26,Color("5aa7e6"),3)
-	UIKit.inked_circle(self,Vector2.ZERO,19,XP_BLUE,0)
+	var body = Rect2(base,Vector2(332,38))
+	draw_style_box(UIKit.box(Color("4a2f27",0.25),20),Rect2(body.position+Vector2(-5,-2),body.size+Vector2(10,10)))
+	draw_style_box(UIKit.box(UIKit.COCOA,19),body.grow(2))
+	draw_style_box(UIKit.box(Color("fff4dc"),17),body)
+	var track = Rect2(body.position+Vector2(77,10),Vector2(205,18))
+	draw_style_box(UIKit.box(Color("c8d2c7"),9),track)
+	var amount = clampf(xp_bar.k,0,1)
+	if amount > 0.005:
+		var fill = Rect2(track.position+Vector2(2,2),Vector2(maxf(3.0,(track.size.x-4)*amount),track.size.y-4))
+		draw_style_box(UIKit.box(Color("85b8b4"),7),fill)
+		draw_line(fill.position+Vector2(4,3),Vector2(fill.end.x-3,fill.position.y+3),Color("e8f5e8",0.66),1.5,true)
 	var f = UIKit.bold()
-	var lv = str(xp_bar.level)
-	var w = f.get_string_size(lv,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
-	draw_string_outline(f,Vector2(-w*0.5,9),lv,HORIZONTAL_ALIGNMENT_LEFT,-1,24,6,UIKit.COCOA)
-	draw_string(f,Vector2(-w*0.5,9),lv,HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color.WHITE)
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	draw_string_outline(f,body.position+Vector2(body.size.x-58,20),"EXP",HORIZONTAL_ALIGNMENT_LEFT,-1,16,5,UIKit.COCOA)
-	draw_string(f,body.position+Vector2(body.size.x-58,20),"EXP",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
+	var level = "Lv.%d" % int(xp_bar.level)
+	draw_string(f,body.position+Vector2(13,27),level,HORIZONTAL_ALIGNMENT_LEFT,-1,19,UIKit.COCOA)
+	draw_string(f,body.position+Vector2(288,26),"EXP",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("588782"))
+	if xp_bar.pulse > 0.0:
+		var star_pos = body.position+Vector2(69,19)
+		draw_colored_polygon(UIKit.star_points(star_pos,5+xp_bar.pulse*7,2.0,4),Color(1,0.93,0.72,xp_bar.pulse))
 
 func draw_level_banner() -> void:
 	var bt: float = level_banner.t

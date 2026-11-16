@@ -12,6 +12,8 @@ const TEXT = Color("5b3a2e")
 const TEXT_MUTED = Color("9a7a62")
 const WHITE = Color("fffaf0")
 const SHADOW = Color(0.16,0.09,0.05,0.30)
+static var _box_cache: Dictionary = {}
+static var _shadow_cache: Dictionary = {}
 
 const PALETTES = {
 	"strawberry": [Color("f590a0"),Color("c45d70")],
@@ -54,6 +56,8 @@ static func bold() -> FontVariation:
 	return _bold
 
 static func box(color: Color, radius: float, border: Color = Color.TRANSPARENT, border_width: int = 0) -> StyleBoxFlat:
+	var key = "%s:%d:%s:%d" % [color.to_html(true),int(radius),border.to_html(true),border_width]
+	if _box_cache.has(key): return _box_cache[key]
 	var s = StyleBoxFlat.new()
 	s.bg_color = color
 	s.set_corner_radius_all(int(radius))
@@ -62,13 +66,18 @@ static func box(color: Color, radius: float, border: Color = Color.TRANSPARENT, 
 	if border_width > 0:
 		s.border_color = border
 		s.set_border_width_all(border_width)
+	if _box_cache.size() < 256: _box_cache[key] = s
 	return s
 
 static func soft_shadow(ci: CanvasItem, rect: Rect2, radius: float, strength: float = 1.0, offset: float = 7.0) -> void:
-	var s = box(Color(0,0,0,0),radius)
-	s.shadow_color = Color(SHADOW.r,SHADOW.g,SHADOW.b,SHADOW.a*strength)
-	s.shadow_size = 10
-	s.shadow_offset = Vector2(0,offset)
+	var key = "%d:%d:%d" % [int(radius),int(strength*100),int(offset)]
+	var s: StyleBoxFlat = _shadow_cache.get(key)
+	if s == null:
+		s = box(Color(0,0,0,0),radius).duplicate()
+		s.shadow_color = Color(SHADOW.r,SHADOW.g,SHADOW.b,SHADOW.a*strength)
+		s.shadow_size = 10
+		s.shadow_offset = Vector2(0,offset)
+		if _shadow_cache.size() < 64: _shadow_cache[key] = s
 	ci.draw_style_box(s,rect)
 
 ## A raised candy surface: ink outline, darker lip under the face, glossy top.

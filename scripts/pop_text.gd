@@ -15,13 +15,13 @@ extends Control
 
 ## [face top, face bottom, glow, outline]
 const PALETTES = {
-	"gold":[Color("ffffff"),Color("ffd66b"),Color("ffae00"),Color("2a1700")],
-	"orange":[Color("ffffff"),Color("ffc894"),Color("ff6a1f"),Color("2b1203")],
-	"exp":[Color("ffffff"),Color("a8e6ff"),Color("1fa8ff"),Color("061a33")],
-	"pink":[Color("ffffff"),Color("ffc0d8"),Color("ff3d84"),Color("2e0818")],
-	"mint":[Color("ffffff"),Color("b4f7d9"),Color("19d68f"),Color("04261a")],
-	"cream":[Color("ffffff"),Color("ffe9c7"),Color("ffc469"),Color("26180e")],
-	"night":[Color("ffffff"),Color("d6ccff"),Color("8a6bff"),Color("140e30")],
+	"gold":[Color("fff8df"),Color("d6a251"),Color("dcb875"),UIKit.COCOA],
+	"orange":[Color("fff2df"),Color("d59a72"),Color("e1b394"),UIKit.COCOA],
+	"exp":[Color("f5fbf2"),Color("8dafb2"),Color("a9c9c8"),UIKit.COCOA],
+	"pink":[Color("fff5e7"),Color("cb8d9b"),Color("e5b3bf"),UIKit.COCOA],
+	"mint":[Color("f4f8dd"),Color("91b59c"),Color("b7d5bb"),UIKit.COCOA],
+	"cream":[Color("fff9e9"),Color("dcc5a4"),Color("e6cfa8"),UIKit.COCOA],
+	"night":[Color("f5edf2"),Color("a68da7"),Color("c8adc5"),UIKit.COCOA],
 }
 const LEAN = -0.18
 
@@ -37,6 +37,7 @@ var roll = 0.0
 var stagger = 0.04
 var wave = 1.0
 var rainbow = false
+var flourish = "reward"
 var rise = 40.0
 var origin = Vector2.ZERO
 var width = 0.0
@@ -84,12 +85,10 @@ func build(icon: Texture2D = null) -> void:
 	width += icon_w
 	var ascent = f.get_ascent(px)
 	var ol = maxi(5,int(px*0.17))
-	# Layers back to front: two glow halos, a drop shadow, outline, face.
+	# Three layers keep the raised lettering while avoiding two extra CanvasItems per glyph.
 	var specs = [
-		[Color(cols[2],0.16),int(px*0.95),Vector2.ZERO],
-		[Color(cols[2],0.30),int(px*0.5),Vector2.ZERO],
-		[Color(0,0,0,0.35),ol,Vector2(px*0.03,px*0.07)],
-		[cols[3],ol,Vector2.ZERO],
+		[Color(cols[2],0.27),int(px*0.32),Vector2.ZERO],
+		[cols[3],ol,Vector2(px*0.02,px*0.05)],
 		[Color.WHITE,0,Vector2.ZERO],
 	]
 	var roots = []
@@ -180,11 +179,11 @@ func _process(delta: float) -> void:
 			node.skew = LEAN+(1.0-e)*-0.5
 			node.position = Vector2(g.x+slide+spread,y)
 			var a = minf(1.0,k*4.0)*(1.0-out)
-			if li < 2: a *= 0.75+0.25*sin(t*6.0+i)
+			if li == 0: a *= 0.8+0.2*sin(t*6.0+i)
 			node.modulate.a = a
 		var m: ShaderMaterial = g.labels.back().material
 		m.set_shader_parameter("flash",impact*0.9+g.pop*0.6)
-		m.set_shader_parameter("rainbow_amount",0.82 if rainbow else 0.0)
+		m.set_shader_parameter("rainbow_amount",0.5 if rainbow else 0.0)
 		m.set_shader_parameter("rainbow_phase",t*0.42)
 		m.set_shader_parameter("sweep",sweep_x)
 		if k >= 1.0 and not g.has("landed"):
@@ -206,14 +205,52 @@ func _process(delta: float) -> void:
 	for gl in glints: gl.t += delta
 	glints = glints.filter(func(gl): return gl.t < 0.45)
 	glint_layer.queue_redraw()
+	queue_redraw()
 	if mode == "reward":
 		position = origin+Vector2(0,-rise*ShopCeremony.out_cubic(t/0.5)-t*6.0)
 		if t >= life: queue_free()
+
+func _draw() -> void:
+	if flourish == "none": return
+	var appear = clampf(t*6.0,0.0,1.0)
+	var fade = clampf((life-t)*3.0,0.0,1.0)
+	var alpha = appear*fade
+	if alpha <= 0.0: return
+	var reach = width*0.58+px*0.32
+	var rim = glow_color.lightened(0.45)
+	var paper = Color("fff5df",alpha*0.86)
+	var ink = Color(UIKit.COCOA,alpha*0.84)
+	if flourish in ["currency","exp","heart","dish"]:
+		var half = width*0.56+px*0.22
+		var top = -px*0.64
+		var bottom = px*0.60
+		var notch = px*0.20
+		var ribbon = PackedVector2Array([Vector2(-half,top),Vector2(half,top),Vector2(half-notch,0),Vector2(half,bottom),Vector2(-half,bottom),Vector2(-half+notch,0)])
+		draw_colored_polygon(ribbon,ink)
+		var inset = px*0.045
+		var inner = PackedVector2Array([Vector2(-half+inset,top+inset),Vector2(half-inset,top+inset),Vector2(half-notch-inset,0),Vector2(half-inset,bottom-inset),Vector2(-half+inset,bottom-inset),Vector2(-half+notch+inset,0)])
+		draw_colored_polygon(inner,paper)
+		draw_line(Vector2(-half+px*0.27,top+px*0.13),Vector2(half-px*0.27,top+px*0.13),Color(glow_color,alpha*0.84),2.0,true)
+	for side in [-1.0,1.0]:
+		var x = side*reach
+		draw_line(Vector2(side*(width*0.36),px*0.46),Vector2(x,px*0.46),Color(rim,alpha*0.72),2.0,true)
+		if flourish == "heart":
+			draw_colored_polygon(UIKit.heart_points(Vector2(x,px*0.43),px*0.17),Color(rim,alpha))
+		else:
+			draw_colored_polygon(UIKit.star_points(Vector2(x,px*0.46),px*0.085,px*0.025,4),Color(rim,alpha))
+	if flourish == "currency" or flourish == "exp":
+		draw_line(Vector2(-width*0.43,px*0.56),Vector2(width*0.43,px*0.56),Color(rim,alpha*0.58),1.5,true)
+	if flourish == "dish" or flourish == "ceremony":
+		draw_arc(Vector2.ZERO,width*0.63,PI*0.15,PI*0.85,18,Color(rim,alpha*0.55),2.0,true)
+		for i in range(3):
+			var x = (i-1)*px*0.55
+			draw_colored_polygon(UIKit.star_points(Vector2(x,-px*0.85),px*0.07,px*0.024,4),Color(rim,alpha*(0.6+0.4*sin(t*4.0+i))))
 
 ## Four-point glints that flare on letters as they land.
 func draw_glints() -> void:
 	for gl in glints:
 		var k = gl.t/0.45
 		var s = px*0.32*sin(k*PI)
+		if s < 0.4: continue
 		glint_layer.draw_circle(gl.p,s*0.3,Color(glow_color,0.5*(1.0-k)))
 		glint_layer.draw_colored_polygon(UIKit.star_points(gl.p,s,s*0.12,4,0.0),Color(1,1,1,1.0-k))

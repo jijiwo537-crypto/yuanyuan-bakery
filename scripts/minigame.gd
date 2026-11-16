@@ -279,7 +279,7 @@ func _draw() -> void:
 		var hp = Vector2((size.x-hs.x)*0.5,48)
 		draw_string_outline(f,hp,hint,HORIZONTAL_ALIGNMENT_LEFT,-1,20,6,UIKit.CREAM)
 		draw_string(f,hp,hint,HORIZONTAL_ALIGNMENT_LEFT,-1,20,UIKit.TEXT)
-	if verdict_t > 0:
+	if verdict_t > 0 and verdict_grade < 3:
 		var k = 1.0-verdict_t
 		var fs = [28,30,34,40,46][verdict_grade]
 		var col = GRADE_COLORS[verdict_grade]

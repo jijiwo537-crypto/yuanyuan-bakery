@@ -383,6 +383,7 @@ func walk(delta: float) -> void:
 	var dir = goal-position
 	dir.y = 0
 	if dir.length() < 0.08:
+		position = goal
 		route.pop_front()
 		last_goal_distance = INF
 		return
@@ -391,7 +392,18 @@ func walk(delta: float) -> void:
 	var step = speed*hurry*delta
 	var heading = dir.normalized()
 	var next = position+heading*minf(step,dir.length())
-	if state == "exit" or world.guest_walkable(next) or not world.guest_walkable(position): position = next
+	if state == "exit" or world.guest_walkable(next) or not world.guest_walkable(position):
+		position = next
+		blocked_duration = 0.0
+	else:
+		blocked_duration += delta
+		if blocked_duration > 0.5:
+			var destination: Vector3 = route.back()
+			var replacement = world.npc_route(position,destination)
+			if not replacement.is_empty():
+				if world.clear_line(replacement.back(),destination): replacement.append(destination)
+				route = replacement
+			blocked_duration = 0.0
 	position.y = ground_y
 	face(dir,delta,10)
 	if not stroll and position.distance_to(Vector3(-7.1,0.12,3.75)) < 1.6: world.door_open_request = true

@@ -48,7 +48,8 @@ func go(target: Vector3) -> void:
 		var reachable = world.navigation.get_point_position(cell)
 		target = Vector3(reachable.x,position.y,reachable.y)
 	route = world.npc_route(position,target)
-	route.append(target)
+	if route.is_empty(): route.append(position)
+	elif world.clear_line(route.back(),target): route.append(target)
 	blocked_for = 0.0
 
 func hold(recipe: int) -> void:
@@ -76,6 +77,7 @@ func _process(delta: float) -> void:
 	var dir = goal-position
 	dir.y = 0
 	if dir.length() < 0.08:
+		position = goal
 		route.pop_front()
 		return
 	var direction = dir.normalized()

@@ -281,7 +281,7 @@ class ComboBanner extends Control:
 		flames = flames.filter(func(f): return f.life > 0)
 		queue_redraw()
 	func rainbow(i: int) -> Color:
-		return Color.from_hsv(fposmod(t*(0.6+minf(combo,30)*0.025)+i*0.13,1.0),0.78,1.0)
+		return Color.from_hsv(fposmod(t*(0.6+minf(combo,30)*0.025)+i*0.13,1.0),0.48,0.96).lerp(Color("fff2d7"),0.18)
 	func _draw() -> void:
 		if shown <= 0.01: return
 		var c = Vector2(size.x*0.5,size.y*0.42)
@@ -308,7 +308,7 @@ class ComboBanner extends Control:
 				draw_line(c+Vector2(cos(a),sin(a)*0.5)*r0,c+Vector2(cos(a),sin(a)*0.5)*r1,Color(1,1,1,punch*0.7),3,true)
 		for fl in flames:
 			var k = fl.life/0.7
-			var col = Color(1,0.55+0.4*k,0.2,k*0.8) if combo < 10 else Color.from_hsv(fposmod(fl.s*0.1+t,1.0),0.7,1,k*0.8)
+			var col = Color(1,0.55+0.4*k,0.2,k*0.8) if combo < 10 else Color.from_hsv(fposmod(fl.s*0.1+t,1.0),0.48,0.96,k*0.8)
 			draw_colored_polygon(UIKit.heart_points(c+fl.p,fl.s*2*k),col)
 		draw_set_transform(c+shake,sin(t*2.0)*0.03,Vector2(s,s))
 		var num = str(combo)
@@ -420,7 +420,7 @@ class DayClock extends Control:
 		draw_style_box(UIKit.box(Color(0.12,0.06,0.03,0.22),12),Rect2(cal.position+Vector2(2,5),cal.size))
 		draw_style_box(UIKit.box(UIKit.COCOA,13),cal.grow(3))
 		draw_style_box(UIKit.box(Color("fffaf0"),11),cal)
-		var top = UIKit.box(Color("f36f7f") if holiday else Color("3e8278"),11)
+		var top = UIKit.box(Color("f36f7f") if holiday else Color("3e8278"),11).duplicate()
 		top.corner_radius_bottom_left = 0
 		top.corner_radius_bottom_right = 0
 		var band = Rect2(cal.position,Vector2(cal.size.x,cal.size.y*0.3))

@@ -103,6 +103,7 @@ func _process(delta: float) -> void:
 		word = PopText.spawn(self,Vector2(800,555),title,118 if mode == "open" else 104,"pink" if mode == "open" else "night",null,0.0,length-land-0.15)
 		word.stagger = 0.075 if mode == "open" else 0.13
 		word.rise = 0.0
+		word.flourish = "ceremony"
 		word.wave = 1.4 if mode == "open" else 0.8
 		if not motion: word.stagger = 0.0
 	for c in confetti:
@@ -160,7 +161,7 @@ func _draw() -> void:
 func draw_vignette(col: Color) -> void:
 	if col.a <= 0.0: return
 	var c = Vector2(800,450)
-	var ring = 48
+	var ring = 24
 	for i in range(ring):
 		var a0 = TAU*i/ring
 		var a1 = TAU*(i+1)/ring
@@ -183,7 +184,7 @@ func draw_open(out: float) -> void:
 		for i in range(5): draw_circle(CENTER,(240-i*40)*k,Color(1,0.95,0.8,0.07*k))
 		var ring = span(land,land+0.45)
 		if ring < 1.0:
-			draw_arc(CENTER,150+ring*420,0,TAU,96,Color(1,1,1,(1.0-ring)*0.9),26*(1.0-ring)+2,true)
+			draw_arc(CENTER,150+ring*420,0,TAU,48,Color(1,1,1,(1.0-ring)*0.9),26*(1.0-ring)+2,true)
 		var flash = 1.0-span(land,land+0.2)
 		if flash > 0.0: draw_rect(Rect2(-bleed,Vector2(1600,900)+bleed*2),Color(1,0.98,0.92,flash*0.5))
 	# Emblem: spins in, overshoots, settles, breathes, pops away.

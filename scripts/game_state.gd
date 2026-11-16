@@ -357,9 +357,9 @@ func upgrade(kind: String) -> String:
 	return ""
 
 func minimum_rarity() -> int:
-	if data.pity_prism >= 199: return 4
-	if data.pity_legend >= 79: return 3
-	if data.pity_epic >= 29: return 2
+	if data.pity_prism >= 149: return 4
+	if data.pity_legend >= 59: return 3
+	if data.pity_epic >= 19: return 2
 	return 0
 
 func rarity_from_roll(roll: float, minimum: int = 0) -> int:

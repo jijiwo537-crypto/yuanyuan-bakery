@@ -44,9 +44,10 @@ var navigation = AStarGrid2D.new()
 var nav_base := PackedByteArray()
 ## Metres from each cell to the nearest obstacle.
 var nav_dist := PackedFloat32Array()
+var nav_component := PackedInt32Array()
 ## Everyone keeps this far from walls and furniture: a real "air wall" the
 ## width of a plush body, so nobody brushes through chairs or table edges.
-const WALK_R = 0.36
+const WALK_R = 0.30
 ## Where each kind of order is made. `stand` is where Yuanyuan works, `face`
 ## what she turns to, `glow` where the finished dish appears.
 const STATIONS = {
@@ -181,8 +182,8 @@ func stamp(raw: PackedByteArray, center: Vector3, radius: float) -> void:
 ## Call after the furniture changes (start-up, a new table).
 func rebuild_navigation() -> void:
 	var raw = nav_base.duplicate()
-	for t in tables: stamp(raw,t,0.8)
-	for c in chairs: stamp(raw,c.home,0.34)
+	for t in tables: stamp(raw,t,0.70)
+	for c in chairs: stamp(raw,c.home,0.28)
 	for name in prop_nodes: stamp(raw,prop_nodes[name].position,float(PROP_RADIUS.get(name,0.3)))
 	for p in FLOOR_LAMPS: stamp(raw,p,0.2)
 	# Two-pass chamfer distance transform (in cells).
@@ -221,14 +222,55 @@ func rebuild_navigation() -> void:
 			# Hugging furniture costs more, so paths run down the middle of aisles.
 			var near = clampf((0.85-metres)/0.45,0.0,1.0)
 			navigation.set_point_weight_scale(cell,1.0+near*near*5.0)
+	index_navigation_components()
 	for chair in chairs: chair.approach = approach_for(chair)
+
+func index_navigation_components() -> void:
+	var w = nav_size.x
+	var h = nav_size.y
+	nav_component.resize(w*h)
+	nav_component.fill(-1)
+	var group = 0
+	for y in range(h):
+		for x in range(w):
+			var origin = Vector2i(x,y)
+			var index = y*w+x
+			if nav_component[index] >= 0 or not cell_free(origin): continue
+			var queue: Array[Vector2i] = [origin]
+			nav_component[index] = group
+			var front = 0
+			while front < queue.size():
+				var cell = queue[front]
+				front += 1
+				for offset in [Vector2i(1,0),Vector2i(-1,0),Vector2i(0,1),Vector2i(0,-1)]:
+					var next = cell+offset
+					if not cell_free(next): continue
+					var at = next.y*w+next.x
+					if nav_component[at] >= 0: continue
+					nav_component[at] = group
+					queue.append(next)
+			group += 1
 
 ## A free spot beside the chair to step up from: behind it first, then the sides.
 func approach_for(chair: Dictionary) -> Vector3:
+	var entrance_cell = nearest_cell(ENTRANCE)
+	var entrance_group = nav_component[entrance_cell.y*nav_size.x+entrance_cell.x]
 	for deg in [0.0,50.0,-50.0,90.0,-90.0,130.0,-130.0,180.0]:
 		var p: Vector3 = chair.home+chair.out.rotated(Vector3.UP,deg_to_rad(deg))*0.92
-		if walkable(p): return Vector3(p.x,0.12,p.z)
+		if walkable(p):
+			var cell = cell_of(p)
+			if nav_component[cell.y*nav_size.x+cell.x] == entrance_group: return Vector3(p.x,0.12,p.z)
 	var cell = nearest_cell(chair.home+chair.out*0.92)
+	if nav_component[cell.y*nav_size.x+cell.x] != entrance_group:
+		var best = INF
+		for y in range(nav_size.y):
+			for x in range(nav_size.x):
+				if nav_component[y*nav_size.x+x] != entrance_group: continue
+				var p = navigation.get_point_position(Vector2i(x,y))
+				var distance = p.distance_squared_to(Vector2(chair.home.x,chair.home.z))
+				if distance < best:
+					best = distance
+					cell = Vector2i(x,y)
 	var q = navigation.get_point_position(cell)
 	return Vector3(q.x,0.12,q.y)
 
@@ -260,14 +302,55 @@ func walkable(pos: Vector3) -> bool:
 
 ## True when the straight line between two points stays on walkable floor.
 func clear_line(a: Vector3, b: Vector3) -> bool:
-	var steps = maxi(1,int(ceil(a.distance_to(b)/0.07)))
-	for i in range(steps+1):
-		if not walkable(a.lerp(b,float(i)/steps)): return false
-	return true
+	if not walkable(a) or not walkable(b): return false
+	var cell = cell_of(a)
+	var finish = cell_of(b)
+	var dx = b.x-a.x
+	var dz = b.z-a.z
+	var sx = signi(dx)
+	var sz = signi(dz)
+	var tx_step = nav_cell/absf(dx) if sx != 0 else INF
+	var tz_step = nav_cell/absf(dz) if sz != 0 else INF
+	var bx = nav_origin.x+(cell.x+(1 if sx > 0 else 0))*nav_cell
+	var bz = nav_origin.y+(cell.y+(1 if sz > 0 else 0))*nav_cell
+	var tx = (bx-a.x)/dx if sx != 0 else INF
+	var tz = (bz-a.z)/dz if sz != 0 else INF
+	for i in range(nav_size.x+nav_size.y+2):
+		if cell == finish: return true
+		if absf(tx-tz) < 0.00001:
+			if not cell_free(cell+Vector2i(sx,0)) or not cell_free(cell+Vector2i(0,sz)): return false
+			cell += Vector2i(sx,sz)
+			tx += tx_step
+			tz += tz_step
+		elif tx < tz:
+			cell.x += sx
+			tx += tx_step
+		else:
+			cell.y += sz
+			tz += tz_step
+		if not cell_free(cell): return false
+	return false
+
+func cell_free(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and cell.x < nav_size.x and cell.y < nav_size.y and not navigation.is_point_solid(cell)
 
 ## Grid path pulled taut into a few straight legs, still clear of everything.
 func route_between(from: Vector3, to: Vector3) -> Array[Vector3]:
-	var cells = navigation.get_id_path(nearest_cell(from),nearest_cell(to))
+	var start = nearest_cell(from)
+	var goal = nearest_cell(to)
+	if nav_component.size() == nav_size.x*nav_size.y:
+		var group = nav_component[start.y*nav_size.x+start.x]
+		if group >= 0 and nav_component[goal.y*nav_size.x+goal.x] != group:
+			var best = INF
+			for y in range(nav_size.y):
+				for x in range(nav_size.x):
+					if nav_component[y*nav_size.x+x] != group: continue
+					var p = navigation.get_point_position(Vector2i(x,y))
+					var distance = p.distance_squared_to(Vector2(to.x,to.z))
+					if distance < best:
+						best = distance
+						goal = Vector2i(x,y)
+	var cells = navigation.get_id_path(start,goal)
 	var points: Array[Vector3] = []
 	for id in cells:
 		var q = navigation.get_point_position(id)
@@ -334,6 +417,7 @@ func step_manager(delta: float) -> void:
 	var goal = path[0]
 	var direction = goal-manager.position
 	if direction.length() < 0.06:
+		manager.position = goal
 		path.pop_front()
 		if path.is_empty():
 			if is_instance_valid(fx): fx.clear_destination()
@@ -854,6 +938,11 @@ func upgrade_fx(kind: String) -> void:
 func build_work_tools() -> void:
 	var tools = Node3D.new()
 	add_child(tools)
+	# The imported counter includes a bare jade register block. Encase it in
+	# warm porcelain and brass so it reads as a deliberate service terminal.
+	box(tools,Vector3(0.35,1.46,-0.78),Vector3(0.70,0.30,0.54),"f8eedc")
+	box(tools,Vector3(0.35,1.625,-0.78),Vector3(0.72,0.035,0.56),"b9945e")
+	box(tools,Vector3(0.35,1.65,-0.78),Vector3(0.66,0.018,0.50),"fff8e8")
 	# Stand mixer.
 	var mixer = Node3D.new(); mixer.position = Vector3(-1.0,1.3,-4.82); tools.add_child(mixer)
 	box(mixer,Vector3(0,0.04,0),Vector3(0.34,0.08,0.24),"9fd3c4")
