@@ -74,8 +74,9 @@ func run() -> void:
 	check(not game.day_running and game.world.closed,"day closes at closing time")
 	check(int(game.state.data.day) == 2,"closing advances to the next day")
 	game.close_sheet()
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png("res://docs/restaurant.png")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://docs/restaurant.png")
 	print("GAMEPLAY TESTS: ",failures," failures; FPS ",Engine.get_frames_per_second())
 	for path in [game.state.save_path,game.state.save_path+".bak"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)

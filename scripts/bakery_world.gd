@@ -3,6 +3,7 @@ extends Node3D
 
 signal tapped(kind: String, index: int)
 signal ground_tapped(point: Vector3)
+signal landed
 signal arrived(action: String, index: int)
 var camera: Camera3D
 var people: Array[Node3D] = []
@@ -39,8 +40,34 @@ var current_animation = ""
 var carry_root: Node3D
 var last_cargo: Array = [-1]
 var navigation = AStarGrid2D.new()
-## Guests' grid: same walls, but cells near furniture cost more to cross.
-var guest_nav = AStarGrid2D.new()
+## The room's fixed obstacles (data/navgrid.json); furniture is stamped on top.
+var nav_base := PackedByteArray()
+## Metres from each cell to the nearest obstacle.
+var nav_dist := PackedFloat32Array()
+## Everyone keeps this far from walls and furniture: a real "air wall" the
+## width of a plush body, so nobody brushes through chairs or table edges.
+const WALK_R = 0.36
+## Where each kind of order is made. `stand` is where Yuanyuan works, `face`
+## what she turns to, `glow` where the finished dish appears.
+const STATIONS = {
+	"oven": {"stand":Vector3(3.05,0.12,0.3),"face":Vector3(3.05,0.9,-1.0),"glow":Vector3(3.0,1.5,-0.95),"label":"烤箱"},
+	"bar": {"stand":Vector3(4.05,0.12,-3.55),"face":Vector3(5.4,1.2,-3.6),"glow":Vector3(4.95,1.45,-3.6),"label":"飲料吧"},
+	"prep": {"stand":Vector3(1.95,0.12,-3.2),"face":Vector3(0.6,1.2,-3.2),"glow":Vector3(1.05,1.45,-3.2),"label":"裝飾檯"},
+	"display": {"stand":Vector3(-1.4,0.12,0.25),"face":Vector3(-1.4,1.2,-0.8),"glow":Vector3(-1.4,1.55,-0.75),"label":"展示櫃"},
+}
+var active_station = ""
+var station_halo: MeshInstance3D
+var station_mat: ShaderMaterial
+var station_tick = 0.0
+const PROP_RADIUS = {"gacha":0.42,"pedestal":0.52,"plant":0.3}
+const FLOOR_LAMPS = [Vector3(6.35,0.12,3.1),Vector3(6.35,0.12,5.7),Vector3(-6.45,0.12,6.0)]
+## Window-side flower pots that arrive with the last two expansions.
+const POTS = [[4,Vector3(-0.75,0.24,5.5)],[4,Vector3(3.1,0.24,5.5)],[5,Vector3(-4.7,0.24,5.5)]]
+var layout: Dictionary = {}
+var dining_level = -1
+var table_nodes: Array = []
+var prop_nodes := {}
+var synced_once = false
 var walker_cache: Array = []
 var walker_frame = -1
 var path: Array[Vector3] = []
@@ -83,8 +110,9 @@ func play_animation(clip: String) -> void:
 		animator.play(clip,0.18,1.3 if clip == "walk" else 1.0)
 		current_animation = clip
 
-## Walkable grid baked from the real meshes (tools/bake_nav.gd): every piece of
-## furniture is solid. Cells are then grown by one so bodies keep clearance.
+## Walkable grid. The fixed room comes from data/navgrid.json (tools/bake_nav.gd);
+## tables, chairs and props are stamped in from the current floor plan, then a
+## distance field keeps every walker a body's width away from all of it.
 func build_navigation() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_string("res://data/navgrid.json"))
 	nav_origin = Vector2(data.origin[0],data.origin[1])
@@ -96,44 +124,84 @@ func build_navigation() -> void:
 	navigation.offset = nav_origin+Vector2(nav_cell,nav_cell)*0.5
 	navigation.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	navigation.update()
-	var raw = PackedByteArray()
-	raw.resize(nav_size.x*nav_size.y)
+	nav_base.resize(nav_size.x*nav_size.y)
 	for y in range(nav_size.y):
 		for x in range(nav_size.x):
 			var p = navigation.get_point_position(Vector2i(x,y))
 			var blocked = mask[y*nav_size.x+x] == "1"
 			if absf(p.x) > 6.7 or p.y > 6.0 or p.y < -5.3: blocked = true
-			raw[y*nav_size.x+x] = 1 if blocked else 0
-	for y in range(nav_size.y):
-		for x in range(nav_size.x):
-			var solid = false
-			for dy in range(-1,2):
-				for dx in range(-1,2):
-					var nx = x+dx
-					var ny = y+dy
-					if nx >= 0 and ny >= 0 and nx < nav_size.x and ny < nav_size.y and raw[ny*nav_size.x+nx] == 1: solid = true
-			navigation.set_point_solid(Vector2i(x,y),solid)
-	guest_nav.region = navigation.region
-	guest_nav.cell_size = navigation.cell_size
-	guest_nav.offset = navigation.offset
-	guest_nav.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	guest_nav.update()
-	for y in range(nav_size.y):
-		for x in range(nav_size.x):
-			var cell = Vector2i(x,y)
-			guest_nav.set_point_solid(cell,navigation.is_point_solid(cell))
-			# Cells hugging furniture cost more, so guests keep to the middle
-			# of the aisles instead of brushing past chairs and tables.
-			var near = 0
-			for dy in range(-3,4):
-				for dx in range(-3,4):
-					var nx = x+dx
-					var ny = y+dy
-					if nx >= 0 and ny >= 0 and nx < nav_size.x and ny < nav_size.y and raw[ny*nav_size.x+nx] == 1:
-						near = maxi(near,4-maxi(absi(dx),absi(dy)))
-			guest_nav.set_point_weight_scale(cell,1.0+near*near*1.5)
+			nav_base[y*nav_size.x+x] = 1 if blocked else 0
 	path_marker = Node3D.new()
 	add_child(path_marker)
+
+func stamp(raw: PackedByteArray, center: Vector3, radius: float) -> void:
+	var r = int(ceil(radius/nav_cell))+1
+	var cx = int(floor((center.x-nav_origin.x)/nav_cell))
+	var cy = int(floor((center.z-nav_origin.y)/nav_cell))
+	for dy in range(-r,r+1):
+		for dx in range(-r,r+1):
+			var x = cx+dx
+			var y = cy+dy
+			if x < 0 or y < 0 or x >= nav_size.x or y >= nav_size.y: continue
+			var p = Vector2(nav_origin.x+(x+0.5)*nav_cell,nav_origin.y+(y+0.5)*nav_cell)
+			if p.distance_to(Vector2(center.x,center.z)) <= radius: raw[y*nav_size.x+x] = 1
+
+## Call after the furniture changes (start-up, a new table).
+func rebuild_navigation() -> void:
+	var raw = nav_base.duplicate()
+	for t in tables: stamp(raw,t,0.8)
+	for c in chairs: stamp(raw,c.home,0.34)
+	for name in prop_nodes: stamp(raw,prop_nodes[name].position,float(PROP_RADIUS.get(name,0.3)))
+	for p in FLOOR_LAMPS: stamp(raw,p,0.2)
+	# Two-pass chamfer distance transform (in cells).
+	var w = nav_size.x
+	var h = nav_size.y
+	var d = PackedFloat32Array()
+	d.resize(w*h)
+	for i in range(w*h): d[i] = 0.0 if raw[i] == 1 else 1e6
+	for y in range(h):
+		for x in range(w):
+			var i = y*w+x
+			var v = d[i]
+			if x > 0: v = minf(v,d[i-1]+1.0)
+			if y > 0:
+				v = minf(v,d[i-w]+1.0)
+				if x > 0: v = minf(v,d[i-w-1]+1.4142)
+				if x < w-1: v = minf(v,d[i-w+1]+1.4142)
+			d[i] = v
+	for y in range(h-1,-1,-1):
+		for x in range(w-1,-1,-1):
+			var i = y*w+x
+			var v = d[i]
+			if x < w-1: v = minf(v,d[i+1]+1.0)
+			if y < h-1:
+				v = minf(v,d[i+w]+1.0)
+				if x < w-1: v = minf(v,d[i+w+1]+1.4142)
+				if x > 0: v = minf(v,d[i+w-1]+1.4142)
+			d[i] = v
+	nav_dist = d
+	for y in range(h):
+		for x in range(w):
+			var metres = d[y*w+x]*nav_cell
+			nav_dist[y*w+x] = metres
+			var cell = Vector2i(x,y)
+			navigation.set_point_solid(cell,metres < WALK_R)
+			# Hugging furniture costs more, so paths run down the middle of aisles.
+			var near = clampf((0.85-metres)/0.45,0.0,1.0)
+			navigation.set_point_weight_scale(cell,1.0+near*near*5.0)
+	for chair in chairs: chair.approach = approach_for(chair)
+
+## A free spot beside the chair to step up from: behind it first, then the sides.
+func approach_for(chair: Dictionary) -> Vector3:
+	for deg in [0.0,50.0,-50.0,90.0,-90.0,130.0,-130.0,180.0]:
+		var p: Vector3 = chair.home+chair.out.rotated(Vector3.UP,deg_to_rad(deg))*0.92
+		if walkable(p): return Vector3(p.x,0.12,p.z)
+	var cell = nearest_cell(chair.home+chair.out*0.92)
+	var q = navigation.get_point_position(cell)
+	return Vector3(q.x,0.12,q.y)
+
+func cell_of(pos: Vector3) -> Vector2i:
+	return Vector2i(int(floor((pos.x-nav_origin.x)/nav_cell)),int(floor((pos.z-nav_origin.y)/nav_cell)))
 
 func nearest_cell(pos: Vector3) -> Vector2i:
 	var c = Vector2i(clampi(int(floor((pos.x-nav_origin.x)/nav_cell)),0,nav_size.x-1),clampi(int(floor((pos.z-nav_origin.y)/nav_cell)),0,nav_size.y-1))
@@ -154,33 +222,82 @@ func nearest_cell(pos: Vector3) -> Vector2i:
 	return c
 
 func walkable(pos: Vector3) -> bool:
-	var c = Vector2i(int(floor((pos.x-nav_origin.x)/nav_cell)),int(floor((pos.z-nav_origin.y)/nav_cell)))
+	var c = cell_of(pos)
 	if c.x < 0 or c.y < 0 or c.x >= nav_size.x or c.y >= nav_size.y: return false
 	return not navigation.is_point_solid(c)
 
+## True when the straight line between two points stays on walkable floor.
+func clear_line(a: Vector3, b: Vector3) -> bool:
+	var steps = maxi(1,int(ceil(a.distance_to(b)/0.07)))
+	for i in range(steps+1):
+		if not walkable(a.lerp(b,float(i)/steps)): return false
+	return true
+
+## Grid path pulled taut into a few straight legs, still clear of everything.
+func route_between(from: Vector3, to: Vector3) -> Array[Vector3]:
+	var cells = navigation.get_id_path(nearest_cell(from),nearest_cell(to))
+	var points: Array[Vector3] = []
+	for id in cells:
+		var q = navigation.get_point_position(id)
+		points.append(Vector3(q.x,0.12,q.y))
+	if points.size() <= 2: return points
+	var out: Array[Vector3] = [points[0]]
+	var anchor = 0
+	while anchor < points.size()-1:
+		var next = anchor+1
+		var probe = mini(points.size()-1,anchor+40)
+		while probe > next:
+			if clear_line(points[anchor],points[probe]): next = probe; break
+			probe -= 1
+		out.append(points[next])
+		anchor = next
+	return out
+
 func walk_to(pos: Vector3, action: String = "", index: int = 0) -> void:
-	path.clear()
 	destination_action = action
 	destination_index = index
 	is_cooking = false
-	var points = navigation.get_id_path(nearest_cell(manager.position),nearest_cell(pos))
-	# Drop collinear grid points so the walk reads as a smooth line.
-	var last_dir = Vector2i.ZERO
-	for i in range(points.size()):
-		var id: Vector2i = points[i]
-		if i > 0 and i < points.size()-1:
-			var d = points[i+1]-id
-			if d == last_dir and i % 4 != 0: continue
-			last_dir = d
-		var point = navigation.get_point_position(id)
-		path.append(Vector3(point.x,0.12,point.y))
+	path = route_between(manager.position,pos)
+	# Start from where she stands, not from the centre of her grid cell.
+	if path.size() > 1 and clear_line(manager.position,path[1]): path.pop_front()
 	if path.is_empty(): path.append(manager.position)
 	if is_instance_valid(fx): fx.mark_destination(path.back())
 	play_animation("walk")
 
+## Lights up the station in use: a warm pool on the worktop, with steam and
+## sparkles while Yuanyuan works there. Pass "" to switch it off.
+func set_station(name: String) -> void:
+	active_station = name if STATIONS.has(name) else ""
+	if station_halo == null:
+		station_halo = MeshInstance3D.new()
+		var plane = PlaneMesh.new()
+		plane.size = Vector2(1.7,1.7)
+		station_halo.mesh = plane
+		station_mat = ShaderMaterial.new()
+		station_mat.shader = preload("res://shaders/light_pool.gdshader")
+		station_mat.set_shader_parameter("tint",Color(1.0,0.82,0.5))
+		station_halo.material_override = station_mat
+		station_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(station_halo)
+	station_halo.visible = active_station != ""
+	if active_station != "": station_halo.position = STATIONS[active_station].glow-Vector3(0,0.14,0)
+
+func step_station(delta: float) -> void:
+	if active_station == "": return
+	station_mat.set_shader_parameter("level",1.1+0.5*sin(t*7.0))
+	station_tick -= delta
+	if station_tick <= 0.0 and is_instance_valid(fx):
+		station_tick = 0.35
+		var at: Vector3 = STATIONS[active_station].glow
+		fx.sparkle(at+Vector3(randf_range(-0.3,0.3),0.0,randf_range(-0.3,0.3)),2,Color(1.0,0.9,0.6))
+
 func step_manager(delta: float) -> void:
+	step_station(delta)
 	if path.is_empty():
-		play_animation("bake" if is_cooking and is_baking else "idle")
+		play_animation("bake" if is_cooking else "idle")
+		if is_cooking and active_station != "":
+			var to: Vector3 = STATIONS[active_station].face-manager.position
+			manager.rotation.y = lerp_angle(manager.rotation.y,atan2(to.x,to.z),1-exp(-delta*9))
 		return
 	var goal = path[0]
 	var direction = goal-manager.position
@@ -334,7 +451,7 @@ func build_room() -> void:
 	var room = load("res://assets/models/bakery_shell.scn").instantiate()
 	add_child(room)
 	paint_model(room)
-	build_chairs()
+	load_layout()
 	for mesh in room.find_children("*","MeshInstance3D",true,false):
 		for i in mesh.mesh.get_surface_count():
 			var m = mesh.mesh.surface_get_material(i)
@@ -390,22 +507,23 @@ func build_room() -> void:
 	helper.visible = false
 	hit(self,Vector3(3.1,0.85,-1.0),Vector3(1.8,1.8,1.5),"bake")
 	hit(self,Vector3(-1.5,1.2,-0.8),Vector3(4.7,1.7,1.3),"bake")
-	hit(self,Vector3(3.45,0.8,3.03),Vector3(0.9,1.6,0.9),"gacha")
-	hit(self,Vector3(4,0.8,1.1),Vector3(1.0,1.8,1.0),"collection")
-	hit(self,Vector3(-3.65,0.5,3.2),Vector3(0.8,1.2,0.6),"upgrade")
+	hit(self,prop_nodes.gacha.position+Vector3(0,0.8,0),Vector3(0.9,1.6,0.9),"gacha")
+	hit(self,prop_nodes.pedestal.position+Vector3(0,0.8,0),Vector3(1.0,1.8,1.0),"collection")
+	hit(self,sign_node.position+Vector3(0,0.65,0),Vector3(0.8,1.2,0.8),"upgrade")
 	hit(self,Vector3(0,0.02,0),Vector3(14.6,0.08,12.2),"floor")
 	customer_root = Node3D.new()
 	add_child(customer_root)
 	cake_root = Node3D.new()
 	add_child(cake_root)
 	display_root = Node3D.new()
-	display_root.position = Vector3(4,1.0,1.1)
+	display_root.position = prop_nodes.pedestal.position+Vector3(0,1.0,0)
 	add_child(display_root)
 	room_extra = Node3D.new()
 	add_child(room_extra)
-	for i in range(5):
-		var pot = cylinder(room_extra,Vector3(-2.0+i,0.24,3.5),0.13,0.28,"b38b63")
-		flower(pot,Vector3(0,0.4,0),0.19)
+	for entry in POTS:
+		var pot = cylinder(room_extra,entry[1],0.16,0.3,"b38b63")
+		flower(pot,Vector3(0,0.42,0),0.21)
+		pot.set_meta("unlock",entry[0])
 	for i in range(6):
 		var puff = ball(self,Vector3.ZERO,Vector3.ONE*0.11,"e1d7bd")
 		steam.append(puff)
@@ -430,25 +548,8 @@ func build_room() -> void:
 	add_child(door)
 	paint_model(door)
 	build_sunlight()
-	for center in [Vector2(-2.5,1.4),Vector2(2.1,1.55),Vector2(-5.2,1.65),Vector2(-4.65,4.65),Vector2(0,4.65),Vector2(4.65,4.65),Vector2(5.2,1.15),Vector2(-5.1,-1.15)]:
-		var shadow = MeshInstance3D.new()
-		var plane = PlaneMesh.new()
-		plane.size = Vector2(2.8,2.8)
-		shadow.mesh = plane
-		shadow.position = Vector3(center.x,0.115,center.y)
-		var sm = ShaderMaterial.new()
-		sm.shader = preload("res://shaders/contact_shadow.gdshader")
-		shadow.material_override = sm
-		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(shadow)
 	build_navigation()
-	for chair in chairs:
-		var out_side = chair.home+chair.out*0.95
-		var options = [out_side,chair.home+chair.out*0.35+Vector3(0,0,0.8),chair.home+chair.out*0.35+Vector3(0,0,-0.8)]
-		chair.approach = options[0]
-		for o in options:
-			if walkable(o): chair.approach = o; break
-		chair.approach.y = 0.12
+	build_dining(0)
 	fx = WorldFX.new()
 	add_child(fx)
 	build_upgrade_props()
@@ -500,6 +601,8 @@ var shop_mode = false
 var glow_mat: ShaderMaterial
 var hull_mat: ShaderMaterial
 var ghost_pot: Node3D
+var ghost_table: Node3D
+var ghost_flower: Node3D
 var decor_root: Node3D
 
 func build_upgrade_props() -> void:
@@ -552,13 +655,25 @@ func build_upgrade_props() -> void:
 	shop_targets["minis"] = mini_ghost
 	ghost_pot = Node3D.new()
 	add_child(ghost_pot)
-	var pot = cylinder(ghost_pot,Vector3(0,0.24,0),0.13,0.28,"b38b63")
-	flower(pot,Vector3(0,0.4,0),0.19)
+	ghost_flower = Node3D.new()
+	ghost_pot.add_child(ghost_flower)
+	var pot = cylinder(ghost_flower,Vector3(0,0.24,0),0.16,0.3,"b38b63")
+	flower(pot,Vector3(0,0.42,0),0.21)
+	ghost_table = Node3D.new()
+	ghost_pot.add_child(ghost_table)
+	ghost_table.add_child(load("res://assets/models/table.scn").instantiate())
+	for side in [-1.0,1.0]:
+		var seat: Node3D = load("res://assets/models/chair.scn").instantiate()
+		seat.position = Vector3(side,0,0)
+		seat.rotation.y = atan2(-side,0.0)
+		ghost_table.add_child(seat)
+	paint_model(ghost_table)
 	shop_targets["expansion"] = ghost_pot
 	for i in range(SHOP_KINDS.size()):
 		var target: Node3D = shop_targets[SHOP_KINDS[i]]
 		if target == null: continue
-		var size = Vector3(0.8,0.9,0.8) if SHOP_KINDS[i] in ["whisk","piping","decor","expansion","minis"] else Vector3(1.4,1.6,1.3)
+		var size = Vector3(0.8,0.9,0.8) if SHOP_KINDS[i] in ["whisk","piping","decor","minis"] else Vector3(1.4,1.6,1.3)
+		if SHOP_KINDS[i] == "expansion": size = Vector3(2.6,1.5,1.6)
 		var body = StaticBody3D.new()
 		var shape = CollisionShape3D.new()
 		var box_shape = BoxShape3D.new()
@@ -583,7 +698,17 @@ func refresh_upgrade_props(state: BakeryState) -> void:
 		flower(decor_root,Vector3(cos(a)*0.06*min(i,1),0.42+0.07*(i%3),sin(a)*0.06*min(i,1)),0.11+0.015*i)
 	var lvl = int(state.data.expansion)
 	ghost_pot.visible = shop_mode and lvl < 5
-	ghost_pot.position = Vector3(-2.0+lvl,0,3.5)
+	# The next expansion is previewed where it will stand: a table and two
+	# chairs for the first three, then flower pots by the windows.
+	var next_table: Dictionary = {}
+	for t in layout.tables:
+		if int(t.unlock) == lvl+1: next_table = t
+	ghost_table.visible = not next_table.is_empty()
+	ghost_flower.visible = next_table.is_empty()
+	if not next_table.is_empty(): ghost_pot.position = Vector3(next_table.x,0,next_table.z)
+	else:
+		for entry in POTS:
+			if int(entry[0]) == lvl+1: ghost_pot.position = Vector3(entry[1].x,0,entry[1].z); break
 	helper.visible = false
 	mini_ghost.visible = shop_mode and int(state.data.minis) < 3
 	mini_ghost.position = Vector3(-4.2+int(state.data.minis)*0.6,0.12,-2.6)
@@ -741,32 +866,96 @@ func busy_kinds() -> Array:
 func guest_kinds() -> Array:
 	return ["riceball","laide","orange","anthony","mimi"]
 
-func build_chairs() -> void:
-	var layout = JSON.parse_string(FileAccess.get_file_as_string("res://data/layout.json"))
-	var template = load("res://assets/models/chair.scn")
-	for t in layout.tables: tables.append(Vector3(t[0],0.12,t[1]))
-	for c in layout.chairs:
-		var node: Node3D = template.instantiate()
-		node.position = Vector3(c.x,0,c.z)
-		# The template chair's seat faces local +Z; turn each one to its table.
-		var to_table = tables[int(c.table)]-node.position
-		node.rotation.y = atan2(to_table.x,to_table.z)
+## Reads the floor plan and places the props that were lifted out of the room.
+func load_layout() -> void:
+	layout = JSON.parse_string(FileAccess.get_file_as_string("res://data/layout.json"))
+	for name in layout.props:
+		var spot = layout.props[name]
+		var node: Node3D = load("res://assets/models/%s.scn" % name).instantiate()
+		node.position = Vector3(spot[0],0,spot[1])
+		node.rotation.y = deg_to_rad(float(spot[2]))
 		add_child(node)
 		paint_model(node)
-		var side = float(c.side)
-		chairs.append({"node":node,"home":Vector3(c.x,0,c.z),"out":Vector3(side,0,0),"inward":Vector3(-side,0,0),"top":float(c.top),"table":tables[int(c.table)],"table_index":int(c.table),"owner":-1,"approach":Vector3.ZERO,"dirty":null,"index":chairs.size()})
+		prop_nodes[name] = node
 	# The chalkboard easel stands outside by the door, facing the street.
-	var easel = load("res://assets/models/sign.scn").instantiate()
-	easel.position = Vector3(-7.95,0.0,2.55)
-	easel.rotation.y = -PI/2
-	add_child(easel)
-	paint_model(easel)
-	sign_node = easel
+	sign_node = load("res://assets/models/sign.scn").instantiate()
+	sign_node.position = Vector3(-7.95,-0.135,2.55)
+	sign_node.rotation.y = -PI/2
+	add_child(sign_node)
+	paint_model(sign_node)
 	if layout.has("oven"):
 		oven_node = load("res://assets/models/oven.scn").instantiate()
 		oven_node.position = Vector3(layout.oven[0],0,layout.oven[2])
 		add_child(oven_node)
 		paint_model(oven_node)
+
+## Brings in every table the shop has earned so far (tables never leave).
+## With `animate`, new furniture drops in with a bounce, dust and sparkles.
+func build_dining(level: int, animate: bool = false) -> void:
+	if level <= dining_level: return
+	var table_scene = load("res://assets/models/table.scn")
+	var chair_scene = load("res://assets/models/chair.scn")
+	var order = 0
+	for i in range(layout.tables.size()):
+		var t: Dictionary = layout.tables[i]
+		if int(t.unlock) > level or int(t.unlock) <= dining_level: continue
+		var pos = Vector3(t.x,0.12,t.z)
+		tables.append(pos)
+		var node: Node3D = table_scene.instantiate()
+		node.position = Vector3(t.x,0,t.z)
+		node.rotation.y = i*1.3
+		add_child(node)
+		paint_model(node)
+		var shadow = MeshInstance3D.new()
+		var plane = PlaneMesh.new()
+		plane.size = Vector2(2.8,2.8)
+		shadow.mesh = plane
+		shadow.position = Vector3(0,0.115,0)
+		var sm = ShaderMaterial.new()
+		sm.shader = preload("res://shaders/contact_shadow.gdshader")
+		shadow.material_override = sm
+		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(shadow)
+		table_nodes.append(node)
+		var fresh: Array[Node3D] = [node]
+		for c in layout.chairs:
+			if int(c.table) != i: continue
+			var seat: Node3D = chair_scene.instantiate()
+			seat.position = Vector3(c.x,0,c.z)
+			# The template chair's seat faces local +Z; turn each one to its table.
+			var to_table = pos-seat.position
+			seat.rotation.y = atan2(to_table.x,to_table.z)
+			add_child(seat)
+			paint_model(seat)
+			var side = float(c.side)
+			chairs.append({"node":seat,"home":Vector3(c.x,0,c.z),"out":Vector3(side,0,0),"inward":Vector3(-side,0,0),"top":float(c.top),"table":pos,"table_index":i,"owner":-1,"approach":Vector3.ZERO,"dirty":null,"index":chairs.size()})
+			fresh.append(seat)
+		if is_instance_valid(ambience): ambience.add_candle(pos)
+		if animate:
+			for k in range(fresh.size()):
+				drop_in(fresh[k],0.15+order*0.5+k*0.16)
+			order += 1
+	dining_level = level
+	rebuild_navigation()
+
+## New furniture falls from just above, squashes on landing and settles.
+func drop_in(node: Node3D, delay: float) -> void:
+	var home = node.position
+	node.position = home+Vector3(0,2.4,0)
+	node.scale = Vector3.ONE*0.01
+	var tw = node.create_tween()
+	tw.tween_interval(delay)
+	tw.tween_property(node,"scale",Vector3.ONE,0.12)
+	tw.tween_property(node,"position",home,0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func():
+		if is_instance_valid(fx):
+			fx.dust(home+Vector3(0,0.12,0),8)
+			fx.sparkle(home+Vector3(0,0.9,0),12)
+		shake = maxf(shake,0.12)
+		landed.emit())
+	tw.tween_property(node,"scale",Vector3(1.14,0.8,1.14),0.08)
+	tw.tween_property(node,"scale",Vector3(0.95,1.08,0.95),0.1)
+	tw.tween_property(node,"scale",Vector3.ONE,0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 ## Picks a free chair. Sometimes guests choose a table that already has
 ## someone, so friends end up sharing.
@@ -978,7 +1167,9 @@ func sync(state: BakeryState) -> void:
 			if child.get_index() > 0: child.queue_free()
 		carry_root.visible = not last_cargo.is_empty()
 		for i in range(last_cargo.size()): dessert(carry_root,Vector3(-0.18+i*0.18,0.04,0),int(last_cargo[i]),0.35)
-	for i in range(room_extra.get_child_count()): room_extra.get_child(i).visible = i < int(state.data.expansion)
+	for pot in room_extra.get_children(): pot.visible = int(pot.get_meta("unlock",9)) <= int(state.data.expansion)
+	if int(state.data.expansion) > dining_level: build_dining(int(state.data.expansion),synced_once)
+	synced_once = true
 	if (last_guests != state.data.guests or seats_out_of_date(state)) and not closed:
 		var previous = last_guests.duplicate()
 		last_guests = state.data.guests.duplicate()
@@ -1134,29 +1325,9 @@ func _process(delta: float) -> void:
 			for child in item.get_children():
 				if child.has_meta("spin"): child.rotation.y += delta*0.5*movement
 
-func nearest_guest_cell(pos: Vector3) -> Vector2i:
-	var c = Vector2i(clampi(int(floor((pos.x-nav_origin.x)/nav_cell)),0,nav_size.x-1),clampi(int(floor((pos.z-nav_origin.y)/nav_cell)),0,nav_size.y-1))
-	if not guest_nav.is_point_solid(c): return c
-	var p = Vector2(pos.x,pos.z)
-	for r in range(1,12):
-		var best = Vector2i(-1,-1)
-		var distance = INF
-		for dy in range(-r,r+1):
-			for dx in range(-r,r+1):
-				if absi(dx) != r and absi(dy) != r: continue
-				var cell = c+Vector2i(dx,dy)
-				if cell.x < 0 or cell.y < 0 or cell.x >= nav_size.x or cell.y >= nav_size.y: continue
-				if guest_nav.is_point_solid(cell): continue
-				var d = guest_nav.get_point_position(cell).distance_squared_to(p)
-				if d < distance: distance = d; best = cell
-		if best.x >= 0: return best
-	return nearest_cell(pos)
-
-## Free floor for a guest's body.
+## Free floor for a walker's body.
 func guest_walkable(pos: Vector3) -> bool:
-	var c = Vector2i(int(floor((pos.x-nav_origin.x)/nav_cell)),int(floor((pos.z-nav_origin.y)/nav_cell)))
-	if c.x < 0 or c.y < 0 or c.x >= nav_size.x or c.y >= nav_size.y: return false
-	return not guest_nav.is_point_solid(c)
+	return walkable(pos)
 
 ## Everyone walking around inside, refreshed once per frame for avoidance.
 func walkers() -> Array:
@@ -1172,11 +1343,7 @@ func walkers() -> Array:
 
 func npc_route(from: Vector3, to: Vector3) -> Array:
 	var route: Array = []
-	var ids = guest_nav.get_id_path(nearest_guest_cell(from),nearest_guest_cell(to))
-	if ids.is_empty(): ids = navigation.get_id_path(nearest_cell(from),nearest_cell(to))
-	for id in ids:
-		var p = navigation.get_point_position(id)
-		route.append(Vector3(p.x,0.12,p.y))
+	for p in route_between(from,to): route.append(p)
 	return route
 
 func add_contact_shadow(actor: Node3D, footprint: Vector2) -> void:

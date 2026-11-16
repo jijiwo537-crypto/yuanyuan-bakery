@@ -1,25 +1,28 @@
 extends SceneTree
-## Bakes data/navgrid.json: every triangle of the shop that passes through the
-## ankle-to-knee band marks its grid cells as solid, so all modelled furniture,
-## plants, counters and walls block walking.
+## Bakes data/navgrid.json: every triangle of the room that passes through the
+## ankle-to-knee band marks its grid cells as solid, so counters, walls, the
+## oven and fixed plants block walking. Movable furniture is added at runtime.
 ## Run: godot --headless --path . -s res://tools/bake_nav.gd
 const ORIGIN = Vector2(-7.2,-5.95)
 const CELL = 0.15
 const W = 97
 const H = 82
 const BAND = Vector2(0.24,1.05)
-## The chalkboard easel is moved outside at runtime (see split_chairs.gd).
-const SIGN = AABB(Vector3(-3.98,0.14,2.85),Vector3(0.66,1.0,0.62))
 
 func _initialize() -> void: call_deferred("run")
 
 func run() -> void:
 	var solid = PackedByteArray()
 	solid.resize(W*H)
-	var sources = [["res://assets/models/bakery.glb",""],["res://assets/models/conservatory.glb","Kitchen joinery"]]
+	# The room without its movable furniture: tables, chairs and props are
+	# stamped into the grid at runtime from data/layout.json, so the floor plan
+	# can change (expansions) without baking again.
+	var layout = JSON.parse_string(FileAccess.get_file_as_string("res://data/layout.json"))
+	var sources = [["res://assets/models/bakery_shell.scn","",Vector3.ZERO],["res://assets/models/oven.scn","",Vector3(layout.oven[0],0,layout.oven[2])],["res://assets/models/conservatory.glb","Kitchen joinery",Vector3.ZERO]]
 	var triangles = 0
 	for src in sources:
 		var scene = load(src[0]).instantiate()
+		scene.position = src[2]
 		root.add_child(scene)
 		for m in scene.find_children("*","MeshInstance3D",true,false):
 			if src[1] != "" and not src[1] in str(m.name): continue
@@ -27,13 +30,13 @@ func run() -> void:
 			for s in m.mesh.get_surface_count():
 				var arr = m.mesh.surface_get_arrays(s)
 				var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-				var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+				var idx := PackedInt32Array()
+				if arr[Mesh.ARRAY_INDEX] is PackedInt32Array: idx = arr[Mesh.ARRAY_INDEX]
 				var count = idx.size() if idx.size() > 0 else verts.size()
 				for t in range(0,count,3):
 					var a = xf*verts[idx[t] if idx.size() > 0 else t]
 					var b = xf*verts[idx[t+1] if idx.size() > 0 else t+1]
 					var c = xf*verts[idx[t+2] if idx.size() > 0 else t+2]
-					if SIGN.has_point(a) and SIGN.has_point(b) and SIGN.has_point(c): continue
 					if maxf(a.y,maxf(b.y,c.y)) < BAND.x or minf(a.y,minf(b.y,c.y)) > BAND.y: continue
 					triangles += 1
 					rasterize(solid,a,b,c)

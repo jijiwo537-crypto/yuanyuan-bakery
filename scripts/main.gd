@@ -523,10 +523,19 @@ func request_order(slot: int) -> void:
 	if state.data.cargo.has(recipe_index):
 		world.walk_to(guest_access(slot),"deliver",slot)
 		action_label.text = "把%s送給客人" % state.recipe(recipe_index).short
-	else:
-		world.walk_to(Vector3(2.9,0.12,0.07),"prepare",slot)
-		action_label.text = "先到烤箱，準備客人的甜點"
+	else: go_prepare(slot)
 	feedback.play("tap")
+
+## Sends Yuanyuan to where this order comes from: the display case if one is
+## ready, otherwise the station that makes it.
+func go_prepare(slot: int) -> void:
+	if slot < 0 or slot >= state.data.orders.size(): return
+	var recipe_index = int(state.data.orders[slot])
+	var ready = int(state.data.stock[recipe_index]) > 0
+	var name = "display" if ready else state.station(recipe_index)
+	var spot: Dictionary = BakeryWorld.STATIONS[name]
+	world.walk_to(spot.stand,"prepare",slot)
+	action_label.text = ("到%s拿%s" if ready else "到%s製作%s") % [spot.label,state.recipe(recipe_index).short]
 
 func guest_access(slot: int) -> Vector3:
 	return world.service_point(slot)
@@ -541,7 +550,12 @@ func manager_arrived(action: String, index: int) -> void:
 				world.walk_to(guest_access(index),"deliver",index)
 				action_label.text = "端好囉，送去給客人！"
 			else:
-				start_minigame(recipe_index,index)
+				# Made to order: it has to happen at this recipe's own station.
+				var spot: Dictionary = BakeryWorld.STATIONS[state.station(recipe_index)]
+				if world.manager.position.distance_to(spot.stand) > 0.9:
+					world.walk_to(spot.stand,"prepare",index)
+					action_label.text = "到%s製作%s" % [spot.label,state.recipe(recipe_index).short]
+				else: start_minigame(recipe_index,index)
 		"deliver":
 			var before_coins = int(state.data.coins)
 			var before_stars = int(state.data.stars)
@@ -600,21 +614,26 @@ func start_minigame(index: int, slot: int) -> void:
 	cooking_slot = slot
 	cooking_recipe = index
 	world.is_cooking = true
+	world.set_station(state.station(index))
+	action_label.text = ""
 	minigame.start(state.steps_for(index),{"whisk":state.data.whisk,"oven":state.data.oven,"piping":state.data.piping},Color(state.recipe(index).color))
 	UIKit.pop_in(minigame,0.0,0.6)
 
 func minigame_done(quality: int, perfects: int) -> void:
 	world.is_cooking = false
 	var error = state.craft(cooking_recipe,quality)
-	if not error.is_empty(): toast(error); return
+	if not error.is_empty(): world.set_station(""); toast(error); return
 	if day_running: day_stats.perfect = int(day_stats.get("perfect",0))+perfects
 	state.data.perfects = int(state.data.get("perfects",0))+perfects
-	# Bake success: the dessert pops out of the oven in a ring of sparkles.
-	var oven = world_to_ui(Vector3(3.0,1.6,-1.2))
+	# Success: the dish pops up from its station in a ring of sparkles.
+	var made_at: Vector3 = BakeryWorld.STATIONS[state.station(cooking_recipe)].glow
+	world.set_station("")
+	var oven = world_to_ui(made_at+Vector3(0,0.15,0))
 	fx.burst(oven,GOLD,30+perfects*12)
 	fx.float_text(oven+Vector2(0,-40),"完成！" if perfects < 2 else "完美出爐！",GOLD,38+perfects*4)
 	fx.fly(IconStudio.NAMES[cooking_recipe],oven,oven+Vector2(0,-60),1,func(): pass)
-	world.fx.sparkle(Vector3(3.0,1.4,-1.2),16+perfects*8)
+	world.fx.sparkle(made_at,16+perfects*8)
+	feedback.buzz(0.5+0.15*perfects,25)
 	feedback.fanfare()
 	refresh()
 	# Deliver to the guest it was made for, or anyone else waiting for it.
@@ -700,7 +719,7 @@ func boost() -> void:
 	if done:
 		if waiting_for_bake and pending_slot >= 0:
 			waiting_for_bake = false
-			world.walk_to(Vector3(2.9,0.12,0.07),"prepare",pending_slot)
+			go_prepare(pending_slot)
 		toast("香噴噴地出爐了！")
 		state.save_game()
 		if active_tab == "bake": show_bake()
@@ -803,7 +822,7 @@ func show_bake() -> void:
 		chip(c,Rect2(240,48,96,30),"成本 %d" % r.cost,"coin")
 		label(c,"現有 %d" % int(state.data.stock[i]),Rect2(134,86,120,30),15,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		var index = i
-		var b = button(c,"Lv.%d 解鎖" % r.level if locked else "製作",Rect2(346,72,108,42),func(): close_sheet(); pending_slot = -1; waiting_for_bake = false; world.walk_to(Vector3(2.9,0.12,0.07),"cook",index),"mint",18)
+		var b = button(c,"Lv.%d 解鎖" % r.level if locked else "製作",Rect2(346,72,108,42),func(): close_sheet(); pending_slot = -1; waiting_for_bake = false; world.walk_to(BakeryWorld.STATIONS[state.station(index)].stand,"cook",index),"mint",18)
 		b.disabled = locked or state.data.coins < int(r.cost)
 		if locked:
 			var lock = BakeryIcon.new()
@@ -1252,7 +1271,7 @@ func _process(delta: float) -> void:
 		if active_tab == "bake": show_bake()
 		if waiting_for_bake and pending_slot >= 0:
 			waiting_for_bake = false
-			world.walk_to(Vector3(2.9,0.12,0.07),"prepare",pending_slot)
+			go_prepare(pending_slot)
 	auto_timer += delta
 	if day_running and auto_timer >= 0.4:
 		auto_timer = 0
@@ -1297,7 +1316,7 @@ func _notification(what: int) -> void:
 			refresh()
 			if waiting_for_bake and pending_slot >= 0 and state.data.job.is_empty():
 				waiting_for_bake = false
-				world.walk_to(Vector3(2.9,0.12,0.07),"prepare",pending_slot)
+				go_prepare(pending_slot)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and modal.visible: close_sheet()
@@ -1371,6 +1390,7 @@ func end_day() -> void:
 	state.patience_rate = 1.0/1.8
 	minigame.visible = false
 	world.is_cooking = false
+	world.set_station("")
 	state.data.cargo = []
 	pending_slot = -1
 	world.close_shop()
@@ -1730,7 +1750,7 @@ func dispatch_minis() -> void:
 			if state.level() < int(state.recipe(recipe).level): continue
 			mini_claims["slot%d" % s] = m
 			m.job = {"kind":"serve","slot":s,"recipe":recipe,"guest":world.people[s],"stage":"to_oven","moving":true}
-			m.go(Vector3(2.4+0.3*world.minis.find(m),0.12,0.25))
+			m.go(BakeryWorld.STATIONS.display.stand+Vector3(0.9+0.55*world.minis.find(m),0,0.05))
 			break
 
 func release_claim(m: MiniHelper) -> void:

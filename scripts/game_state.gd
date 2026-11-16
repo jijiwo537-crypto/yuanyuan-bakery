@@ -264,6 +264,14 @@ func is_holiday(day: int = -1) -> bool:
 	if day < 0: day = int(data.day)
 	return (day-1)%7 >= 5
 
+## Which work station makes this recipe: drinks at the bar, anything baked at
+## the oven, and cold or piped desserts at the decorating counter.
+func station(index: int) -> String:
+	var r = recipe(clampi(index,0,catalog.recipes.size()-1))
+	if str(r.get("kind","")).begins_with("drink"): return "bar"
+	if r.get("steps",["whisk","oven"]).has("oven"): return "oven"
+	return "prep"
+
 func steps_for(index: int) -> Array:
 	var r = recipe(clampi(index,0,catalog.recipes.size()-1))
 	return r.get("steps",["whisk","oven"])

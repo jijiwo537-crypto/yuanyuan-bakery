@@ -9,8 +9,17 @@ var target = 0.0
 var candles: Array = []
 var t = 0.0
 
+var shop: BakeryWorld
+
 func build(world: BakeryWorld) -> void:
-	for table in world.tables:
+	shop = world
+	for table in world.tables: add_candle(table)
+	build_lamps(world)
+
+## A candle jar for one table (also called when an expansion adds a table).
+func add_candle(table: Vector3) -> void:
+	var world = shop
+	if true:
 		var jar = Node3D.new()
 		jar.position = table+Vector3(0.24,0.68,0.16)
 		add_child(jar)
@@ -44,7 +53,6 @@ func build(world: BakeryWorld) -> void:
 		light.shadow_enabled = false
 		jar.add_child(light)
 		candles.append({"jar":jar,"glass":gm,"flame":flame,"fmat":fm,"light":light,"seed":randf()*10.0})
-	build_lamps(world)
 
 var spots: Array = []
 var lamp_glows: Array = []
@@ -125,7 +133,7 @@ func build_lamps(world: BakeryWorld) -> void:
 	# The oven's glow spills out across the floor in front of it.
 	oven_light = spot(Vector3(3.0,0.75,-0.55),Vector3(3.0,0.0,1.4),Color("ff8a3c"),3.6,52.0,1.6)
 	# Standing floor lamps.
-	for p in [Vector3(6.35,0.12,3.1),Vector3(6.35,0.12,5.7),Vector3(-6.45,0.12,6.0)]:
+	for p in BakeryWorld.FLOOR_LAMPS:
 		var lamp = Node3D.new()
 		lamp.position = p
 		add_child(lamp)
