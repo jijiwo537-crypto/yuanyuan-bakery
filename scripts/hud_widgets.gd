@@ -797,8 +797,12 @@ class AchievementBanner extends Control:
 		var w = 520.0
 		var r = Rect2(Vector2((size.x-w)*0.5,-90+100*k),Vector2(w,92))
 		UIKit.soft_shadow(self,r,30,1.0,8)
+		draw_style_box(UIKit.box(Color("f4cc77",0.24),37),r.grow(10))
 		draw_style_box(UIKit.box(UIKit.COCOA,33),r.grow(3))
 		draw_style_box(UIKit.box(Color("fff4d6"),30),r)
+		for j in 5:
+			var orbit = r.position+Vector2(40+j*112,2+sin(t*2.8+j)*5)
+			draw_colored_polygon(UIKit.star_points(orbit,4,1.8,4),Color(1,0.81,0.39,appear*0.8))
 		var sweep = fposmod(t*0.7,1.6)-0.3
 		if sweep > 0 and sweep < 1:
 			var x = r.position.x+r.size.x*sweep

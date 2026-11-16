@@ -277,6 +277,7 @@ var yield_factor = 1.0
 var stuck_time = 0.0
 var last_goal_distance = INF
 var blocked_duration = 0.0
+var door_waiting = false
 
 ## Local steering: slide around people walking nearby (step to the right when
 ## meeting head on, slow down behind someone) without leaving walkable floor.
@@ -309,8 +310,12 @@ func avoid(heading: Vector3, delta: float) -> Vector3:
 	if world.guest_walkable(position+steer*0.3) or not world.guest_walkable(position): return steer
 	return heading
 
+func _exit_tree() -> void:
+	if is_instance_valid(world): world.release_door(self)
+
 func walk(delta: float) -> void:
 	if route.is_empty():
+		if is_instance_valid(world): world.release_door(self)
 		moving_amount = move_toward(moving_amount,0,delta*5)
 		set_legs(phase,0.0)
 		if state == "exit" or stroll:
@@ -331,45 +336,12 @@ func walk(delta: float) -> void:
 		return
 	moving_amount = move_toward(moving_amount,1,delta*4)
 	var hurry = 1.35 if state == "exit" and world.closing_in <= 24.0 else 1.0
-	var step = speed*hurry*delta*yield_factor
+	var step = speed*hurry*delta
 	if gait == "laide":
 		step *= maxf(0.0,sin(phase))*PI
 	var heading = dir.normalized()
-	if not stroll and state != "exit": heading = avoid(heading,delta)
-	# Detect lack of progress against the original waypoint, including a
-	# blocked standing guest. Detour around the nearest actor on clear floor.
-	var distance = dir.length()
-	if distance >= last_goal_distance-0.008: blocked_duration += delta
-	else: blocked_duration = maxf(0.0,blocked_duration-delta)
-	last_goal_distance = distance
-	if blocked_duration > 0.8 and not stroll and state != "exit":
-		var blocker: Node3D = null
-		var nearest = INF
-		for other in world.walkers():
-			if other == self or not is_instance_valid(other): continue
-			var gap = position.distance_to(other.position)
-			if gap < nearest and gap < 1.5: blocker = other; nearest = gap
-		if blocker != null:
-			var side = Vector3(-dir.z,0,dir.x).normalized()
-			var detour = Vector3.ZERO
-			for sign_value in [1.0,-1.0]:
-				var candidate = blocker.position+side*sign_value*0.85+dir.normalized()*0.35
-				candidate.y = ground_y
-				if world.guest_walkable(candidate) and world.clear_line(position,candidate):
-					detour = candidate
-					break
-			if detour != Vector3.ZERO:
-				route.push_front(detour)
-				last_goal_distance = INF
-		blocked_duration = 0.0
 	var next = position+heading*minf(step,dir.length())
-	var occupied = false
-	for other in world.walkers():
-		if other == self or not is_instance_valid(other): continue
-		if next.distance_to(other.position) < 0.40 and next.distance_to(other.position) <= position.distance_to(other.position):
-			occupied = true
-			break
-	if not occupied and (state == "exit" or world.guest_walkable(next) or not world.guest_walkable(position)): position = next
+	if state == "exit" or world.guest_walkable(next) or not world.guest_walkable(position): position = next
 	position.y = ground_y
 	face(dir,delta,10)
 	if not stroll and position.distance_to(Vector3(-7.1,0.12,3.75)) < 1.6: world.door_open_request = true

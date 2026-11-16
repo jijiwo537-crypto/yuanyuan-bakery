@@ -45,7 +45,7 @@ func idle() -> bool:
 func go(target: Vector3) -> void:
 	if not world.walkable(target):
 		var cell = world.nearest_cell(target)
-		var reachable = world.navigation.get_point_position(cell.y*world.nav_size.x+cell.x)
+		var reachable = world.navigation.get_point_position(cell)
 		target = Vector3(reachable.x,position.y,reachable.y)
 	route = world.npc_route(position,target)
 	route.append(target)
@@ -80,28 +80,9 @@ func _process(delta: float) -> void:
 		return
 	var direction = dir.normalized()
 	var next = position+direction*minf(speed*delta,dir.length())
-	var blocker: Node3D = null
-	var nearest = INF
-	for other in world.walkers():
-		if other == self or not is_instance_valid(other): continue
-		var gap = next.distance_to(other.position)
-		if gap < nearest and gap < 0.48:
-			blocker = other
-			nearest = gap
-	if blocker != null or not world.walkable(next):
-		blocked_for += delta
-		if blocked_for > 0.45:
-			var side = Vector3(-direction.z,0,direction.x)
-			for sign_value in [1.0,-1.0]:
-				var candidate = (blocker.position if blocker != null else position)+side*sign_value*0.7+direction*0.45
-				candidate.y = position.y
-				if world.walkable(candidate) and world.clear_line(position,candidate):
-					route.push_front(candidate)
-					blocked_for = 0.0
-					break
+	if not world.walkable(next):
 		play("idle")
 		return
-	blocked_for = 0.0
 	position = next
 	rotation.y = lerp_angle(rotation.y,atan2(direction.x,direction.z),1-exp(-delta*10))
 	play("walk")

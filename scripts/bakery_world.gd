@@ -103,6 +103,37 @@ var nav_size = Vector2i.ZERO
 const GLASS_LAYER = 2
 const ENTRANCE = Vector3(-6.55,0.12,3.75)
 const OUTSIDE = Vector3(-7.7,0.12,3.75)
+var door_owner: GuestActor
+var door_queue: Array[GuestActor] = []
+
+func in_door_passage(pos: Vector3) -> bool:
+	return pos.x > -8.25 and pos.x < -5.05 and absf(pos.z-ENTRANCE.z) < 0.9
+
+## The doorway is one lane. Departures waiting at its inner end take priority,
+## so an arrival never traps them against the door.
+func reserve_door(actor: GuestActor) -> bool:
+	if not is_instance_valid(door_owner): door_owner = null
+	if door_owner == actor: return true
+	if not door_queue.has(actor):
+		if actor.state == "exit":
+			var index = 0
+			while index < door_queue.size() and is_instance_valid(door_queue[index]) and door_queue[index].state == "exit": index += 1
+			door_queue.insert(index,actor)
+		else: door_queue.append(actor)
+	if door_owner != null: return false
+	for person in customer_root.get_children():
+		if person == actor or not person is GuestActor or person.state != "exit": continue
+		if person.position.x < -5.2 and person.position.x > -6.1 and absf(person.position.z-ENTRANCE.z) < 0.9 and actor.state == "enter": return false
+	while not door_queue.is_empty() and not is_instance_valid(door_queue[0]): door_queue.pop_front()
+	if door_queue.is_empty() or door_queue[0] != actor: return false
+	door_queue.pop_front()
+	door_owner = actor
+	return true
+
+func release_door(actor: GuestActor) -> void:
+	if door_owner == actor: door_owner = null
+	door_queue.erase(actor)
+
 
 func play_animation(clip: String) -> void:
 	if not is_instance_valid(animator) or current_animation == clip: return
@@ -309,15 +340,6 @@ func step_manager(delta: float) -> void:
 			arrived.emit(destination_action,destination_index)
 		return
 	var next = manager.position.move_toward(goal,delta*3.05)
-	for other in walkers():
-		if other == manager or not is_instance_valid(other): continue
-		if next.distance_to(other.position) < 0.46:
-			var side = Vector3(-direction.z,0,direction.x).normalized()
-			var left = next+side*0.45
-			var right = next-side*0.45
-			if walkable(left) and left.distance_to(other.position) > 0.46: next = left
-			elif walkable(right) and right.distance_to(other.position) > 0.46: next = right
-			else: return
 	manager.position = next
 	manager.rotation.y = lerp_angle(manager.rotation.y,atan2(direction.x,direction.z),1-exp(-delta*11))
 	play_animation("walk")
@@ -1193,7 +1215,9 @@ func sync(state: BakeryState) -> void:
 		for child in carry_root.get_children():
 			if child.get_index() > 0: child.queue_free()
 		carry_root.visible = not last_cargo.is_empty()
-		for i in range(last_cargo.size()): dessert(carry_root,Vector3(-0.18+i*0.18,0.04,0),int(last_cargo[i]),0.35)
+		for i in range(last_cargo.size()):
+			var centred_x = (float(i)-float(last_cargo.size()-1)*0.5)*0.18
+			dessert(carry_root,Vector3(centred_x,0.04,0),int(last_cargo[i]),0.35)
 	for pot in room_extra.get_children(): pot.visible = int(pot.get_meta("unlock",9)) <= int(state.data.expansion)
 	if int(state.data.expansion) > dining_level: build_dining(int(state.data.expansion),synced_once)
 	synced_once = true
@@ -1375,13 +1399,34 @@ func walkers() -> Array:
 		for m in minis:
 			if is_instance_valid(m): walker_cache.append(m)
 		for child in customer_root.get_children():
-			if child is GuestActor and not child.stroll and child.delay <= 0.0 and child.visible and child.state in ["enter","exit","wait"]: walker_cache.append(child)
+			if child is GuestActor and not child.door_waiting and not child.stroll and child.delay <= 0.0 and child.visible and child.state in ["enter","exit","wait"]: walker_cache.append(child)
 	return walker_cache
 
 func npc_route(from: Vector3, to: Vector3) -> Array:
 	var route: Array = []
 	for p in route_between(from,to): route.append(p)
 	return route
+
+## Replan once around a moving actor, then restore the shared static grid.
+## This runs only after a walker has actually stopped progressing.
+func route_around(from: Vector3, to: Vector3, blocker: Node3D) -> Array:
+	if not is_instance_valid(blocker): return npc_route(from,to)
+	var centre = cell_of(blocker.position)
+	var start = nearest_cell(from)
+	var finish = nearest_cell(to)
+	var temporarily_blocked: Array[Vector2i] = []
+	for y in range(centre.y-4,centre.y+5):
+		for x in range(centre.x-4,centre.x+5):
+			var cell = Vector2i(x,y)
+			if x < 0 or y < 0 or x >= nav_size.x or y >= nav_size.y or cell == start or cell == finish: continue
+			if navigation.is_point_solid(cell): continue
+			var at = navigation.get_point_position(cell)
+			if at.distance_to(Vector2(blocker.position.x,blocker.position.z)) > 0.52: continue
+			navigation.set_point_solid(cell,true)
+			temporarily_blocked.append(cell)
+	var alternative = npc_route(from,to)
+	for cell in temporarily_blocked: navigation.set_point_solid(cell,false)
+	return alternative
 
 func add_contact_shadow(actor: Node3D, footprint: Vector2) -> void:
 	var shadow = MeshInstance3D.new()

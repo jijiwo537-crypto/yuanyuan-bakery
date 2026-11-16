@@ -180,7 +180,7 @@ func label(parent: Node, text: String, rect: Rect2, size: int = 20, color: Color
 func float_label(parent: Node, text: String, rect: Rect2, size: int = 20, color: Color = UIKit.CREAM, alignment: int = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	return UIKit.label(parent,text,rect,size,color,alignment,maxi(5,int(size*0.32)),UIKit.COCOA,true)
 
-func button(parent: Node, text: String, rect: Rect2, action: Callable, palette: String = "mint", font_size: int = 21, ghost: bool = false) -> CandyButton:
+func button(parent: Node, text: String, rect: Rect2, action: Callable, palette: String = "mint", font_size: int = 21, ghost: bool = false, sound_kind: String = "") -> CandyButton:
 	var b = CandyButton.new()
 	b.text = text
 	b.palette = palette
@@ -190,12 +190,13 @@ func button(parent: Node, text: String, rect: Rect2, action: Callable, palette: 
 	b.position = rect.position
 	b.size = rect.size
 	b.depth = 0.0 if ghost else clampf(rect.size.y*0.12,4,7)
-	b.pressed.connect(func(): feedback.play("tap"); action.call())
+	b.pressed.connect(func(): feedback.play(sound_kind if not sound_kind.is_empty() else button_sound(text,palette)); action.call())
 	parent.add_child(b)
 	return b
 
 func icon_button(parent: Node, kind: String, pos: Vector2, action: Callable, hint: String, palette: String = "paper") -> CandyButton:
-	var b = button(parent,"",Rect2(pos,Vector2(62,62)),action,palette)
+	var sound_kind = "discovery" if kind in ["trophy","collection","book"] else ("glass" if kind in ["settings","gear"] else "paper")
+	var b = button(parent,"",Rect2(pos,Vector2(62,62)),action,palette,21,false,sound_kind)
 	b.radius = 29
 	b.tooltip_text = hint
 	var icon = BakeryIcon.new()
@@ -204,6 +205,16 @@ func icon_button(parent: Node, kind: String, pos: Vector2, action: Callable, hin
 	icon.size = Vector2(46,46)
 	b.add_child(icon)
 	return b
+
+func button_sound(caption: String, palette: String) -> String:
+	if caption.contains("開店"): return "open"
+	if caption.contains("成就") or caption.contains("收藏"): return "discovery"
+	if caption.contains("升級") or caption.contains("購買"): return "upgrade"
+	if caption.contains("烘焙") or caption.contains("製作"): return "bake"
+	if palette == "paper": return "paper"
+	if palette == "strawberry": return "sweet"
+	if palette == "mint": return "glass"
+	return "tap"
 
 func tex_icon(parent: Node, texture: Texture2D, rect: Rect2) -> TextureRect:
 	var r = TextureRect.new()
@@ -1386,8 +1397,7 @@ func start_day() -> void:
 	state.begin_day()
 	world.open_shop()
 	feedback.fanfare()
-	fx.float_text(Vector2(800,330),"OPEN!",GOLD,72)
-	fx.burst(Vector2(800,330),PINK,50)
+	fx.ceremony("開店營業", "暖心甜點・即刻出爐", GOLD)
 	refresh()
 
 func end_day() -> void:
@@ -1409,8 +1419,8 @@ func end_day() -> void:
 	check_achievements()
 	state.data.day = int(state.data.day)+1
 	state.save_game()
-	feedback.fanfare()
-	fx.float_text(Vector2(800,360),"打烊囉！",GOLD,70)
+	feedback.play("closing")
+	fx.ceremony("今日打烊", "謝謝每一位到訪的客人", GOLD)
 	refresh()
 	results_pending = true
 	await get_tree().create_timer(1.6).timeout
@@ -1590,6 +1600,7 @@ func check_achievements() -> void:
 	for a in fresh:
 		achievement_banner.push(a)
 		feedback.fanfare()
+		fx.burst(Vector2(800,118),GOLD,24)
 	if not fresh.is_empty():
 		refresh()
 		state.save_game()

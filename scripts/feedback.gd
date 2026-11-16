@@ -6,7 +6,7 @@ var enabled_haptics = true
 var streams: Dictionary = {}
 
 func _ready() -> void:
-	for pair in [["tap",660.0],["coin",1046.5],["bake",783.99],["upgrade",1318.5],["draw",523.25],["rare",1567.98],["error",220.0]]:
+	for pair in [["tap",660.0],["paper",440.0],["glass",880.0],["sweet",987.77],["discovery",740.0],["open",659.25],["closing",523.25],["coin",1046.5],["bake",783.99],["upgrade",1318.5],["draw",523.25],["rare",1567.98],["error",220.0]]:
 		streams[pair[0]] = tone(pair[1],0.2 if pair[0] != "rare" else 0.65)
 
 func tone(frequency: float, length: float) -> AudioStreamWAV:
@@ -27,10 +27,14 @@ func play(kind: String = "tap") -> void:
 	if enabled_sound and streams.has(kind):
 		var player = AudioStreamPlayer.new()
 		player.stream = streams[kind]
-		player.volume_db = -7
+		player.volume_db = -11 if kind in ["paper","glass","sweet","discovery"] else -7
+		player.pitch_scale = {"paper":0.8,"glass":1.13,"sweet":1.22,"discovery":0.95,"closing":0.78}.get(kind,1.0)
 		add_child(player)
 		player.finished.connect(player.queue_free)
 		player.play()
+		if kind in ["open","closing","discovery","sweet"]:
+			var notes = {"open":[1.25,1.5,2.0],"closing":[1.5,1.25,1.0],"discovery":[1.25,1.5],"sweet":[1.5]}[kind]
+			for i in notes.size(): blip(float({"open":659.25,"closing":523.25,"discovery":740.0,"sweet":987.77}[kind])*notes[i],0.12,-17,0.045*(i+1))
 	if not enabled_haptics: return
 	# Godot 4.7's OS_AppleEmbedded routes this through Core Haptics on
 	# supported iPhones, with the engine's system-vibration fallback.
