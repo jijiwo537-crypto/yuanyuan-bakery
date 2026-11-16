@@ -1571,7 +1571,7 @@ func start_day() -> void:
 	state.begin_day()
 	world.open_shop()
 	feedback.play("open_fanfare")
-	ceremony.play("open","開店營業","今天也把幸福做成甜點",state.data.motion)
+	ceremony.play("open","開店囉！","",state.data.motion)
 	refresh()
 
 func end_day() -> void:
@@ -1594,7 +1594,7 @@ func end_day() -> void:
 	state.data.day = int(state.data.day)+1
 	state.save_game()
 	feedback.play("close_fanfare")
-	ceremony.play("close","今日打烊","謝謝每一位到訪的客人",state.data.motion)
+	ceremony.play("close","打烊囉","",state.data.motion)
 	refresh()
 	results_pending = true
 	await get_tree().create_timer(2.5 if state.data.motion else 1.2).timeout

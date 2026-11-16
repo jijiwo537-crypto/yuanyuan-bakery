@@ -72,12 +72,27 @@ func flash_glow(pos: Vector2, color: Color, radius: float = 160.0, life: float =
 func rays(pos: Vector2, color: Color, radius: float = 180.0, life: float = 0.9) -> void:
 	glows.append({"pos":pos,"r":radius,"life":life,"max":life,"color":color,"rays":true,"spin":randf()*TAU})
 
-func float_text(pos: Vector2, text: String, color: Color = Color("f8c85e"), size_px: int = 30) -> void:
-	floaters.append({"pos":pos,"text":text,"color":color,"size":size_px,"life":1.65,"max":1.65,"icon":"","count":-1,"prefix":""})
+## Picks the candy palette closest to a colour the caller asked for.
+static func palette_for(color: Color) -> String:
+	if color.s < 0.2: return "cream"
+	var h = color.h
+	if h > 0.45 and h < 0.72: return "exp"
+	if h > 0.72 or h < 0.02: return "pink"
+	if h > 0.3 and h <= 0.45: return "mint"
+	return "gold"
 
-## A number that punches in and counts up, with an optional icon after it.
-func number_pop(pos: Vector2, amount: int, color: Color, icon: String = "", size_px: int = 40, prefix: String = "+", suffix: String = "") -> void:
-	floaters.append({"pos":pos,"text":suffix,"color":color,"size":size_px,"life":1.5,"max":1.5,"icon":icon,"count":amount,"prefix":prefix})
+func float_text(pos: Vector2, text: String, color: Color = Color("f8c85e"), size_px: int = 30) -> PopText:
+	var p = PopText.spawn(self,pos,text,int(size_px*1.15),palette_for(color),null,0.0,1.5)
+	p.rise = 50.0
+	return p
+
+## A number that pops in letter by letter, its digits rolling like a slot
+## machine before locking, with the currency icon bouncing in after it.
+func number_pop(pos: Vector2, amount: int, color: Color, icon: String = "", size_px: int = 40, prefix: String = "+", suffix: String = "") -> PopText:
+	var tex = IconStudio.tex(icon) if icon != "" else null
+	var p = PopText.spawn(self,pos,"%s%d%s" % [prefix,amount,suffix],int(size_px*1.2),palette_for(color),tex,0.0 if reduced_motion else 0.4,1.6)
+	p.rise = 60.0
+	return p
 
 func ceremony(_title: String, _subtitle: String, _color: Color) -> void:
 	pass
@@ -110,6 +125,10 @@ func fountain(icon: String, from: Vector2, to: Vector2, count: int, arrive: Call
 ## A finished dish bursts out of its station: halo, rays and a grade badge.
 func dish_pop(texture: Texture2D, pos: Vector2, caption: String, stars: int, color: Color) -> void:
 	dishes.append({"tex":texture,"pos":pos,"t":0.0,"life":1.9,"caption":caption,"stars":stars,"color":color})
+	var cap = PopText.spawn(self,pos+Vector2(0,40),caption,62 if stars >= 3 else 54,"gold" if stars >= 2 else "mint",null,0.0,1.8)
+	cap.stagger = 0.07
+	cap.rise = 10.0
+	cap.rainbow = stars >= 3
 	rays(pos,Color(1,0.86,0.5),230,1.4)
 	flash_glow(pos,Color(1,0.9,0.6),220,0.5)
 	shockwave(pos,color,190,22)
@@ -136,7 +155,13 @@ func xp_gain(from: Vector2, amount: int, level: int, k_from: float, k_to: float,
 					xp_bar.target = k_to})
 
 func level_up(level: int) -> void:
-	level_banner = {"t":0.0,"level":level}
+	var big = PopText.spawn(self,Vector2(800,320),"LEVEL UP!",110,"gold",null,0.0,2.4)
+	big.stagger = 0.06
+	big.rise = 0.0
+	big.rainbow = true
+	var lv = PopText.spawn(self,Vector2(800,430),"Lv.%d" % level,64,"exp",null,0.0,2.3)
+	lv.stagger = 0.08
+	lv.rise = 0.0
 	burst(Vector2(800,330),Color("f8c85e"),80)
 	shockwave(Vector2(800,330),Color("f8c85e"),420,30)
 	rays(Vector2(800,330),Color(1,0.85,0.45),520,2.2)
@@ -273,7 +298,7 @@ func _draw() -> void:
 	for d in dishes: draw_dish(d)
 	draw_floaters()
 	draw_xp_bar()
-	if not level_banner.is_empty(): draw_level_banner()
+
 
 func draw_particles() -> void:
 	for p in particles:
@@ -377,17 +402,6 @@ func draw_dish(d: Dictionary) -> void:
 		var ss = ShopCeremony.out_back(sk,2.2)*(24 if lit else 18)
 		UIKit.inked_polygon(self,UIKit.star_points(sp,ss,ss*0.48),Color("f8c85e") if lit else Color(0.85,0.8,0.72,a),3)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	if d.t > 0.15:
-		var f = UIKit.bold()
-		var cap: String = d.caption
-		var fs = 40
-		var cw = f.get_string_size(cap,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
-		var ck = clampf((d.t-0.15)/0.3,0,1)
-		draw_set_transform(p+Vector2(0,104),0,Vector2.ONE*ShopCeremony.out_back(ck,2.5))
-		draw_string_outline(f,Vector2(-cw*0.5,14),cap,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,14,Color(UIKit.COCOA,a))
-		draw_string_outline(f,Vector2(-cw*0.5,14),cap,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,5,Color(1,0.95,0.7,a))
-		draw_string(f,Vector2(-cw*0.5,14),cap,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color(d.color,a))
-		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 
 ## Level bar under the day clock: slides in, fills with a moving sheen.
 func draw_xp_bar() -> void:
