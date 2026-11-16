@@ -81,8 +81,13 @@ func _process(delta: float) -> void:
 	var direction = dir.normalized()
 	var next = position+direction*minf(speed*delta,dir.length())
 	if not world.walkable(next):
+		blocked_for += delta
+		if blocked_for > 0.5:
+			var destination: Vector3 = route.back()
+			go(destination)
 		play("idle")
 		return
+	blocked_for = 0.0
 	position = next
 	rotation.y = lerp_angle(rotation.y,atan2(direction.x,direction.z),1-exp(-delta*10))
 	play("walk")

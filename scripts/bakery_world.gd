@@ -71,6 +71,7 @@ var synced_once = false
 var walker_cache: Array = []
 var walker_frame = -1
 var path: Array[Vector3] = []
+var manager_blocked = 0.0
 var destination_action = ""
 var destination_index = 0
 var path_marker: Node3D
@@ -340,6 +341,14 @@ func step_manager(delta: float) -> void:
 			arrived.emit(destination_action,destination_index)
 		return
 	var next = manager.position.move_toward(goal,delta*3.05)
+	if not walkable(next) and walkable(manager.position):
+		manager_blocked += delta
+		if manager_blocked > 0.5:
+			var destination: Vector3 = path.back()
+			path = route_between(manager.position,destination)
+			manager_blocked = 0.0
+		return
+	manager_blocked = 0.0
 	manager.position = next
 	manager.rotation.y = lerp_angle(manager.rotation.y,atan2(direction.x,direction.z),1-exp(-delta*11))
 	play_animation("walk")

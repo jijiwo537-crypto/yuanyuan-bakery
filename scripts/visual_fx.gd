@@ -128,6 +128,10 @@ func dish_pop(texture: Texture2D, pos: Vector2, caption: String, stars: int, col
 	var cap = PopText.spawn(self,pos+Vector2(0,40),caption,60 if stars >= 3 else 52,["mint","orange","gold"][clampi(stars-1,0,2)],null,0.0,1.8)
 	cap.stagger = 0.06
 	cap.rise = 10.0
+	cap.rainbow = stars >= 2
+	if stars >= 2:
+		for i in range(2 if stars == 2 else 4):
+			rays(pos+Vector2(randf_range(-55,55),randf_range(-35,35)),Color.from_hsv(float(i)/4.0,0.75,1.0),120,0.8)
 	rays(pos,Color(1,0.86,0.5),230,1.4)
 	flash_glow(pos,Color(1,0.9,0.6),220,0.5)
 	shockwave(pos,color,190,22)

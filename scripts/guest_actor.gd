@@ -390,10 +390,6 @@ func walk(delta: float) -> void:
 	var hurry = 1.35 if state == "exit" and world.closing_in <= 24.0 else 1.0
 	var step = speed*hurry*delta
 	var heading = dir.normalized()
-	# Indoors, steer around other walkers; the crowd solver keeps bodies apart.
-	if not stroll and state != "exit" and world.walkable(position):
-		heading = avoid(heading,delta)
-		step *= yield_factor
 	var next = position+heading*minf(step,dir.length())
 	if state == "exit" or world.guest_walkable(next) or not world.guest_walkable(position): position = next
 	position.y = ground_y

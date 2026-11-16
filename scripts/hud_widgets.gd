@@ -272,7 +272,7 @@ class ComboBanner extends Control:
 		t += delta
 		shown = move_toward(shown,1.0 if combo >= 2 else 0.0,delta*4.0)
 		pop = maxf(0,pop-delta*2.6)
-		if combo >= 8 and randf() < delta*(10+combo):
+		if combo >= 6 and flames.size() < 36 and randf() < delta*mini(45,10+combo*2):
 			flames.append({"p":Vector2(randf_range(-150,150),randf_range(10,30)),"life":0.7,"s":randf_range(8,16)})
 		for f in flames:
 			f.life -= delta
@@ -281,7 +281,7 @@ class ComboBanner extends Control:
 		flames = flames.filter(func(f): return f.life > 0)
 		queue_redraw()
 	func rainbow(i: int) -> Color:
-		return Color.from_hsv(fposmod(t*0.6+i*0.09,1.0),0.6,1.0)
+		return Color.from_hsv(fposmod(t*(0.6+minf(combo,30)*0.025)+i*0.13,1.0),0.78,1.0)
 	func _draw() -> void:
 		if shown <= 0.01: return
 		var c = Vector2(size.x*0.5,size.y*0.42)
@@ -291,6 +291,14 @@ class ComboBanner extends Control:
 		var skew = -0.12*punch
 		var shake = Vector2(sin(t*70)*punch*(2+tier*2),cos(t*63)*punch*(2+tier*2))
 		var f = UIKit.bold()
+		if combo >= 7:
+			var pulse = 0.12+0.08*sin(t*(3.0+tier))
+			draw_circle(c,72+tier*14,Color(rainbow(0),pulse*shown))
+			for i in range(8+tier*3):
+				var angle = TAU*i/(8+tier*3)+t*(0.3+tier*0.12)
+				var radius = 85+tier*15+sin(t*5+i)*8
+				var point = c+Vector2(cos(angle),sin(angle)*0.5)*radius
+				draw_colored_polygon(UIKit.star_points(point,3+tier,1.5,4),Color(rainbow(i),shown*0.8))
 		# Speed lines radiate on big hits.
 		if tier >= 1 and punch > 0.05:
 			for i in range(14+tier*4):

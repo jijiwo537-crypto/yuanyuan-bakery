@@ -126,6 +126,11 @@ func grade(g: int) -> void:
 	if perfect: perfects += 1
 	verdict = GRADES[g]
 	verdict_grade = g
+	if g >= 3 and is_instance_valid(get_parent()):
+		var accent = Color.from_hsv(randf(),0.78,1.0)
+		var shine = PopText.spawn(get_parent(),global_position+size*0.5,verdict,58 if g == 4 else 48,"gold" if g == 4 else "pink",null,0.0,1.1)
+		shine.rainbow = true
+		shine.glow_color = accent
 	verdict_good = g >= 3
 	verdict_t = 1.0
 	UIKit.punch(self,0.03+0.012*g,0.3)

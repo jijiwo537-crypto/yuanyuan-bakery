@@ -184,6 +184,8 @@ func _process(delta: float) -> void:
 			node.modulate.a = a
 		var m: ShaderMaterial = g.labels.back().material
 		m.set_shader_parameter("flash",impact*0.9+g.pop*0.6)
+		m.set_shader_parameter("rainbow_amount",0.82 if rainbow else 0.0)
+		m.set_shader_parameter("rainbow_phase",t*0.42)
 		m.set_shader_parameter("sweep",sweep_x)
 		if k >= 1.0 and not g.has("landed"):
 			g.landed = true

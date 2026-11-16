@@ -131,7 +131,7 @@ func fit_playfield() -> void:
 	# Keep the corner HUD inside the device's safe area (notch / Dynamic Island
 	# side and the rounded corners), measured in canvas units.
 	var inset = safe_insets(extent)
-	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x+14,112)
+	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x,112)
 	if is_instance_valid(ceremony): ceremony.bleed = game_margin+Vector2(OVERSCAN,OVERSCAN)+Vector2(8,8)
 	for node in hud_left:
 		if not node.has_meta("base_x"): node.set_meta("base_x",node.position.x)
@@ -1441,7 +1441,7 @@ func _process(delta: float) -> void:
 	if job_visible and not job_box.visible: UIKit.pop_in(job_box,0.0,0.5)
 	job_box.visible = job_visible
 	job_box.position = world_to_ui(Vector3(3.1,2.2,-1.0))-Vector2(152,72)
-	combo_banner.set_combo(int(state.data.combo),float(state.data.combo_remaining),state.combo_window())
+	combo_banner.set_combo(int(state.data.combo) if day_running else 0,float(state.data.combo_remaining) if day_running else 0.0,state.combo_window())
 	place_pins()
 	place_clean_badges()
 	place_shop_badges()
@@ -1576,6 +1576,7 @@ func start_day() -> void:
 
 func end_day() -> void:
 	day_running = false
+	combo_banner.set_combo(0,0.0)
 	day_clock.running = false
 	day_clock.left = 0
 	state.patience_rate = 1.0/1.8

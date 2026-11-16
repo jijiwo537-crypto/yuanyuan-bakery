@@ -153,6 +153,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	for s in sparks:
 		var k = s.life/s.max
+		if k <= 0.02: continue
 		draw_colored_polygon(UIKit.star_points(s.p,s.s*k,s.s*0.22*k,4,t*3.0),Color(1,0.97,0.8,k))
 
 ## Soft radial darkening towards the screen edges.
