@@ -105,8 +105,6 @@ var nav_size = Vector2i.ZERO
 const GLASS_LAYER = 2
 const ENTRANCE = Vector3(-6.55,0.12,3.75)
 const OUTSIDE = Vector3(-7.7,0.12,3.75)
-var door_owner: GuestActor
-var door_queue: Array[GuestActor] = []
 signal guest_arrived(slot: int)
 ## When the next guest may come through the door, on the world clock `t`
 ## (game time, so it follows pauses and time scale like everything else).
@@ -114,34 +112,52 @@ var next_arrival_time := 0.0
 var arrival_timer_armed := false
 const ARRIVAL_GAP := 1.75
 
+## The doorway lane, from just outside the door to a step inside the shop.
+## Guests spawn outside it and leave past it, so the lane is the only place
+## arrivals and departures can meet.
 func in_door_passage(pos: Vector3) -> bool:
-	return pos.x > -8.25 and pos.x < -5.05 and absf(pos.z-ENTRANCE.z) < 0.9
+	return pos.x > -7.95 and pos.x < -5.55 and absf(pos.z-ENTRANCE.z) < 0.9
 
-## The doorway is one lane. Departures waiting at its inner end take priority,
-## so an arrival never traps them against the door.
+
+
+## The doorway is one lane wide. Several guests may use it at once as long as
+## they all go the same way, one after another; people going the other way
+## wait until it is clear. Departures go first, so an arrival never traps
+## someone leaving against the door. (Before, arrivals and departures met in
+## the lane, pushed each other to a standstill and stayed there.)
+var door_users: Array = []
+var door_way = ""
+var door_waiting_exit = 0.0
+
 func reserve_door(actor: GuestActor) -> bool:
-	if not is_instance_valid(door_owner): door_owner = null
-	if door_owner == actor: return true
-	if not door_queue.has(actor):
-		if actor.state == "exit":
-			var index = 0
-			while index < door_queue.size() and is_instance_valid(door_queue[index]) and door_queue[index].state == "exit": index += 1
-			door_queue.insert(index,actor)
-		else: door_queue.append(actor)
-	if door_owner != null: return false
-	for person in customer_root.get_children():
-		if person == actor or not person is GuestActor or person.state != "exit": continue
-		if person.position.x < -5.2 and person.position.x > -6.1 and absf(person.position.z-ENTRANCE.z) < 0.9 and actor.state == "enter": return false
-	while not door_queue.is_empty() and not is_instance_valid(door_queue[0]): door_queue.pop_front()
-	if door_queue.is_empty() or door_queue[0] != actor: return false
-	door_queue.pop_front()
-	door_owner = actor
+	door_users = door_users.filter(func(u): return is_instance_valid(u) and not u.is_queued_for_deletion())
+	if door_users.has(actor): return true
+	if actor.state == "exit": door_waiting_exit = t
+	if door_users.is_empty():
+		# Arrivals hold back while someone has just been waiting to leave.
+		if actor.state == "enter" and t-door_waiting_exit < 0.3: return false
+		door_way = actor.state
+	elif door_way != actor.state or door_users.size() >= 3: return false
+	else:
+		# Keep a body's length behind the last one in.
+		var last: GuestActor = door_users.back()
+		if last.position.distance_to(actor.position) < 0.85: return false
+		if actor.state == "enter" and t-door_waiting_exit < 0.3: return false
+	door_users.append(actor)
+	actor.set_meta("door_since",t)
 	return true
 
 func release_door(actor: GuestActor) -> void:
-	if door_owner == actor: door_owner = null
-	door_queue.erase(actor)
+	door_users.erase(actor)
 
+func holds_door(actor: Node) -> bool:
+	return door_users.has(actor)
+
+## Safety net: someone holding the lane far longer than a crossing takes
+## lets it go.
+func check_door() -> void:
+	for u in door_users.duplicate():
+		if not is_instance_valid(u) or t-float(u.get_meta("door_since",t)) > 8.0: door_users.erase(u)
 
 func play_animation(clip: String) -> void:
 	if not is_instance_valid(animator) or current_animation == clip: return
@@ -1641,6 +1657,7 @@ func _process(delta: float) -> void:
 	var movement = 0.0 if reduced_motion else 1.0
 	step_manager(delta)
 	helper.position.y = 0.1+sin(t*3)*0.03*movement
+	check_door()
 	step_guests(delta)
 	for i in range(steam.size()):
 		steam[i].visible = is_baking
@@ -1809,7 +1826,8 @@ func crowd_bodies() -> Array:
 	if is_instance_valid(customer_root):
 		for child in customer_root.get_children():
 			if not child is GuestActor or not child.visible or child.is_queued_for_deletion() or child.delay > 0.0: continue
-			if child.state in ["enter","exit","wait"]: out.append([child,0.28,0.8])
+			# Whoever holds the doorway goes through; people waiting give way.
+			if child.state in ["enter","exit","wait"]: out.append([child,0.28,0.15 if holds_door(child) else (1.0 if child.door_waiting else 0.8)])
 			elif child.state in ["pull","hop_on","hop_off","tuck","untuck","exit_chair"]: out.append([child,0.26,0.0])
 	return out
 

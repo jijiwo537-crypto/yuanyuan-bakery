@@ -197,6 +197,11 @@ func _process(delta: float) -> void:
 	happy = maxf(0,happy-delta*1.2)
 	if delay > 0:
 		delay -= delta
+		# An arrival waits out of sight until the doorway is free.
+		if delay <= 0.0 and state == "enter" and not stroll and is_instance_valid(world) and not world.reserve_door(self):
+			delay = 0.05
+			visible = false
+			return
 		visible = delay < 0.6 or state != "enter"
 		return
 	visible = true
@@ -392,6 +397,20 @@ func walk(delta: float) -> void:
 	var step = speed*hurry*delta
 	var heading = dir.normalized()
 	var next = position+heading*minf(step,dir.length())
+	# The doorway is one lane: step into it only while holding it, and let
+	# it go once through. Departures get it first (World.reserve_door).
+	if not stroll:
+		var inside = world.in_door_passage(position)
+		if world.in_door_passage(next) and not inside and not world.holds_door(self):
+			if not world.reserve_door(self):
+				door_waiting = true
+				moving_amount = move_toward(moving_amount,0,delta*5)
+				set_legs(phase,0.0)
+				pose_idle(delta,1.0)
+				return
+		elif world.holds_door(self) and not inside and not world.in_door_passage(next):
+			world.release_door(self)
+	door_waiting = false
 	if state == "exit" or world.guest_walkable(next) or not world.guest_walkable(position):
 		position = next
 		blocked_duration = 0.0

@@ -16,7 +16,7 @@ window/size/window_height_override=675
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
-window/ios/allow_high_refresh_rate=false
+window/ios/allow_high_refresh_rate=true
 
 [rendering]
 renderer/rendering_method="mobile"

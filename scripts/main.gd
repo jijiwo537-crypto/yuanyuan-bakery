@@ -90,6 +90,10 @@ func _ready() -> void:
 		state.data.tutorial = true
 		state.data.guests = [0,1,2]
 	else: state.load_game()
+	# Saves from before real 120 Hz support move to the top rate once.
+	if not state.data.has("fps_v2"):
+		state.data.fps = 120
+		state.data.fps_v2 = true
 	apply_fps()
 	feedback = BakeryFeedback.new()
 	add_child(feedback)
@@ -1263,11 +1267,12 @@ func show_settings() -> void:
 		row.add_child(toggle)
 	var fps_row = card(p,Rect2(30,352,490,68))
 	label(fps_row,"畫面幀數",Rect2(22,10,160,48),21,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-	var current = 30 if int(state.data.get("fps",60)) == 30 else 60
-	for j in range(2):
-		var v = [30,60][j]
+	var choices = [30,60,120] if top_fps() >= 120 else [30,60]
+	var current = clampi(int(state.data.get("fps",120)),30,top_fps())
+	for j in range(choices.size()):
+		var v = choices[j]
 		var chosen = v == current
-		button(fps_row,"%d" % v,Rect2(244+j*120,12,104,44),func(): set_fps(v),"strawberry" if chosen else "sky",20,not chosen)
+		button(fps_row,"%d" % v,Rect2(196+j*96,12,86,44) if choices.size() == 3 else Rect2(244+j*120,12,104,44),func(): set_fps(v),"strawberry" if chosen else "sky",20,not chosen)
 	button(p,"匯入造型檔",Rect2(30,436,236,52),import_appearance,"sky",19)
 	button(p,"貼上造型碼",Rect2(284,436,236,52),paste_appearance,"sky",19)
 	# Reward word colours from the lettering studio (studio/lettering.html).
@@ -1275,14 +1280,16 @@ func show_settings() -> void:
 	button(p,"還原文字配色",Rect2(284,500,236,52),reset_lettering,"paper",19)
 	label(p,"v0.2  ·  3D 橫式經營遊戲\n客人圖鑑：飯糰（長尾山雀）、萊得（青蛙）。\n員工離線收益每分鐘 12 金幣起，上限 8 小時。",Rect2(36,564,480,100),15,MUTED)
 
-## The screen paces the game. On iPhone the display link runs at a steady
-## 60 Hz (project setting display/window/ios/allow_high_refresh_rate is off),
-## and at 60 the engine adds no timer of its own: a software cap on top of a
-## faster display link let frames land 2 or 3 refreshes apart, which reads
-## as stutter. 30 is kept for saving battery.
+## The screen paces the game. On iPhone the display link runs at the
+## screen's own rate (120 Hz on ProMotion models, project setting
+## display/window/ios/allow_high_refresh_rate); at the top setting the engine
+## adds no timer of its own and every refresh gets a new frame.
+func top_fps() -> int:
+	return 120 if DisplayServer.screen_get_refresh_rate() > 100.0 else 60
+
 func apply_fps() -> void:
-	var fps = 30 if int(state.data.get("fps",60)) == 30 else 60
-	Engine.max_fps = 30 if fps == 30 else 0
+	var fps = clampi(int(state.data.get("fps",120)),30,top_fps())
+	Engine.max_fps = 0 if fps >= top_fps() else fps
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 
 func set_fps(v: int) -> void:
@@ -1424,8 +1431,11 @@ func toast(text: String) -> void:
 	toast_box.show_text(text)
 	feedback.sound("toast")
 
+var booked_seen: Array = []
 func _process(delta: float) -> void:
-	var freeze_backdrop = modal.visible or minigame.visible
+	# Only full-screen sheets hold the shop still; while baking, the day,
+	# the guests and their patience keep going.
+	var freeze_backdrop = modal.visible
 	var update_mode = SubViewport.UPDATE_DISABLED if freeze_backdrop else SubViewport.UPDATE_ALWAYS
 	if viewport.render_target_update_mode != update_mode: viewport.render_target_update_mode = update_mode
 	if not is_instance_valid(world): return
@@ -1458,6 +1468,11 @@ func _process(delta: float) -> void:
 			var person = world.people[i]
 			if not is_instance_valid(person) or not person.get_meta("seated",false): state.data.patience[i] = 100.0
 		var expired = state.tick_service(delta)
+		# A seat booked again by the refill (every two seconds) must reach the
+		# room even when nothing else refreshes it, or the guest never comes.
+		if state.data.guests != booked_seen:
+			booked_seen = state.data.guests.duplicate()
+			world.sync(state)
 		if not expired.is_empty():
 			day_stats.missed = int(day_stats.get("missed",0))+expired.size()
 			if expired.has(pending_slot): pending_slot = -1; waiting_for_bake = false
