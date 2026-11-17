@@ -1,5 +1,5 @@
 """Export the game, build its signed Xcode target, install, and launch on a paired iPhone."""
-import argparse, os, shutil, subprocess, plistlib, json, sys, tempfile
+import argparse, os, shutil, subprocess, plistlib, json, sys, tempfile, time
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
@@ -52,5 +52,16 @@ if not args.existing_export:
     path.write_bytes(plistlib.dumps(plist,sort_keys=False))
 derived=root/'builds/DeviceBuild'
 run('xcodebuild','-project',out/'YuanYuan.xcodeproj','-scheme','YuanYuan','-configuration','Debug','-sdk','iphoneos','-destination','generic/platform=iOS','-derivedDataPath',derived,'-allowProvisioningUpdates',*(['DEVELOPMENT_TEAM='+args.team] if args.team else []),'build')
-run('xcrun','devicectl','device','install','app','--device',args.device,derived/'Build/Products/Debug-iphoneos/YuanYuan.app')
-if not args.install_only: run('xcrun','devicectl','device','process','launch','--terminate-existing','--device',args.device,'org.abai.yuanyuan')
+# Installing needs a trusted, awake connection to the phone. A locked or
+# sleeping phone, or one only reachable over Wi-Fi, fails with CoreDevice
+# error 4016; wait for the player to unlock it and try again.
+def on_device(*cmd):
+    for attempt in range(6):
+        if subprocess.run([str(x) for x in cmd],cwd=root).returncode == 0: return
+        if attempt == 0:
+            print('\n⚠️  連不上 iPhone。請：用傳輸線接上 Mac、解鎖手機並停在主畫面；')
+            print('   如果手機跳出「要信任這部電腦嗎？」請按「信任」。每 10 秒會自動再試一次…\n')
+        time.sleep(10)
+    sys.exit('還是連不上 iPhone。請拔掉傳輸線重插、解鎖手機後，再雙擊一次更新（這次會很快，不用重新建置）。')
+on_device('xcrun','devicectl','device','install','app','--device',args.device,derived/'Build/Products/Debug-iphoneos/YuanYuan.app')
+if not args.install_only: on_device('xcrun','devicectl','device','process','launch','--terminate-existing','--device',args.device,'org.abai.yuanyuan')
