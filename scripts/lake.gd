@@ -96,6 +96,7 @@ func build(w: BakeryWorld) -> void:
 	for x in [-0.7,0.7]:
 		world.box(bench,Vector3(x,0.24,0.05),Vector3(0.07,0.48,0.5),"3b4a44")
 		world.box(bench,Vector3(x,0.62,0.27),Vector3(0.07,0.36,0.05),"3b4a44")
+	world.batch_static_meshes(self)
 	# Two ducks paddling slow circles.
 	for i in range(2):
 		var duck = Node3D.new()

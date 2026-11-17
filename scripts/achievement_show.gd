@@ -92,6 +92,7 @@ func _draw() -> void:
 		var rk = clampf((t-0.5)/0.4,0,1)*(1.0-leave)
 		var rad = 330.0*ShopCeremony.out_cubic(rk)
 		for i in range(18):
+			if rad < 1.0: break
 			var a0 = t*0.5+TAU*i/18.0
 			var a1 = a0+TAU/36.0
 			var col = Color(main.lightened(0.3),0.33*rk)
@@ -121,7 +122,7 @@ func _draw() -> void:
 	draw_medal(pos,Vector2(maxf(0.08,sx)*(2.0-squash),squash)*scale_k,cols,sin(t*2.0)*0.05*(1.0-leave))
 	for s in sparks:
 		var k = s.life/s.max
-		if k <= 0.02: continue
+		if s.s*k < 1.0: continue
 		draw_colored_polygon(UIKit.star_points(s.p,s.s*k,s.s*0.22*k,4,t*4.0),Color(1,0.96,0.75,k))
 	if leave > 0.6: return
 	var ta = 1.0-clampf(leave/0.6,0,1)

@@ -107,6 +107,10 @@ const ENTRANCE = Vector3(-6.55,0.12,3.75)
 const OUTSIDE = Vector3(-7.7,0.12,3.75)
 var door_owner: GuestActor
 var door_queue: Array[GuestActor] = []
+signal guest_arrived(slot: int)
+var next_arrival_msec := 0
+var arrival_timer_armed := false
+const ARRIVAL_GAP_MSEC := 1750
 
 func in_door_passage(pos: Vector3) -> bool:
 	return pos.x > -8.25 and pos.x < -5.05 and absf(pos.z-ENTRANCE.z) < 0.9
@@ -505,6 +509,46 @@ func ring(parent: Node3D, pos: Vector3, radius: float, color: String) -> MeshIns
 	m.ring_segments = 8
 	return part(parent,m,pos,color)
 
+## Merge stationary detail into small spatial chunks. The riverbank and lake
+## contain hundreds of tiny meshes; one submission per material and 4 m cell
+## is much cheaper than one submission for every pebble and dock plank.
+func batch_static_meshes(root_node: Node3D) -> void:
+	var batches := {}
+	var originals: Array[MeshInstance3D] = []
+	for node in root_node.find_children("*","MeshInstance3D",true,false):
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or mi.mesh.get_surface_count() != 1 or mi.get_child_count() > 0: continue
+		var ancestor: Node = mi
+		var animated = false
+		while ancestor != root_node:
+			if ancestor.has_meta("sway"):
+				animated = true
+				break
+			ancestor = ancestor.get_parent()
+		if animated: continue
+		var mat = mi.get_active_material(0)
+		if mat == null: continue
+		var pos = mi.global_position
+		var cell = Vector2i(floori(pos.x/4.0),floori(pos.z/4.0))
+		var key = "%s:%s:%s:%s:%s" % [mat.get_instance_id(),mi.mesh.get_class(),mi.cast_shadow,mi.layers,cell]
+		if not batches.has(key):
+			var tool = SurfaceTool.new()
+			tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+			batches[key] = {"tool":tool,"material":mat,"shadow":mi.cast_shadow,"layers":mi.layers}
+		var item: Dictionary = batches[key]
+		item.tool.append_from(mi.mesh,0,root_node.global_transform.affine_inverse()*mi.global_transform)
+		originals.append(mi)
+	for mi in originals:
+		mi.get_parent().remove_child(mi)
+		mi.free()
+	for item in batches.values():
+		var merged = MeshInstance3D.new()
+		merged.mesh = item.tool.commit()
+		merged.material_override = item.material
+		merged.cast_shadow = item.shadow
+		merged.layers = item.layers
+		root_node.add_child(merged)
+
 func hit(parent: Node3D, pos: Vector3, size: Vector3, kind: String, index: int = 0) -> void:
 	var body = StaticBody3D.new()
 	var collider = CollisionShape3D.new()
@@ -553,7 +597,7 @@ func _ready() -> void:
 	sun.directional_shadow_split_1 = 0.68
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 33
+	sun.directional_shadow_max_distance = 24
 	sun.shadow_bias = 0.06
 	add_child(sun)
 	var fill = DirectionalLight3D.new()
@@ -725,6 +769,8 @@ func close_shop() -> void:
 func open_shop() -> void:
 	closed = false
 	closing_in = INF
+	next_arrival_msec = 0
+	arrival_timer_armed = false
 	# Anything left on the tables overnight has been tidied away.
 	for chair in dirty_plates.duplicate(): clean_plate(chair.index)
 	last_guests = []
@@ -1170,23 +1216,38 @@ func character(kind: String, _color: String, _apron: bool = false) -> Node3D:
 	if not guest_scenes.has(kind): guest_scenes[kind] = load("res://assets/models/guest_"+kind+".glb")
 	return guest_scenes[kind].instantiate()
 
-## Draws every guest (with its striding shader) once under the floor, so the
-## GPU compiles their pipelines during loading instead of mid-service.
+## Render each guest in a small offscreen world during loading. Placing them
+## under the floor never compiled their visible shader variants, so the first
+## arrivals could stall several frames while the phone built those pipelines.
 func warm_up() -> void:
+	var warm_view = SubViewport.new()
+	warm_view.size = Vector2i(384,192)
+	warm_view.own_world_3d = true
+	warm_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(warm_view)
 	var holder = Node3D.new()
-	add_child(holder)
-	var x = -3.0
+	warm_view.add_child(holder)
+	var camera_warm = Camera3D.new()
+	holder.add_child(camera_warm)
+	camera_warm.position = Vector3(0,2.4,6.4)
+	camera_warm.look_at(Vector3(0,0.8,0))
+	camera_warm.current = true
+	var key_warm = DirectionalLight3D.new()
+	key_warm.rotation_degrees = Vector3(-35,-25,0)
+	key_warm.shadow_enabled = true
+	holder.add_child(key_warm)
+	var x = -2.4
 	for kind in guest_kinds():
 		var model = character(kind,"")
 		paint_model(model)
 		var actor = GuestActor.new()
 		actor.setup(self,model,kind)
-		actor.position = Vector3(x,-2.2,1.5)
+		actor.position = Vector3(x,0,0)
 		actor.set_process(false)
 		holder.add_child(actor)
-		x += 1.5
-	for i in 4: await get_tree().process_frame
-	holder.queue_free()
+		x += 1.2
+	for i in 6: await get_tree().process_frame
+	warm_view.queue_free()
 
 static var recipe_kinds: Array = []
 
@@ -1332,7 +1393,7 @@ func sync(state: BakeryState) -> void:
 	for pot in room_extra.get_children(): pot.visible = int(pot.get_meta("unlock",9)) <= int(state.data.expansion)
 	if int(state.data.expansion) > dining_level: build_dining(int(state.data.expansion),synced_once)
 	synced_once = true
-	if (last_guests != state.data.guests or seats_out_of_date(state)) and not closed:
+	if (last_guests != state.data.guests or seats_out_of_date(state)) and not closed and process_mode != Node.PROCESS_MODE_DISABLED:
 		var previous = last_guests.duplicate()
 		last_guests = state.data.guests.duplicate()
 		var created_this_frame = 0
@@ -1344,7 +1405,7 @@ func sync(state: BakeryState) -> void:
 			var same = i < previous.size() and int(previous[i]) == int(state.data.guests[i]) and i < people.size()
 			if same and here != null and (here.has_meta("served") or int(state.data.guests[i]) < 0): same = false
 			if same: continue
-			if created_this_frame >= 1 and int(state.data.guests[i]) >= 0:
+			if (created_this_frame >= 1 or Time.get_ticks_msec() < next_arrival_msec) and int(state.data.guests[i]) >= 0:
 				last_guests[i] = -2
 				pending_arrivals = true
 				continue
@@ -1354,6 +1415,7 @@ func sync(state: BakeryState) -> void:
 				else: people.append(null)
 				continue
 			created_this_frame += 1
+			next_arrival_msec = Time.get_ticks_msec()+ARRIVAL_GAP_MSEC
 			var who = state.catalog.characters[int(state.data.guests[i])%state.catalog.characters.size()]
 			var model = character(who.kind,who.color)
 			paint_model(model)
@@ -1364,17 +1426,21 @@ func sync(state: BakeryState) -> void:
 			person.footstep.connect(func(at): if is_instance_valid(fx): fx.footstep(at))
 			person.done_eating.connect(finished_eating)
 			customer_root.add_child(person)
+			guest_arrived.emit(i)
 			if i < people.size(): people[i] = person
 			else: people.append(person)
 			var chair = choose_chair(i)
 			var route = [OUTSIDE,ENTRANCE]
 			route.append_array(npc_route(ENTRANCE,chair.approach if not chair.is_empty() else Vector3(0,0.12,3)))
 			if not chair.is_empty(): route.append(chair.approach)
-			person.enter(route,chair,i*1.4 if previous.is_empty() else 0.7)
+			person.enter(route,chair,0.3)
 			hit(person,Vector3(0,0.8,0),Vector3(0.9,1.9,0.9),"guest",i)
-		if pending_arrivals:
-			get_tree().create_timer(0.12).timeout.connect(func():
-				if is_instance_valid(self) and not closed: sync(state_ref))
+		if pending_arrivals and not arrival_timer_armed:
+			arrival_timer_armed = true
+			var wait_seconds = maxf(0.05,float(next_arrival_msec-Time.get_ticks_msec())/1000.0)
+			get_tree().create_timer(wait_seconds).timeout.connect(func():
+				arrival_timer_armed = false
+				if is_instance_valid(self) and not closed and process_mode != Node.PROCESS_MODE_DISABLED: sync(state_ref))
 	var total_stock = state.stock_total()
 	if total_stock != last_stock:
 		last_stock = total_stock

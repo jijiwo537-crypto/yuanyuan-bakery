@@ -8,6 +8,7 @@ var level = 0.0
 var target = 0.0
 var candles: Array = []
 var t = 0.0
+var dark_state = false
 
 var shop: BakeryWorld
 
@@ -190,6 +191,15 @@ func _process(delta: float) -> void:
 	t += delta
 	# Lights warm up gradually rather than switching on.
 	level = move_toward(level,target,delta*0.25)
+	if level <= 0.001 and target <= 0.001:
+		if not dark_state:
+			update_lamps()
+			for c in candles:
+				c.light.visible = false
+				c.flame.visible = false
+			dark_state = true
+		return
+	dark_state = false
 	update_lamps()
 	for c in candles:
 		var flicker = 0.85+0.1*sin(t*9.0+c.seed)+0.05*sin(t*23.0+c.seed*3.0)

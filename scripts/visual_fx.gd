@@ -81,8 +81,8 @@ static func palette_for(color: Color) -> String:
 	if h > 0.3 and h <= 0.45: return "mint"
 	return "gold"
 
-func float_text(pos: Vector2, text: String, color: Color = Color("f8c85e"), size_px: int = 30) -> PopText:
-	var p = PopText.spawn(self,pos,text,maxi(40,int(size_px*1.25)),palette_for(color),null,0.0,1.5)
+func float_text(pos: Vector2, text: String, color: Color = Color("f8c85e"), size_px: int = 30, palette: String = "") -> PopText:
+	var p = PopText.spawn(self,pos,text,maxi(40,int(size_px*1.25)),palette if not palette.is_empty() else palette_for(color),null,0.0,1.5)
 	p.rise = 50.0
 	return p
 
@@ -90,7 +90,8 @@ func float_text(pos: Vector2, text: String, color: Color = Color("f8c85e"), size
 ## machine before locking, with the currency icon bouncing in after it.
 func number_pop(pos: Vector2, amount: int, color: Color, icon: String = "", size_px: int = 40, prefix: String = "+", suffix: String = "") -> PopText:
 	var tex = IconStudio.tex(icon) if icon != "" else null
-	var p = PopText.spawn(self,pos,"%s%d%s" % [prefix,amount,suffix],maxi(46,int(size_px*1.28)),palette_for(color),tex,0.0 if reduced_motion else 0.4,1.6)
+	var identity = "exp" if suffix.contains("EXP") else ("star" if icon.begins_with("star") else ("pink" if icon.begins_with("heart") else ("gold" if icon.begins_with("coin") else palette_for(color))))
+	var p = PopText.spawn(self,pos,"%s%d%s" % [prefix,amount,suffix],maxi(46,int(size_px*1.28)),identity,tex,0.0 if reduced_motion else 0.4,1.6)
 	p.rise = 60.0
 	return p
 

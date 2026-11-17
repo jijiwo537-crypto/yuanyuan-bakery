@@ -35,6 +35,7 @@ var splash: Array = []
 var shake = 0.0
 var ripples: Array = []
 var word: PopText
+var resolving = false
 var art := {}
 const ART = ["bowl_back","bowl_front","whisk","dial","cake","piping_bag","cup_back","cup_front","jug"]
 
@@ -53,6 +54,7 @@ func start(recipe_steps: Array, tool_levels: Dictionary, color: Color) -> void:
 	quality = 0
 	perfects = 0
 	done = false
+	resolving = false
 	begin_step()
 	visible = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -83,7 +85,7 @@ func _gui_input(event: InputEvent) -> void:
 	var press = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
 	if not press: return
 	accept_event()
-	if done or intro > 0.0:
+	if done or resolving or intro > 0.0:
 		return
 	if not event.pressed:
 		if not armed:
@@ -126,11 +128,11 @@ const GRADES = ["MISS","OK","GOOD","GREAT","PERFECT!"]
 ## Each grade keeps the game's flat ink lettering in its own colour and size;
 ## the better the grade, the bigger the word.
 const GRADE_LOOK = [
-	{"palette":"grey","size":40},
-	{"palette":"exp","size":44},
-	{"palette":"mint","size":50},
-	{"palette":"pink","size":58},
-	{"palette":"gold","size":68},
+	{"palette":"grey","size":44,"style":"candy"},
+	{"palette":"exp","size":48,"style":"candy"},
+	{"palette":"mint","size":54,"style":"candy"},
+	{"palette":"pink","size":64,"style":"candy"},
+	{"palette":"gold","size":84,"style":"prism"},
 ]
 const GRADE_COLORS = [Color("b9aa9b"),Color("58bdff"),Color("58dba6"),Color("ff729f"),Color("ffc23e")]
 var verdict_grade = 0
@@ -140,6 +142,8 @@ func resolve(perfect: bool, good: bool) -> void:
 	grade(4 if perfect else (2 if good else 0))
 
 func grade(g: int) -> void:
+	if resolving or done: return
+	resolving = true
 	var perfect = g == 4
 	quality += [0,1,1,2,3][g]
 	if perfect: perfects += 1
@@ -155,21 +159,22 @@ func grade(g: int) -> void:
 		elif g == 3: feedback.play("grade_great")
 		elif g >= 1: feedback.play("grade_good")
 		else: feedback.play("grade_miss")
-	step += 1
-	if step >= steps.size():
+	if step + 1 >= steps.size():
 		done = true
 		await get_tree().create_timer(0.55).timeout
 		visible = false
 		finished.emit(mini(9,quality),perfects)
 	else:
 		await get_tree().create_timer(0.45).timeout
+		step += 1
+		resolving = false
 		begin_step()
 
 ## The grade word pops up in the middle of the card, tilted like a stamp.
 func show_verdict(g: int) -> void:
 	if is_instance_valid(word): word.queue_free()
 	var look: Dictionary = GRADE_LOOK[g]
-	word = PopText.spawn(self,Vector2(size.x*0.5,size.y*0.42),GRADES[g],look.size,look.palette,null,0.0,0.7,"ink")
+	word = PopText.spawn(self,Vector2(size.x*0.5,size.y*0.42),GRADES[g],look.size,look.palette,null,0.0,0.7,look.style)
 	word.rotation = -0.08 if g > 0 else 0.05
 	word.rise = 26.0 if g > 0 else -10.0
 	word.stagger = 0.012
@@ -296,8 +301,8 @@ func draw_whisk() -> void:
 	tex("bowl_front",c-Vector2(110,75))
 	for s in splash:
 		var a = clampf(s.life*3.0,0,1)
-		draw_circle(s.p,s.s+1.8,Color(INK,a),true,-1,true)
-		draw_circle(s.p,s.s,Color(batter.lightened(0.2),a),true,-1,true)
+		draw_circle(s.p,5.8,Color(INK,a),true,-1,true)
+		draw_circle(s.p,4.0,Color(batter.lightened(0.2),a),true,-1,true)
 	# One pip per tap needed, and the time left as a thin line under them.
 	var pip_w = 26.0
 	var total = need*pip_w+(need-1)*6.0
@@ -310,6 +315,7 @@ func draw_whisk() -> void:
 		draw_style_box(UIKit.box(INK,8),pr.grow(2.5+bump))
 		draw_style_box(UIKit.box(Color("ff8fa8") if lit else CREAM_TRACK,6),pr.grow(bump))
 		if lit: draw_style_box(UIKit.box(Color(1,1,1,0.5),3),Rect2(pr.position+Vector2(4,2-bump),Vector2(pip_w-8,3.5)))
+	text(Vector2(size.x*0.5,y-19),"%d / %d" % [mini(taps,need),need],18,UIKit.TEXT,UIKit.CREAM,6)
 	var left = 1.0-clampf(st/3.4,0,1)
 	var bar = Rect2(Vector2(px0,y+20),Vector2(total,5))
 	draw_style_box(UIKit.box(Color(INK,0.14),3),bar)
@@ -378,7 +384,9 @@ func draw_pour() -> void:
 	tex("cup_back",o)
 	var level = minf(fill,1.0)
 	var drink = recipe_color.lerp(Color("fff3d6"),0.15)
-	if level > 0.01:
+	# At very low fill the top and bottom edges cross, so the polygon is
+	# degenerate and Godot's triangulator rejects it.
+	if level > 0.08:
 		var y_bottom = 166.0
 		var y_top = lerpf(y_bottom,44.0,level)
 		var xl = func(y): return 24.0+(y-30.0)*12.0/128.0+4.0

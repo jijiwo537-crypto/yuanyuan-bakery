@@ -100,7 +100,7 @@ func _process(delta: float) -> void:
 					add_confetti(CENTER+Vector2(cos(a),sin(a))*120,Vector2(cos(a),sin(a)-0.5)*rng.randf_range(500,950))
 	if once("word",(land+0.12) if motion else 0.0):
 		beat.emit("title")
-		word = PopText.spawn(self,Vector2(800,555),title,118 if mode == "open" else 104,"pink" if mode == "open" else "night",null,0.0,length-land-0.15)
+		word = PopText.spawn(self,Vector2(800,555),title,118 if mode == "open" else 104,"pink" if mode == "open" else "night",null,0.0,length-land-0.15,"ceremony")
 		word.stagger = 0.075 if mode == "open" else 0.13
 		word.rise = 0.0
 		word.wave = 1.4 if mode == "open" else 0.8

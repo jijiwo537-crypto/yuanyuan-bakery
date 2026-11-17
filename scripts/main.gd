@@ -83,7 +83,7 @@ var action_label: Label
 var prize_camera: Camera3D
 
 func _ready() -> void:
-	var measuring = OS.is_debug_build() and FileAccess.file_exists("user://measure_next_launch")
+	var measuring = FileAccess.file_exists("user://measure_next_launch")
 	if measuring:
 		DirAccess.remove_absolute("user://measure_next_launch")
 		state.save_path = "user://device_measure_only.json"
@@ -106,7 +106,8 @@ func _ready() -> void:
 	var digits = "+-0123456789"
 	PopText.prewarm(ui,[[digits+" EXP",48],[digits,58],[digits+"好感度 Lv.UPGRADE!",48],["LEVEL UP!",58],
 		["完美出爐！",70],["好吃！完成！",58],["下一份！小圓圓送餐中吃完還想再點！",40],
-		["MISSOK",40],["OK",48],["GOOD",48],["GREAT",58],["PERFECT!",70]])
+		["MISSOK",44],["OK",48],["GOOD",54],["GREAT",64],["PERFECT!",84],
+		["開店囉!打烊囉",118,"ceremony"]])
 	world.refresh_upgrade_props(state)
 	get_viewport().size_changed.connect(fit_playfield)
 	refresh()
@@ -123,11 +124,13 @@ const OVERSCAN = 6.0
 ## Largest 3D picture (an iPad Pro would otherwise render 5.6 million pixels).
 const MAX_RENDER_PIXELS = 4000000.0
 ## Fractions of native resolution, stepped down only under sustained load.
-const QUALITY_STEPS = [1.0,0.88,0.78,0.68]
+const QUALITY_STEPS = [1.0,0.88,0.78,0.72]
 var quality_step = 0
 var quality_time = 0.0
 var quality_frames = 0
-var quality_rest = 8.0
+var quality_rest = 2.0
+var slow_samples = 0
+var steady_samples = 0
 
 ## Keeps the frame rate first: if two seconds in a row average under 90% of
 ## the target, the 3D resolution drops one step. Single long frames (loading,
@@ -137,20 +140,29 @@ func watch_frame_rate(delta: float) -> void:
 		quality_rest -= delta
 		quality_time = 0.0
 		quality_frames = 0
+		slow_samples = 0
 		return
 	if delta > 0.1: return
 	quality_time += delta
 	quality_frames += 1
-	if quality_time < 2.0: return
+	if quality_time < 1.0: return
 	var fps = quality_frames/quality_time
 	quality_time = 0.0
 	quality_frames = 0
 	var target = float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
 	var refresh = DisplayServer.screen_get_refresh_rate()
 	if refresh > 1.0: target = minf(target,refresh)
-	if fps < target*0.9 and quality_step < QUALITY_STEPS.size()-1:
+	slow_samples = slow_samples+1 if fps < target*0.95 else 0
+	steady_samples = steady_samples+1 if fps >= target*0.985 else 0
+	if slow_samples >= 2 and quality_step < QUALITY_STEPS.size()-1:
 		quality_step += 1
-		quality_rest = 5.0
+		quality_rest = 1.5
+		steady_samples = 0
+		fit_playfield()
+	elif steady_samples >= 10 and quality_step > 0:
+		quality_step -= 1
+		quality_rest = 4.0
+		steady_samples = 0
 		fit_playfield()
 
 func fit_playfield() -> void:
@@ -165,9 +177,18 @@ func fit_playfield() -> void:
 	var canvas = extent+Vector2(OVERSCAN,OVERSCAN)*2
 	var native = maxf(1.0,float(DisplayServer.window_get_size().y)/extent.y)
 	native = minf(native,sqrt(MAX_RENDER_PIXELS/(canvas.x*canvas.y)))
-	render_scale = maxf(0.75,native*QUALITY_STEPS[quality_step])
+	render_scale = maxf(0.72,native*QUALITY_STEPS[quality_step])
 	var pixels = Vector2i((canvas*render_scale).round())
 	if viewport.size != pixels: viewport.size = pixels
+	if OS.get_name() == "iOS" and is_instance_valid(world) and is_instance_valid(world.sun):
+		# Under sustained load, render one soft shadow cascade and keep the
+		# hand-painted colour grade. This removes an entire geometry pass while
+		# retaining the sunlight and contact shadows in the restaurant.
+		world.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if quality_step >= 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		world.sun.directional_shadow_max_distance = 20.0 if quality_step >= 1 else 24.0
+		world.sun.shadow_enabled = quality_step < 3
+		if is_instance_valid(world.atmosphere): world.atmosphere.set_shader_parameter("sunlight_enabled",quality_step < 3)
+		world.env.glow_enabled = quality_step == 0
 	scene_rect.position = -game_margin-Vector2(OVERSCAN,OVERSCAN)
 	scene_rect.size = extent+Vector2(OVERSCAN,OVERSCAN)*2
 	# Keep the corner HUD inside the device's safe area (notch / Dynamic Island
@@ -310,7 +331,10 @@ func build_ui() -> void:
 	viewport.size = Vector2i(1600,900)
 	viewport.own_world_3d = true
 	viewport.msaa_3d = Viewport.MSAA_2X if OS.get_name()=="iOS" else Viewport.MSAA_4X
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if OS.get_name()=="iOS" else Viewport.SCREEN_SPACE_AA_DISABLED
 	world = BakeryWorld.new()
+	world.guest_arrived.connect(func(_slot: int):
+		if day_running: day_stats.arrived = int(day_stats.get("arrived",0))+1)
 	viewport.add_child(world)
 	add_child(viewport)
 	scene_rect = TextureRect.new()
@@ -612,7 +636,7 @@ func request_order(slot: int) -> void:
 	for m in world.minis:
 		if int(m.job.get("slot",-1)) == slot:
 			if m.job.get("stage","") == "to_guest":
-				fx.float_text(pin_at,"小圓圓送餐中",Color("ffd9e4"),24)
+				fx.float_text(pin_at,"小圓圓送餐中",Color("9adfdf"),24,"busy")
 				return
 			release_claim(m)
 	if slot < pins.size():
@@ -662,18 +686,17 @@ func manager_arrived(action: String, index: int) -> void:
 				world.walk_to(guest_access(index),"deliver",index)
 				action_label.text = "端好囉，送去給客人！"
 			else:
-				# Made to order: it has to happen at this recipe's own station.
-				var spot: Dictionary = BakeryWorld.STATIONS[state.station(recipe_index)]
-				if world.manager.position.distance_to(spot.stand) > 0.9:
-					world.walk_to(spot.stand,"prepare",index)
-					action_label.text = "到%s製作%s" % [spot.label,state.recipe(recipe_index).short]
-				else: start_minigame(recipe_index,index)
+				# The navigation route ends at the nearest reachable station access.
+				# Rechecking against the raw stand marker can loop forever when that
+				# marker sits inside the counter's collision footprint.
+				start_minigame(recipe_index,index)
 		"deliver":
 			var before_coins = int(state.data.coins)
 			var before_stars = int(state.data.stars)
 			var before_xp = int(state.data.xp)
 			var before_level = state.level()
 			var guest: Node3D = world.people[index] if index < world.people.size() else null
+			if not is_instance_valid(guest): guest = null
 			var dish = int(state.data.orders[index])
 			var guest_kind = int(state.data.guests[index])
 			var result = state.deliver(index)
@@ -857,6 +880,7 @@ func new_sheet(title: String, subtitle: String, height: float = 740, width: floa
 	for child in modal.get_children(): modal.remove_child(child); child.queue_free()
 	if is_instance_valid(conversation): conversation.queue_free()
 	modal.visible = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var shade = ColorRect.new()
 	shade.color = Color(0.14,0.07,0.04,0.38)
 	shade.position = -game_margin
@@ -1437,10 +1461,17 @@ func toast(text: String) -> void:
 	feedback.sound("toast")
 
 func _process(delta: float) -> void:
-	watch_frame_rate(delta)
+	var freeze_backdrop = modal.visible or minigame.visible
+	var update_mode = SubViewport.UPDATE_DISABLED if freeze_backdrop else SubViewport.UPDATE_ALWAYS
+	if viewport.render_target_update_mode != update_mode: viewport.render_target_update_mode = update_mode
+	if not freeze_backdrop: watch_frame_rate(delta)
 	if not is_instance_valid(world): return
+	var world_mode = Node.PROCESS_MODE_DISABLED if freeze_backdrop else Node.PROCESS_MODE_INHERIT
+	if world.process_mode != world_mode:
+		world.process_mode = world_mode
+		if world_mode == Node.PROCESS_MODE_INHERIT: world.sync(state)
 	boost_cooldown = maxf(0,boost_cooldown-delta)
-	if day_running:
+	if day_running and not freeze_backdrop:
 		day_time += delta
 		world.outdoor.set_daytime(day_time/day_length)
 		day_clock.left = maxf(0,day_length-day_time)
@@ -1458,13 +1489,14 @@ func _process(delta: float) -> void:
 			next_day_button.text = "開始第 %d 天" % int(state.data.day)
 			next_day_button.breathe = state.data.motion
 			UIKit.pop_in(next_day_button,0.0,0.4)
-	if day_running and not modal.visible and world.closing_in > 36.0:
+	if day_running and not freeze_backdrop and world.closing_in > 36.0:
 		# Patience only runs once the guest has sat down.
 		for i in range(mini(world.people.size(),state.data.patience.size())):
 			var person = world.people[i]
 			if not is_instance_valid(person) or not person.get_meta("seated",false): state.data.patience[i] = 100.0
 		var expired = state.tick_service(delta)
 		if not expired.is_empty():
+			day_stats.missed = int(day_stats.get("missed",0))+expired.size()
 			if expired.has(pending_slot): pending_slot = -1; waiting_for_bake = false
 			toast("客人先離開了，下一位也要好好款待。")
 			refresh()
@@ -1611,7 +1643,7 @@ func start_day() -> void:
 	day_running = true
 	closing_announced = false
 	day_time = 0.0
-	day_stats = {"earned":0,"served":0,"tips":0,"best":0,"perfect":0,"hearts":0}
+	day_stats = {"earned":0,"served":0,"arrived":0,"missed":0,"tips":0,"best":0,"perfect":0,"hearts":0}
 	goal_bar.reset(state.day_goals(day_length))
 	day_clock.running = true
 	state.patience_rate = 100.0/38.0
@@ -1635,9 +1667,7 @@ func end_day() -> void:
 	state.data.cargo = []
 	pending_slot = -1
 	world.close_shop()
-	var stars = 0
-	for g in state.day_goals(day_length):
-		if int(day_stats.get("earned",0)) >= g: stars += 1
+	var stars = state.review_stars(int(day_stats.get("earned",0)),int(day_stats.get("arrived",0)),int(day_stats.get("served",0)),int(day_stats.get("missed",0)),day_length)
 	day_stats.stars = stars
 	if stars == 3: state.data.three_stars = int(state.data.get("three_stars",0))+1
 	check_achievements()

@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_disabled, shadows_disabled;
-uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_linear;
 uniform bool sunlight_enabled = true;
 uniform float moving = 1.0;
 uniform float stroke_pixels = 1.24;
@@ -55,9 +55,9 @@ void fragment(){
         vec2 clip_b=(vec2(1.53,3.09)-eye.xz)/(ray.xz+vec2(.000001));
         near_t=max(near_t,max(min(clip_a.x,clip_b.x),min(clip_a.y,clip_b.y)));
         far_t=min(far_t,min(max(clip_a.x,clip_b.x),max(clip_a.y,clip_b.y)));
-        float step_size=max(0.,far_t-near_t)/6.;
+        float step_size=max(0.,far_t-near_t)/3.;
         float clock=TIME*moving;
-        if(step_size>.0) for(int i=0;i<6;i++){
+        if(step_size>.0) for(int i=0;i<3;i++){
             vec3 p=eye+ray*(near_t+(float(i)+.5)*step_size);
             haze+=window_light(p,clock)*step_size*.086;
         }

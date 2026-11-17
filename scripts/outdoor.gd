@@ -19,6 +19,7 @@ var daytime = 0.3
 var weather = "sunny"
 var weather_amount = 0.0
 var t = 0.0
+var light_tick = 0.0
 var reduced = false
 var lanes: Array = []
 var overlay: ColorRect
@@ -492,7 +493,10 @@ func apply_light(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	t += delta
-	apply_light(delta)
+	light_tick += delta
+	if light_tick >= 0.1:
+		apply_light(light_tick)
+		light_tick = 0.0
 	if not reduced: spawn_ambient(delta)
 	step_drift(delta)
 	step_creatures(delta)
