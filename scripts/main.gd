@@ -296,6 +296,7 @@ func build_ui() -> void:
 	viewport.msaa_3d = Viewport.MSAA_2X if OS.get_name()=="iOS" else Viewport.MSAA_4X
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if OS.get_name()=="iOS" else Viewport.SCREEN_SPACE_AA_DISABLED
 	world = BakeryWorld.new()
+	world.guest_arrived.connect(func(_slot: int): FrameMeter.note("客人進門"))
 	world.guest_arrived.connect(func(_slot: int):
 		if day_running: day_stats.arrived = int(day_stats.get("arrived",0))+1)
 	viewport.add_child(world)
@@ -422,6 +423,8 @@ func build_ui() -> void:
 	minigame.feedback = feedback
 	minigame.finished.connect(minigame_done)
 	minigame.step_result.connect(func(perfect): if perfect: fx.burst(minigame.position+minigame.size*0.5,GOLD,16))
+	# Above the order bubbles over the guests' heads (z 2).
+	minigame.z_index = 5
 	ui.add_child(minigame)
 	fx = BakeryFX.new()
 	fx.size = Vector2(1600,900)
@@ -704,6 +707,7 @@ func can_craft(index: int) -> bool:
 
 ## The manager is at the oven: play the recipe's tool steps by hand.
 func start_minigame(index: int, slot: int) -> void:
+	FrameMeter.note("開始製作")
 	if minigame.visible:
 		if slot >= 0 and not queued_orders.has(slot): queued_orders.append(slot)
 		return
@@ -720,6 +724,7 @@ func start_minigame(index: int, slot: int) -> void:
 	UIKit.pop_in(minigame,0.0,0.6)
 
 func minigame_done(quality: int, perfects: int) -> void:
+	FrameMeter.note("出爐")
 	world.is_cooking = false
 	var error = state.craft(cooking_recipe,quality)
 	if not error.is_empty(): world.set_station(""); toast(error); return
@@ -759,6 +764,7 @@ func minigame_done(quality: int, perfects: int) -> void:
 ## Serving a guest: dessert lands, guest beams, hearts and coins fly, and a
 ## combo lands like a hit in a fighting game.
 func served_fx(guest: Node3D, from: Vector2, result: Dictionary, gained: int) -> void:
+	FrameMeter.note("出餐獎勵")
 	feedback.play("serve")
 	fx.shockwave(from,GOLD,170,20)
 	fx.flash_glow(from,Color(1,0.85,0.5),200,0.45)
@@ -788,6 +794,7 @@ func served_fx(guest: Node3D, from: Vector2, result: Dictionary, gained: int) ->
 	check_achievements()
 
 func combo_hit(n: int, at: Vector2) -> void:
+	FrameMeter.note("連擊")
 	var tier = clampi(n/4,0,4)
 	combo_banner.hit(n)
 	feedback.combo(n)
@@ -835,6 +842,7 @@ func open_tab(index: int) -> void:
 		3: show_collection()
 
 func new_sheet(title: String, subtitle: String, height: float = 740, width: float = 550, centered: bool = false) -> Control:
+	FrameMeter.note("打開選單")
 	if reveal_view != null: reveal_view.queue_free(); reveal_view = null; reveal_item = null
 	for child in modal.get_children(): modal.remove_child(child); child.queue_free()
 	if is_instance_valid(conversation): conversation.queue_free()
@@ -1037,6 +1045,7 @@ func create_prize_view(parent: Node, rect: Rect2, item: Dictionary) -> void:
 	parent.add_child(image)
 
 func show_gacha() -> void:
+	FrameMeter.note("扭蛋畫面")
 	active_tab = "gacha"
 	# The covered restaurant is a still backdrop while the capsule stage runs.
 	# Avoid rendering two 3D worlds on every frame of this costly animation.
@@ -1076,6 +1085,7 @@ func show_gacha() -> void:
 	close.add_child(cross)
 
 func draw_prize() -> void:
+	FrameMeter.note("扭蛋抽獎")
 	if reveal_locked: return
 	if state.data.stars < 3: toast("甜星不足，完成訂單或領取每日禮物吧"); return
 	if active_tab != "gacha" or not is_instance_valid(gacha): show_gacha()
@@ -1448,6 +1458,7 @@ func scene_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN: world.zoom = minf(19.5,world.zoom+0.3)
 
 func toast(text: String) -> void:
+	FrameMeter.note("提示訊息")
 	toast_box.show_text(text)
 	feedback.sound("toast")
 
@@ -1628,6 +1639,7 @@ func show_day_start() -> void:
 	go.breathe = state.data.motion
 
 func start_day() -> void:
+	FrameMeter.note("開店")
 	close_sheet()
 	day_running = true
 	closing_announced = false
@@ -1645,6 +1657,7 @@ func start_day() -> void:
 	refresh()
 
 func end_day() -> void:
+	FrameMeter.note("打烊")
 	day_running = false
 	combo_banner.set_combo(0,0.0)
 	day_clock.running = false
@@ -1926,6 +1939,7 @@ func place_clean_badges() -> void:
 
 # ------------------------------------------------------------ after-hours shop
 func enter_shop() -> void:
+	FrameMeter.note("商店")
 	close_sheet()
 	active_tab = "shop"
 	world.set_shop_mode(true,state)
@@ -1979,6 +1993,7 @@ func place_shop_badges() -> void:
 		shop_badges[kind].visible = not modal.visible
 
 func shop_upgrade(kind: String) -> void:
+	FrameMeter.note("升級")
 	var cost = state.upgrade_cost(kind)
 	var error = state.upgrade(kind)
 	var badge: HUD.UpgradeBadge = shop_badges.get(kind)

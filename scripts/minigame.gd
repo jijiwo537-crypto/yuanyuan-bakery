@@ -154,6 +154,7 @@ func resolve(perfect: bool, good: bool) -> void:
 	grade(4 if perfect else (2 if good else 0))
 
 func grade(g: int) -> void:
+	FrameMeter.note("製作評分")
 	if resolving or done: return
 	resolving = true
 	var perfect = g == 4

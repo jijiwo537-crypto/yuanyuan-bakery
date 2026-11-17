@@ -53,7 +53,7 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	# A few milliseconds on menus; a sliver while the shop is busy.
-	var budget = 1500 if busy.is_valid() and busy.call() else 5000
+	var budget = 500 if busy.is_valid() and busy.call() else 4000
 	var start = Time.get_ticks_usec()
 	while not jobs.is_empty() and Time.get_ticks_usec()-start < budget:
 		var job: Array = jobs[0]

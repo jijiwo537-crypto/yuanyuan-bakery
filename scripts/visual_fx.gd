@@ -198,6 +198,7 @@ func xp_gain(from: Vector2, amount: int, level: int, k_from: float, k_to: float,
 					xp_bar.badge = 1.0})
 
 func level_up(level: int) -> void:
+	FrameMeter.note("升等")
 	level_banner = {"t":0.0,"level":level}
 	burst(Vector2(800,330),Color("f8c85e"),80)
 	shockwave(Vector2(800,330),Color("f8c85e"),420,30)
