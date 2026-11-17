@@ -3,9 +3,10 @@ extends Control
 ## Reward numbers and announcements ("+128", "+12 EXP", "完美出爐！") and the
 ## baking grades ("PERFECT!").
 ##
-## One look, the game's own: a flat colour inside a thick cocoa ink line, in
-## the bold face of the HUD, the same ink as the 3D shop. No gradient, no
-## glow, nothing behind the letters. A word lands big and snaps to size,
+## One look, the game's own: a colour inside a thick cocoa ink line, in the
+## bold face of the HUD, the same ink as the 3D shop. Each kind of word has
+## its own top-to-bottom gradient (Lettering, data/lettering.json); no glow,
+## nothing behind the letters. A word lands big and snaps to size,
 ## digits roll and lock left to right, then it drifts up and fades.
 ##
 ## Everything is one canvas item drawn in passes (outlines, then faces), so a
@@ -91,6 +92,8 @@ static func tier(size_px: int) -> int:
 		if absi(s-size_px) < absi(best-size_px): best = s
 	return best
 
+## `colors` is a word kind from data/lettering.json ("coin", "grade_perfect" …)
+## or, for older callers, a palette name.
 static func spawn(parent: Node, at: Vector2, label: String, size_px: int, colors: String = "gold", icon_tex: Texture2D = null, digits_roll: float = 0.0, duration: float = 1.6, look_name: String = "") -> PopText:
 	var p = PopText.new()
 	p.look_name = look_name if STYLES.has(look_name) else style
@@ -150,8 +153,10 @@ func build() -> void:
 			top = Color.WHITE
 			bottom = Color("fff6ea")
 		"solid":
-			top = SOLID.get(palette,SOLID.gold)
-			bottom = top
+			# A word kind from data/lettering.json gets its own gradient.
+			var pair = Lettering.colors(palette)
+			top = pair[0] if not pair.is_empty() else SOLID.get(palette,SOLID.gold)
+			bottom = pair[1] if not pair.is_empty() else top
 		"flat":
 			top = cols[0].lerp(cols[1],0.3)
 			bottom = top

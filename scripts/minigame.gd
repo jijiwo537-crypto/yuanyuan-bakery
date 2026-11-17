@@ -126,11 +126,11 @@ const GRADES = ["MISS","OK","GOOD","GREAT","PERFECT!"]
 ## Each grade keeps the game's flat ink lettering in its own colour and size;
 ## the better the grade, the bigger the word.
 const GRADE_LOOK = [
-	{"palette":"grey","size":40},
-	{"palette":"exp","size":44},
-	{"palette":"mint","size":50},
-	{"palette":"pink","size":58},
-	{"palette":"gold","size":68},
+	{"palette":"grade_miss","size":40},
+	{"palette":"grade_ok","size":44},
+	{"palette":"grade_good","size":50},
+	{"palette":"grade_great","size":58},
+	{"palette":"grade_perfect","size":68},
 ]
 const GRADE_COLORS = [Color("b9aa9b"),Color("58bdff"),Color("58dba6"),Color("ff729f"),Color("ffc23e")]
 var verdict_grade = 0

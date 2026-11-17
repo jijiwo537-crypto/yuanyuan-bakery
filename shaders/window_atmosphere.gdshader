@@ -1,9 +1,10 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_disabled, shadows_disabled;
-uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_linear;
 uniform bool sunlight_enabled = true;
 uniform float moving = 1.0;
 uniform float stroke_pixels = 1.24;
+uniform int contour_samples = 4;
 uniform vec4 ink : source_color = vec4(.115,.081,.114,1.);
 // Window light follows the real sun: its slope through the glass, colour and
 // strength are fed in every frame, so beams lengthen, warm and fade at dusk.
@@ -39,7 +40,22 @@ void fragment(){
     vec2 uv=SCREEN_UV; float depth=texture(scene_depth,uv).r;
     vec2 dx=vec2(stroke_pixels/VIEWPORT_SIZE.x,0.);
     vec2 dy=vec2(0.,stroke_pixels/VIEWPORT_SIZE.y);
-    float contour=max(max(cut(uv,dx,depth),cut(uv,dy,depth)),.75*max(cut(uv,(dx+dy)*.73,depth),cut(uv,(dx-dy)*.73,depth)));
+    float contour=0.;
+    if(contour_samples>1){
+        // Ink lines come from the depth buffer, after multisampling has already
+        // resolved, so they would step like any one-sample edge. Find the line at
+        // four rotated sub-pixel points and average them: the ink gets real
+        // coverage along its edge, like a 4x supersampled line.
+        vec2 px=1./VIEWPORT_SIZE;
+        for(int i=0;i<4;i++){
+            vec2 o=vec2(i==0?.125:(i==1?-.375:(i==2?.375:-.125)),i==0?-.375:(i==1?-.125:(i==2?.125:.375)))*px;
+            vec2 u=uv+o; float c=texture(scene_depth,u).r;
+            contour+=max(max(cut(u,dx,c),cut(u,dy,c)),.75*max(cut(u,(dx+dy)*.73,c),cut(u,(dx-dy)*.73,c)));
+        }
+        contour*=.25;
+    } else {
+        contour=max(max(cut(uv,dx,depth),cut(uv,dy,depth)),.75*max(cut(uv,(dx+dy)*.73,depth),cut(uv,(dx-dy)*.73,depth)));
+    }
     float haze=0.;
     if(sunlight_enabled && sun_strength>.001 && depth>.00001){
         vec4 h=INV_PROJECTION_MATRIX*vec4(uv*2.-1.,depth,1.);

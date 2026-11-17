@@ -1,0 +1,210 @@
+{
+ "format": "yuanyuan-lettering",
+ "version": 1,
+ "note": "Reward lettering colours. Edit with the lettering studio (link in README), or paste its code in the game's settings.",
+ "perfect_hsv": [
+  41.2,
+  0.621,
+  0.973
+ ],
+ "ink": "4a2f27",
+ "presets": {
+  "perfect": {
+   "name": "PERFECT 金",
+   "top": "f8c85e",
+   "bottom": "f8c85e"
+  },
+  "honey": {
+   "name": "蜂蜜金",
+   "top": "f8de5e",
+   "bottom": "f8b55e"
+  },
+  "lemon": {
+   "name": "檸檬",
+   "top": "f8f35e",
+   "bottom": "f8cf5e"
+  },
+  "caramel": {
+   "name": "焦糖橘",
+   "top": "f8b55e",
+   "bottom": "f8915e"
+  },
+  "peach": {
+   "name": "蜜桃",
+   "top": "f8975e",
+   "bottom": "f86d5e"
+  },
+  "strawberry": {
+   "name": "草莓",
+   "top": "f85e73",
+   "bottom": "f85e9c"
+  },
+  "sakura": {
+   "name": "櫻花",
+   "top": "f85e97",
+   "bottom": "f85eca"
+  },
+  "berry": {
+   "name": "莓果紫",
+   "top": "f85ecf",
+   "bottom": "e45ef8"
+  },
+  "grape": {
+   "name": "葡萄",
+   "top": "b55ef8",
+   "bottom": "875ef8"
+  },
+  "soda": {
+   "name": "汽水藍",
+   "top": "5ecaf8",
+   "bottom": "5ea1f8"
+  },
+  "sky": {
+   "name": "晴空",
+   "top": "5ee9f8",
+   "bottom": "5ec5f8"
+  },
+  "mint": {
+   "name": "薄荷",
+   "top": "5ef8ab",
+   "bottom": "5ef8d4"
+  },
+  "matcha": {
+   "name": "抹茶",
+   "top": "9cf85e",
+   "bottom": "caf85e"
+  },
+  "sunset": {
+   "name": "夕陽",
+   "top": "f8cf5e",
+   "bottom": "f85e6d"
+  },
+  "aurora": {
+   "name": "極光",
+   "top": "5ef8de",
+   "bottom": "975ef8"
+  }
+ },
+ "texts": {
+  "coin": {
+   "label": "金幣獲得",
+   "sample": "+128",
+   "top": "f8de5e",
+   "bottom": "f8b55e"
+  },
+  "star": {
+   "label": "甜星獲得",
+   "sample": "+3",
+   "top": "f85e73",
+   "bottom": "f85e9c"
+  },
+  "exp": {
+   "label": "經驗值",
+   "sample": "+12 EXP",
+   "top": "5ecaf8",
+   "bottom": "5ea1f8"
+  },
+  "heart": {
+   "label": "愛心",
+   "sample": "+2",
+   "top": "f85e73",
+   "bottom": "f85e9c"
+  },
+  "love": {
+   "label": "好感度提升",
+   "sample": "好感度 Lv.3",
+   "top": "f85e97",
+   "bottom": "f85eca"
+  },
+  "next": {
+   "label": "下一份",
+   "sample": "下一份！",
+   "top": "f8de5e",
+   "bottom": "f8b55e"
+  },
+  "serving": {
+   "label": "小圓圓送餐中",
+   "sample": "小圓圓送餐中",
+   "top": "f85e97",
+   "bottom": "f85eca"
+  },
+  "reorder": {
+   "label": "再點一份",
+   "sample": "吃完還想再點！",
+   "top": "f85e97",
+   "bottom": "f85eca"
+  },
+  "dish_perfect": {
+   "label": "完美出爐",
+   "sample": "完美出爐！",
+   "top": "f8de5e",
+   "bottom": "f8b55e"
+  },
+  "dish_good": {
+   "label": "好吃",
+   "sample": "好吃！",
+   "top": "f8b55e",
+   "bottom": "f8915e"
+  },
+  "dish_done": {
+   "label": "完成",
+   "sample": "完成！",
+   "top": "5ef8ab",
+   "bottom": "5ef8d4"
+  },
+  "upgrade": {
+   "label": "升級",
+   "sample": "UPGRADE!",
+   "top": "f8de5e",
+   "bottom": "f8b55e"
+  },
+  "level": {
+   "label": "升等",
+   "sample": "LEVEL UP!",
+   "top": "f8de5e",
+   "bottom": "f8b55e"
+  },
+  "grade_perfect": {
+   "label": "評分 PERFECT",
+   "sample": "PERFECT!",
+   "top": "f8c85e",
+   "bottom": "f8c85e"
+  },
+  "grade_great": {
+   "label": "評分 GREAT",
+   "sample": "GREAT",
+   "top": "f85e73",
+   "bottom": "f85e9c"
+  },
+  "grade_good": {
+   "label": "評分 GOOD",
+   "sample": "GOOD",
+   "top": "5ef8ab",
+   "bottom": "5ef8d4"
+  },
+  "grade_ok": {
+   "label": "評分 OK",
+   "sample": "OK",
+   "top": "5ecaf8",
+   "bottom": "5ea1f8"
+  },
+  "grade_miss": {
+   "label": "評分 MISS",
+   "sample": "MISS",
+   "top": "d2c6ba",
+   "bottom": "b3a497"
+  },
+  "open": {
+   "label": "開店",
+   "sample": "開店囉！",
+   "top": "f85e73",
+   "bottom": "f85e9c"
+  },
+  "close": {
+   "label": "打烊",
+   "sample": "打烊囉",
+   "top": "b55ef8",
+   "bottom": "875ef8"
+  }
+ }
+}

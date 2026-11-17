@@ -120,38 +120,8 @@ func _ready() -> void:
 		benchmark.start(self)
 
 const OVERSCAN = 6.0
-## Largest 3D picture (an iPad Pro would otherwise render 5.6 million pixels).
-const MAX_RENDER_PIXELS = 4000000.0
-## Fractions of native resolution, stepped down only under sustained load.
-const QUALITY_STEPS = [1.0,0.88,0.78,0.68]
-var quality_step = 0
-var quality_time = 0.0
-var quality_frames = 0
-var quality_rest = 8.0
-
-## Keeps the frame rate first: if two seconds in a row average under 90% of
-## the target, the 3D resolution drops one step. Single long frames (loading,
-## returning from the background) are ignored.
-func watch_frame_rate(delta: float) -> void:
-	if quality_rest > 0.0:
-		quality_rest -= delta
-		quality_time = 0.0
-		quality_frames = 0
-		return
-	if delta > 0.1: return
-	quality_time += delta
-	quality_frames += 1
-	if quality_time < 2.0: return
-	var fps = quality_frames/quality_time
-	quality_time = 0.0
-	quality_frames = 0
-	var target = float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
-	var refresh = DisplayServer.screen_get_refresh_rate()
-	if refresh > 1.0: target = minf(target,refresh)
-	if fps < target*0.9 and quality_step < QUALITY_STEPS.size()-1:
-		quality_step += 1
-		quality_rest = 5.0
-		fit_playfield()
+## Largest 3D picture; an iPhone renders at its full native resolution.
+const MAX_RENDER_PIXELS = 6000000.0
 
 func fit_playfield() -> void:
 	var extent = get_viewport().get_visible_rect().size
@@ -159,13 +129,11 @@ func fit_playfield() -> void:
 	ui.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	ui.position = game_margin
 	ui.size = Vector2(1600,900)
-	# The shop is rendered at the screen's own pixel density (one render pixel
-	# per screen pixel), not at the 900-line layout size and stretched.
-	# `quality_step` only lowers it if the device cannot hold its frame rate.
+	# The shop is always rendered at the screen's own pixel density (one render
+	# pixel per screen pixel), never at the 900-line layout size and stretched.
 	var canvas = extent+Vector2(OVERSCAN,OVERSCAN)*2
 	var native = maxf(1.0,float(DisplayServer.window_get_size().y)/extent.y)
-	native = minf(native,sqrt(MAX_RENDER_PIXELS/(canvas.x*canvas.y)))
-	render_scale = maxf(0.75,native*QUALITY_STEPS[quality_step])
+	render_scale = minf(native,sqrt(MAX_RENDER_PIXELS/(canvas.x*canvas.y)))
 	var pixels = Vector2i((canvas*render_scale).round())
 	if viewport.size != pixels: viewport.size = pixels
 	scene_rect.position = -game_margin-Vector2(OVERSCAN,OVERSCAN)
@@ -569,7 +537,7 @@ func reward_fly(pill: HUD.CurrencyPill, icon: String, from: Vector2, amount: int
 	pill.hold += amount
 	var left = [count]
 	var share = float(amount)/count
-	fx.number_pop(from+Vector2(0 if coin else 60,-60 if coin else -100),amount,GOLD if coin else PINK,icon+"_still",46 if coin else 38)
+	fx.number_pop(from+Vector2(0 if coin else 60,-60 if coin else -100),amount,GOLD if coin else PINK,icon+"_still",46 if coin else 38,"+","","coin" if coin else "star")
 	feedback.play("coin_shower" if coin and amount >= 30 else ("coin" if coin else "star_land"))
 	var scale_steps = [0,2,4,7,9,12,14,16,19,21,24,26,28,31]
 	var target = pill.position+Vector2(pill.size.y*0.5,pill.size.y*0.5)
@@ -612,7 +580,7 @@ func request_order(slot: int) -> void:
 	for m in world.minis:
 		if int(m.job.get("slot",-1)) == slot:
 			if m.job.get("stage","") == "to_guest":
-				fx.float_text(pin_at,"小圓圓送餐中",Color("ffd9e4"),24)
+				fx.float_text(pin_at,"小圓圓送餐中",Color("ffd9e4"),24,"serving")
 				return
 			release_claim(m)
 	if slot < pins.size():
@@ -621,7 +589,7 @@ func request_order(slot: int) -> void:
 	if minigame.visible:
 		if slot != cooking_slot and not queued_orders.has(slot):
 			queued_orders.append(slot)
-			fx.float_text(pin_at,"下一份！",GOLD,26)
+			fx.float_text(pin_at,"下一份！",GOLD,26,"next")
 			feedback.play("order")
 		return
 	queued_orders.erase(slot)
@@ -782,7 +750,7 @@ func served_fx(guest: Node3D, from: Vector2, result: Dictionary, gained: int) ->
 	if is_instance_valid(guest):
 		world.fx.hearts(guest.global_position+Vector3(0,1.4,0),3+mini(int(result.combo),6))
 		world.fx.sparkle(guest.global_position+Vector3(0,1.0,0),12)
-	fx.number_pop(from+Vector2(110,-30),2 if int(result.tip) >= 6 else 1,Color("ff7d98"),"heart",30)
+	fx.number_pop(from+Vector2(110,-30),2 if int(result.tip) >= 6 else 1,Color("ff7d98"),"heart",30,"+","","heart")
 	feedback.sound("heart",0.0,-6.0,0.35)
 	if result.heart_up:
 		var who = state.catalog.characters[0]
@@ -790,7 +758,7 @@ func served_fx(guest: Node3D, from: Vector2, result: Dictionary, gained: int) ->
 			if c.id == result.guest: who = c
 		toast("%s 的好感度提升到 Lv.%d！" % [who.name,result.heart_level])
 		fx.burst(from,Color("ff7d98"),60)
-		fx.float_text(from+Vector2(0,-110),"好感度 Lv.%d" % result.heart_level,Color("ff7d98"),40)
+		fx.float_text(from+Vector2(0,-110),"好感度 Lv.%d" % result.heart_level,Color("ff7d98"),40,"love")
 		if is_instance_valid(guest): world.fx.hearts(guest.global_position+Vector3(0,1.6,0),14)
 	if day_running:
 		day_stats.earned = int(day_stats.get("earned",0))+gained
@@ -1003,7 +971,7 @@ func buy_upgrade(kind: String) -> void:
 	if not error.is_empty(): toast(error); return
 	feedback.play("upgrade")
 	fx.burst(Vector2(800,450),GOLD,45)
-	fx.float_text(Vector2(800,430),"UPGRADE!",GOLD,40)
+	fx.float_text(Vector2(800,430),"UPGRADE!",GOLD,40,"upgrade")
 	toast("小店又長大了一點！")
 	state.save_game()
 	refresh()
@@ -1280,7 +1248,7 @@ func daily_gift() -> void:
 
 func show_settings() -> void:
 	active_tab = "settings"
-	var p = new_sheet("小店設定","進度每 10 秒及重要操作後自動儲存。",680)
+	var p = new_sheet("小店設定","進度每 10 秒及重要操作後自動儲存。",700)
 	for i in range(3):
 		var key = ["sound","haptics","motion"][i]
 		var title = ["音效與音樂盒","觸覺回饋","彈性動畫與漂浮光點"][i]
@@ -1302,7 +1270,10 @@ func show_settings() -> void:
 		button(fps_row,"%d" % v,Rect2(196+j*96,12,86,44),func(): set_fps(v),"strawberry" if chosen else "sky",20,not chosen)
 	button(p,"匯入造型檔",Rect2(30,436,236,52),import_appearance,"sky",19)
 	button(p,"貼上造型碼",Rect2(284,436,236,52),paste_appearance,"sky",19)
-	label(p,"v0.2  ·  3D 橫式經營遊戲\n客人圖鑑：飯糰（長尾山雀）、萊得（青蛙）。\n員工離線收益每分鐘 12 金幣起，上限 8 小時。\n目前使用本機時間，無廣告與付費購買。",Rect2(36,500,480,130),15,MUTED)
+	# Reward word colours from the lettering studio (see README).
+	button(p,"貼上文字配色碼",Rect2(30,500,236,52),paste_lettering,"honey",19)
+	button(p,"還原文字配色",Rect2(284,500,236,52),reset_lettering,"paper",19)
+	label(p,"v0.2  ·  3D 橫式經營遊戲\n客人圖鑑：飯糰（長尾山雀）、萊得（青蛙）。\n員工離線收益每分鐘 12 金幣起，上限 8 小時。",Rect2(36,564,480,100),15,MUTED)
 
 func apply_fps() -> void:
 	var fps = int(state.data.get("fps",60))
@@ -1338,6 +1309,19 @@ func paste_appearance() -> void:
 		toast("請先在造型室複製造型碼。")
 		return
 	store_appearance(BakeryWorld.Appearance.decode(JSON.parse_string(content)))
+
+func paste_lettering() -> void:
+	var n = Lettering.apply_code(DisplayServer.clipboard_get())
+	if n < 0:
+		toast("請先在文字配色工作室按「複製配色碼」。")
+		return
+	feedback.play("upgrade")
+	toast("已套用 %d 種文字配色" % n)
+	fx.float_text(Vector2(800,400),"PERFECT!",GOLD,54,"grade_perfect")
+
+func reset_lettering() -> void:
+	Lettering.reset()
+	toast("文字配色已還原")
 
 func store_appearance(appearance: Dictionary) -> void:
 	if appearance.is_empty():
@@ -1437,7 +1421,6 @@ func toast(text: String) -> void:
 	feedback.sound("toast")
 
 func _process(delta: float) -> void:
-	watch_frame_rate(delta)
 	if not is_instance_valid(world): return
 	boost_cooldown = maxf(0,boost_cooldown-delta)
 	if day_running:
@@ -1972,7 +1955,7 @@ func shop_upgrade(kind: String) -> void:
 	world.refresh_upgrade_props(state)
 	var at = badge.position+badge.size*Vector2(0.5,0.5) if badge else Vector2(800,450)
 	fx.fly("coin",coin_pill.position+Vector2(29,29),at,6,func(): pass)
-	fx.float_text(at+Vector2(0,-70),"LEVEL UP!",GOLD,46)
+	fx.float_text(at+Vector2(0,-70),"LEVEL UP!",GOLD,46,"level")
 	fx.burst(at,GOLD,50)
 	feedback.fanfare()
 	feedback.buzz(0.9,60)
@@ -2096,5 +2079,5 @@ func stay_for_more(slot: int, guest: Node3D, guest_kind: int, dish: int, at: Vec
 	state.data.patience[slot] = 100.0
 	guest.remove_meta("served")
 	guest.start_eating(dish,true)
-	fx.float_text(at+Vector2(0,-90),"吃完還想再點！",Color("ffb3c6"),28)
+	fx.float_text(at+Vector2(0,-90),"吃完還想再點！",Color("ffb3c6"),28,"reorder")
 	return true
