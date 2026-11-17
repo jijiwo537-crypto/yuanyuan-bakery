@@ -179,10 +179,14 @@ func update_lamps() -> void:
 		var flick = 1.0
 		if l == oven_light: flick = 0.85+0.1*sin(t*7.0)+0.05*sin(t*17.0)
 		l.light_energy = level*float(l.get_meta("peak"))*flick
-		l.visible = level > 0.01
+	# The glow colours only change with the level, not every frame.
+	if absf(level-shown_level) < 0.002: return
+	shown_level = level
 	var on = Color("fff1d0").lerp(Color("ffd08a")*2.2,level)
 	for g in lamp_glows: g.material_override.albedo_color = on
 	for p in pools: p.set_shader_parameter("level",level)
+
+var shown_level = -1.0
 
 func set_level(v: float) -> void:
 	target = clampf(v,0,1)
@@ -191,12 +195,16 @@ func _process(delta: float) -> void:
 	t += delta
 	# Lights warm up gradually rather than switching on.
 	level = move_toward(level,target,delta*0.25)
+	# Lights stay in the scene at all times and only their energy changes:
+	# switching a light (or the first flame) on mid-day made the renderer
+	# build new pipelines on the spot, a visible stutter on the phone.
 	if level <= 0.001 and target <= 0.001:
 		if not dark_state:
 			update_lamps()
 			for c in candles:
-				c.light.visible = false
-				c.flame.visible = false
+				c.light.light_energy = 0.0
+				c.glass.emission_energy_multiplier = 0.0
+				c.flame.scale = Vector3.ONE*0.001
 			dark_state = true
 		return
 	dark_state = false
@@ -204,8 +212,6 @@ func _process(delta: float) -> void:
 	for c in candles:
 		var flicker = 0.85+0.1*sin(t*9.0+c.seed)+0.05*sin(t*23.0+c.seed*3.0)
 		c.light.light_energy = level*1.05*flicker
-		c.light.visible = level > 0.01
 		c.glass.emission_energy_multiplier = level*1.6*flicker
-		c.flame.visible = level > 0.05
-		c.flame.scale = Vector3(1.0,0.9+0.25*flicker,1.0)*maxf(0.01,level)
+		c.flame.scale = Vector3(1.0,0.9+0.25*flicker,1.0)*maxf(0.001,smoothstep(0.03,0.2,level)*level)
 		c.fmat.albedo_color = Color(1.0,0.8,0.45)*(1.0+2.5*level*flicker)

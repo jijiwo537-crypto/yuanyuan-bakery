@@ -12,7 +12,7 @@ extends Control
 const SIZES_BOLD = [12,13,14,15,16,17,18,19,20,21,22,23,24,26,27,28,30,32,34,40,56]
 const SIZES_REGULAR = [13,14,15,16,17,18,19,20,21,22,24]
 ## [size, outline] pairs drawn with an outline in the interface.
-const OUTLINED = [[13,4],[14,5],[15,5],[18,6],[20,6],[21,9],[22,8],[24,6],[24,7],[26,8],[30,8],[32,10],[34,8],[34,10],[46,12]]
+const OUTLINED = [[13,4],[14,5],[15,5],[18,6],[20,6],[21,9],[22,8],[24,4],[24,6],[24,7],[26,8],[30,8],[32,10],[34,8],[34,10],[46,12]]
 var jobs: Array = []
 var text = ""
 var cursor = 0
@@ -43,6 +43,13 @@ static func gather() -> String:
 				if ch.unicode_at(0) < 0x2000 or seen.has(ch): continue
 				seen[ch] = true
 				out += ch
+	# The player's own lines from the dialogue studio.
+	for extra in ["user://story.json","user://lettering.json"]:
+		if not FileAccess.file_exists(extra): continue
+		for ch in FileAccess.get_file_as_string(extra):
+			if ch.unicode_at(0) < 0x2000 or seen.has(ch): continue
+			seen[ch] = true
+			out += ch
 	return out
 
 func _process(_delta: float) -> void:

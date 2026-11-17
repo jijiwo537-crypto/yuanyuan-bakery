@@ -125,7 +125,7 @@ func _ready() -> void:
 	frame_meter.position = Vector2(24,862)
 	frame_meter.size = Vector2(200,30)
 	frame_meter.z_index = 80
-	frame_meter.visible = bool(state.data.get("frame_meter",false))
+	frame_meter.visible = false   # hitches are still logged to user://hitches.txt
 	ui.add_child(frame_meter)
 	# Fill the font caches ahead of time (see GlyphWarmup).
 	var warm = GlyphWarmup.new()
@@ -181,7 +181,7 @@ func fit_playfield() -> void:
 		node.position.x = float(node.get_meta("base_x"))+game_margin.x-inset.y
 	# The XP track starts at pos + 30; the clock track starts at x + h*0.42.
 	# Place it after safe-area movement so both tracks share the same left edge.
-	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x+day_clock.size.y*0.42-30.0,112)
+	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x+day_clock.size.y*0.42-30.0,170)
 
 ## Left and right safe-area insets in canvas units (zero on desktop).
 func safe_insets(extent: Vector2) -> Vector2:
@@ -410,7 +410,7 @@ func build_ui() -> void:
 	var store = icon_button(ui,"shop",Vector2(1500,350),func(): show_store(),"商店")
 	hud_right.append(store)
 	quest_tracker = HUD.QuestTracker.new()
-	quest_tracker.position = Vector2(26,168)
+	quest_tracker.position = Vector2(26,110)
 	quest_tracker.size = Vector2(372,58)
 	quest_tracker.tapped.connect(func(): feedback.play("paper"); show_quests("main"))
 	hud_left.append(quest_tracker)
@@ -886,8 +886,21 @@ func open_tab(index: int) -> void:
 func new_sheet(title: String, subtitle: String, height: float = 740, width: float = 550, centered: bool = false) -> Control:
 	FrameMeter.note("打開選單")
 	if reveal_view != null: reveal_view.queue_free(); reveal_view = null; reveal_item = null
-	for child in modal.get_children(): modal.remove_child(child); child.queue_free()
+	# The same sheet rebuilt by one of its own buttons (buy, claim, toggle…)
+	# swaps in place: no pop-in, and every list keeps its scroll position.
+	# The old sheet stays on screen until the new one has its layout.
+	var key = title+"|"+sheet_tab
+	var refresh_in_place = modal.visible and is_instance_valid(sheet) and sheet.get_meta("key","") == key
+	var kept_scroll: Array = []
+	var old_nodes: Array = []
+	if refresh_in_place:
+		for sc in sheet.find_children("*","ScrollContainer",true,false): kept_scroll.append(sc.scroll_vertical)
+		old_nodes = modal.get_children()
+	else:
+		for child in modal.get_children(): modal.remove_child(child); child.queue_free()
+	var keep_after = sheet_after
 	sheet_after = Callable()
+	if refresh_in_place: sheet_after = keep_after
 	if is_instance_valid(conversation): conversation.queue_free()
 	modal.visible = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -896,6 +909,7 @@ func new_sheet(title: String, subtitle: String, height: float = 740, width: floa
 	shade.position = -game_margin
 	shade.size = Vector2(1600,900)+game_margin*2
 	modal.add_child(shade)
+	if refresh_in_place: shade.color.a = 0.0
 	var x = (1600-width)/2 if centered else 1570-width
 	var y = (900-height)/2+12
 	sheet = panel(modal,Rect2(x,y,width,height),30,true)
@@ -917,6 +931,11 @@ func new_sheet(title: String, subtitle: String, height: float = 740, width: floa
 	cross.size = Vector2(40,40)
 	close.add_child(cross)
 	sheet.pivot_offset = Vector2(width*0.5,height*0.5)
+	sheet.set_meta("key",key)
+	if refresh_in_place:
+		sheet.modulate.a = 0.0
+		swap_sheet(sheet,shade,old_nodes,kept_scroll)
+		return sheet
 	feedback.sound("sheet_open")
 	if state.data.motion:
 		sheet.scale = Vector2.ONE*0.86
@@ -1324,7 +1343,7 @@ func daily_gift() -> void:
 
 func show_settings() -> void:
 	active_tab = "settings"
-	var p = new_sheet("小店設定","進度每 10 秒及重要操作後自動儲存。",744)
+	var p = new_sheet("小店設定","進度每 10 秒及重要操作後自動儲存。",666)
 	for i in range(3):
 		var key = ["sound","haptics","motion"][i]
 		var title = ["音效與音樂盒","觸覺回饋","彈性動畫與漂浮光點"][i]
@@ -1346,23 +1365,15 @@ func show_settings() -> void:
 		button(fps_row,"%d" % v,Rect2(196+j*96,12,86,44) if choices.size() == 3 else Rect2(244+j*120,12,104,44),func(): set_fps(v),"strawberry" if chosen else "sky",20,not chosen)
 	# Frame meter: the live frame rate and the slowest recent frame, so a
 	# hitch on the phone can be seen and reported.
-	var meter_row = card(p,Rect2(30,408,490,66))
-	label(meter_row,"顯示幀數與卡頓",Rect2(22,10,320,48),21,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-	var meter_toggle = HUD.Toggle.new()
-	meter_toggle.on = bool(state.data.get("frame_meter",false))
-	meter_toggle.position = Vector2(388,16)
-	meter_toggle.size = Vector2(80,38)
-	meter_toggle.toggled.connect(func(on): feedback.play("toggle_on" if on else "toggle_off"); state.data.frame_meter = on; frame_meter.visible = on; state.save_soon())
-	meter_row.add_child(meter_toggle)
-	button(p,"匯入造型檔",Rect2(30,488,236,52),import_appearance,"sky",19)
-	button(p,"貼上造型碼",Rect2(284,488,236,52),paste_appearance,"sky",19)
+	button(p,"匯入造型檔",Rect2(30,410,236,52),import_appearance,"sky",19)
+	button(p,"貼上造型碼",Rect2(284,410,236,52),paste_appearance,"sky",19)
 	# Reward word colours from the lettering studio (studio/lettering.html).
-	button(p,"貼上文字配色碼",Rect2(30,550,236,52),paste_lettering,"honey",19)
-	button(p,"還原文字配色",Rect2(284,550,236,52),reset_lettering,"paper",19)
+	button(p,"貼上文字配色碼",Rect2(30,472,236,52),paste_lettering,"honey",19)
+	button(p,"還原文字配色",Rect2(284,472,236,52),reset_lettering,"paper",19)
 	# Every character line, from the dialogue studio (studio/story.html).
-	button(p,"貼上台詞碼",Rect2(30,612,236,52),paste_story,"mint",19)
-	button(p,"還原預設台詞",Rect2(284,612,236,52),func(): story.reset(); toast("台詞已還原為預設版本"),"paper",19)
-	label(p,"v0.3  ·  3D 橫式經營遊戲",Rect2(36,676,480,30),15,MUTED)
+	button(p,"貼上台詞碼",Rect2(30,534,236,52),paste_story,"mint",19)
+	button(p,"還原預設台詞",Rect2(284,534,236,52),func(): story.reset(); toast("台詞已還原為預設版本"),"paper",19)
+	label(p,"v0.3  ·  3D 橫式經營遊戲",Rect2(36,598,480,30),15,MUTED)
 
 ## The screen paces the game. On iPhone the display link runs at the
 ## screen's own rate (120 Hz on ProMotion models, project setting
@@ -2319,6 +2330,7 @@ func show_checkin(on_launch: bool = false) -> void:
 
 func show_quests(tab: String = "") -> void:
 	if not tab.is_empty(): quest_tab = tab
+	sheet_tab = quest_tab
 	active_tab = "quests"
 	var pg = state.progress
 	pg.roll_periods()
@@ -2622,7 +2634,20 @@ func story_row(list: Node, e: Dictionary) -> void:
 
 # ------------------------------------------------------------ store
 var store_tab = "new"
-var store_scroll = 0
+## Which tab of the open sheet is showing (a different tab starts at the top).
+var sheet_tab = ""
+
+func swap_sheet(fresh: Control, shade: ColorRect, old_nodes: Array, scrolls: Array) -> void:
+	# Two frames: one for the containers to lay out, one for the scroll range.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(fresh): return
+	var list = fresh.find_children("*","ScrollContainer",true,false)
+	for i in range(mini(list.size(),scrolls.size())): list[i].scroll_vertical = scrolls[i]
+	fresh.modulate.a = 1.0
+	shade.color.a = 0.38
+	for n in old_nodes:
+		if is_instance_valid(n): n.queue_free()
 
 func series_of(r: Dictionary) -> String:
 	var id = str(r.id)
@@ -2635,8 +2660,8 @@ func series_of(r: Dictionary) -> String:
 	return "經典"
 
 func show_store(tab: String = "") -> void:
-	if not tab.is_empty() and tab != store_tab: store_scroll = 0
 	if not tab.is_empty(): store_tab = tab
+	sheet_tab = store_tab
 	active_tab = "store"
 	var p = new_sheet("商店","用金幣把新甜點放上菜單，讓喜歡的料理升星、賣得更好。",800,1180,true)
 	chip(p,Rect2(990,100,150,40),"%d" % int(state.data.coins),"coin")
@@ -2653,7 +2678,6 @@ func show_store(tab: String = "") -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	scroll.scroll_deadzone = 8
-	scroll.scroll_ended.connect(func(): store_scroll = scroll.scroll_vertical)
 	p.add_child(scroll)
 	var pad = MarginContainer.new()
 	for side in ["left","top","bottom","right"]: pad.add_theme_constant_override("margin_"+side,10)
@@ -2679,8 +2703,6 @@ func show_store(tab: String = "") -> void:
 				if state.owns(i): store_card(grid,i,true)
 		"shop":
 			for kind in ["staff","minis","decor","expansion"]: store_shop_card(grid,kind)
-	var keep = store_scroll
-	scroll.set_deferred("scroll_vertical",keep)
 
 func store_card(grid: Node, i: int, owned: bool) -> void:
 	var r = state.recipe(i)

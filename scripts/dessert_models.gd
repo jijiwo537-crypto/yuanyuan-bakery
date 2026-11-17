@@ -231,6 +231,30 @@ static func build(w: BakeryWorld, root: Node3D, kind: String, flavor: String) ->
 					jam.material_override = gloss(w,"e2475a",0.5)
 					for k in range(4): strawberry(w,root,Vector3(-0.13+k*0.09,top_y+0.07,0.08*sin(k*2.0)),0.85,PI/2)
 					cream(w,root,Vector3(0.04,top_y+0.02,-0.1),0.7)
+		"bun":
+			# A glossy round bun with a sesame dimple; one is torn open.
+			var whole = w.ball(root,Vector3(-0.1,0.17,-0.04),Vector3(0.4,0.26,0.38),"c98a45")
+			whole.material_override = gloss(w,"c98a45",0.5)
+			w.ball(root,Vector3(-0.1,0.3,-0.04),Vector3(0.07,0.025,0.07),"8a5a2c")
+			for k in range(5): w.ball(root,Vector3(-0.1+cos(k*1.3)*0.035,0.305,-0.04+sin(k*1.3)*0.035),Vector3(0.02,0.008,0.012),"fff3dc")
+			var half = Node3D.new()
+			half.position = Vector3(0.17,0.14,0.12)
+			half.rotation = Vector3(-0.9,0.4,0)
+			root.add_child(half)
+			w.ball(half,Vector3.ZERO,Vector3(0.3,0.2,0.28),"c98a45")
+			w.cylinder(half,Vector3(0,0.0,0),0.13,0.06,"f6e4c4")
+			w.ball(half,Vector3(0,0.03,0),Vector3(0.18,0.06,0.17),"6e2f34")
+		"jelly":
+			# A wobbly grape jelly turned out of its mould, with grapes and mint.
+			var body = w.cylinder(root,Vector3(0,0.2,0),0.25,0.26,"7b4fa8",0.19)
+			body.material_override = gloss(w,"7b4fa8",0.15)
+			var cap = w.ball(root,Vector3(0,0.33,0),Vector3(0.38,0.12,0.38),"8c5cbc")
+			cap.material_override = gloss(w,"8c5cbc",0.15)
+			for k in range(3): w.ball(root,Vector3(cos(k*2.1)*0.06,0.4,sin(k*2.1)*0.06),Vector3.ONE*0.08,"5b2f86")
+			w.ball(root,Vector3(0.03,0.45,0.0),Vector3(0.1,0.02,0.05),"6fae4f")
+			for k in range(4):
+				var g = w.ball(root,Vector3(0.3+0.04*(k%2),0.08,-0.05+k*0.06),Vector3.ONE*0.07,"6b3a99")
+				g.material_override = gloss(w,"6b3a99",0.2)
 		"drink_float":
 			# A footed Showa soda glass: soda, ice, a scoop and a cherry.
 			w.cylinder(root,Vector3(0,0.02,0),0.16,0.03,"e8f4f8")

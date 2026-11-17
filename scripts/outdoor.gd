@@ -451,7 +451,7 @@ func apply_light(delta: float) -> void:
 	sky_h = eased("sky_h",sky_h,delta)
 	world.sun.light_color = sun_col
 	world.sun.light_energy = energy
-	world.sun.visible = energy > 0.01
+	# The sun stays on at night (energy 0): toggling it rebuilt pipelines.
 	world.sun.rotation_degrees = Vector3(pitch,yaw,0)
 	world.env.ambient_light_color = amb
 	world.env.ambient_light_energy = amb_e+gloom*0.12

@@ -138,8 +138,10 @@ function preview(steps){
 $('#copy').addEventListener('click',async()=>{const ta=$('#code');try{await navigator.clipboard.writeText(ta.value);$('#status').textContent='已複製！到遊戲「設定 → 貼上台詞碼」。'}catch(e){ta.focus();ta.select();$('#status').textContent='請長按文字框全選並複製。'}});
 $('#reset').addEventListener('click',ev=>twoStep(ev.currentTarget,'再按一次確認還原',()=>{book=JSON.parse(JSON.stringify(DEFAULT));sel='c:yuanyuan';changed();render()}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#preview').classList.remove('on')});
-function start(saved){if(saved&&saved.format==='yuanyuan-story'&&Array.isArray(saved.events))book=saved;render();$('#code').value=code()}
+// A saved draft older than the built-in lines (a rewrite shipped since) is set aside.
+const fresh=b=>b&&b.format==='yuanyuan-story'&&Array.isArray(b.events)&&(b.version||1)>=(DEFAULT.version||1);
+function start(saved){if(fresh(saved))book=saved;render();$('#code').value=code()}
 let local=null;try{local=JSON.parse(localStorage.getItem('yy-story-1')||'null')}catch(e){}
 start(local);
-(async()=>{try{db=window.claude?await window.claude.use('db'):null;if(!db)return;const snap=await db.doc('story/current').get();const d=snap&&snap.exists?snap.data():null;if(d&&d.book&&!dirty){start(d.book);$('#status').textContent='已載入上次儲存的台詞。'}}catch(e){db=null}})();
+(async()=>{try{db=window.claude?await window.claude.use('db'):null;if(!db)return;const snap=await db.doc('story/current').get();const d=snap&&snap.exists?snap.data():null;if(d&&fresh(d.book)&&!dirty){start(d.book);$('#status').textContent='已載入上次儲存的台詞。'}}catch(e){db=null}})();
 </script>

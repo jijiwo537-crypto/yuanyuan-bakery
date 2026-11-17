@@ -33,7 +33,8 @@ func reload() -> void:
 	book = JSON.parse_string(FileAccess.get_file_as_string(DEFAULTS))
 	if FileAccess.file_exists(OVERRIDE):
 		var custom = JSON.parse_string(FileAccess.get_file_as_string(OVERRIDE))
-		if custom is Dictionary and custom.get("format","") == "yuanyuan-story": book = custom
+		# A code pasted before a rewrite of the built-in lines is set aside.
+		if custom is Dictionary and custom.get("format","") == "yuanyuan-story" and int(custom.get("version",1)) >= int(book.get("version",1)): book = custom
 
 func saved() -> Dictionary:
 	if not state.data.has("story") or not state.data.story is Dictionary: state.data.story = {}
