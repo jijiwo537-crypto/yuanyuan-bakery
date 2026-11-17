@@ -2563,6 +2563,12 @@ func start_scene(steps: Array, person: Node3D, done: Callable) -> void:
 	if is_instance_valid(conversation): conversation.queue_free()
 	story_playing = true
 	for b in pins: b.visible = false
+	# A clean frame for the scene: the corner HUD steps aside until it ends.
+	var hidden_hud: Array = []
+	for n in hud_left+hud_right:
+		if is_instance_valid(n) and n.visible:
+			n.visible = false
+			hidden_hud.append(n)
 	var player = StoryPlayer.new()
 	player.story = story
 	player.play(steps)
@@ -2574,6 +2580,8 @@ func start_scene(steps: Array, person: Node3D, done: Callable) -> void:
 	player.finished.connect(func(result: Dictionary):
 		world.unfocus()
 		story_playing = false
+		for n in hidden_hud:
+			if is_instance_valid(n): n.visible = true
 		done.call(result))
 	ui.add_child(player)
 
