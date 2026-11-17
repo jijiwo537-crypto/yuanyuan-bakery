@@ -858,8 +858,15 @@ class CheckinDay extends Control:
 	var big = false
 	var t = 0.0
 	var stamp = 0.0         # 0..1 stamp animation
+	signal tapped
 	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	func _gui_input(e: InputEvent) -> void:
+		if status != "today": return
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			accept_event()
+			tapped.emit()
 	func _process(delta: float) -> void:
 		t += delta
 		if status == "today" or big: queue_redraw()
@@ -928,6 +935,13 @@ class CheckinDay extends Control:
 			var tp = Vector2((size.x-tw)*0.5,cy+icon*0.5+8)
 			draw_string_outline(f,tp,txt,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,6,UIKit.COCOA)
 			draw_string(f,tp,txt,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color("ffd86b") if k == "coins" else (Color("ffe3ef") if k == "stars" else Color.WHITE))
+		if today:
+			var hint = "點我簽到"
+			var hw2 = f.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+			var bob = sin(t*4.0)*2.0
+			var pill = Rect2((size.x-hw2)*0.5-12,size.y-40+bob,hw2+24,28)
+			draw_style_box(UIKit.box(Color("f590a0"),14,UIKit.COCOA,2),pill)
+			draw_string(f,Vector2(pill.position.x+12,pill.position.y+20),hint,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Color.WHITE)
 		if status == "past" or stamp > 0:
 			var k = stamp if stamp > 0 else 1.0
 			var c = size*0.5+Vector2(0,14)
@@ -976,3 +990,40 @@ class QuestTracker extends Control:
 		var bar = Rect2(74,size.y-11,size.x-92,5)
 		draw_style_box(UIKit.box(Color(0.42,0.27,0.18,0.18),3),bar)
 		if shown > 0.01: draw_style_box(UIKit.box(Color("f5b543") if ready_glow else Color("f590a0"),3),Rect2(bar.position,Vector2(maxf(6,bar.size.x*shown),bar.size.y)))
+
+
+## A short line a character says out loud, in a little bubble over their
+## head. It follows them for a couple of seconds and fades.
+class SpeechPop extends Control:
+	var text = ""
+	var follow: Callable = Callable()    # func() -> Vector2 (HUD point over the head)
+	var life = 2.8
+	var age = 0.0
+	var tint = Color("fffaf0")
+	var w = 0.0
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		w = minf(420.0,UIKit.bold().get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+40)
+	func _process(delta: float) -> void:
+		age += delta
+		if age >= life: queue_free(); return
+		if follow.is_valid():
+			var p: Vector2 = follow.call()
+			visible = p.x > -9000
+			if visible: position = p
+		queue_redraw()
+	func _draw() -> void:
+		var k_in = clampf(age/0.22,0,1)
+		var k_out = clampf((life-age)/0.3,0,1)
+		var s = (1.0-pow(1.0-k_in,3)*1.0)*0.25+0.75 if k_in < 1.0 else 1.0
+		modulate.a = minf(k_in*1.5,k_out)
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*s)
+		var r = Rect2(-w*0.5,-62,w,46)
+		UIKit.soft_shadow(self,r,23,0.7,4)
+		draw_style_box(UIKit.box(UIKit.COCOA,26),r.grow(3))
+		draw_colored_polygon(PackedVector2Array([Vector2(-10,-18),Vector2(10,-18),Vector2(0,-2)]),UIKit.COCOA)
+		draw_style_box(UIKit.box(tint,23),r)
+		draw_colored_polygon(PackedVector2Array([Vector2(-6,-19),Vector2(6,-19),Vector2(0,-7)]),tint)
+		var f = UIKit.bold()
+		draw_string(f,Vector2(r.position.x+20,r.position.y+31),text,HORIZONTAL_ALIGNMENT_LEFT,w-40,20,UIKit.TEXT)
+		draw_set_transform(Vector2.ZERO)

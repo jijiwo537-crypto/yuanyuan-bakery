@@ -1,0 +1,145 @@
+<title>圓圓台詞編輯室</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+:root{--bg:#f6ecdc;--panel:#fffaf1;--line:#e3d2b6;--ink:#4a2f27;--muted:#8a6c58;--accent:#e2566f;--chip:#f1e3ca;--gold:#e9a83a;--edge:#4a2f27;--font:"Noto Sans TC",system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#231914;--panel:#2f231c;--line:#4a3a2f;--ink:#f6e6d2;--muted:#c4a88f;--accent:#ff8197;--chip:#3b2c23;--edge:#c4a88f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#231914;--panel:#2f231c;--line:#4a3a2f;--ink:#f6e6d2;--muted:#c4a88f;--accent:#ff8197;--chip:#3b2c23;--edge:#c4a88f;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);margin:0;padding-block:20px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{max-width:1240px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+h1{font-weight:900;font-size:clamp(22px,4vw,30px);margin:0}
+.sub{color:var(--muted);font-size:14px;margin:4px 0 0;max-width:62ch}
+main{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:16px;max-width:1240px;margin:0 auto}
+@media (max-width:780px){main{grid-template-columns:minmax(0,1fr)}}
+nav{display:flex;flex-direction:column;gap:6px}
+@media (max-width:780px){nav{flex-direction:row;overflow-x:auto;padding-bottom:6px}}
+nav h3{font-size:12px;letter-spacing:.08em;color:var(--muted);margin:10px 4px 2px}
+@media (max-width:780px){nav h3{display:none}}
+.item{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:8px 10px;cursor:pointer;color:var(--ink);font:inherit;text-align:left;min-width:0;flex:none}
+.item .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--edge);flex:none}
+.item b{font-size:14px}.item small{display:block;color:var(--muted);font-size:11px}
+.item[aria-current="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0;margin-bottom:14px}
+.card h2{font-size:16px;margin:0;font-weight:900}
+.card .hint{font-size:12px;color:var(--muted);margin:0}
+.lines{display:flex;flex-direction:column;gap:6px}
+.line{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center}
+.step{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:6px;align-items:center}
+@media (max-width:560px){.step{grid-template-columns:minmax(0,1fr) auto}.step select{grid-column:1/-1}}
+input[type=text],input[type=number],select,textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.mini{font:inherit;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:9px;padding:6px 9px;cursor:pointer;white-space:nowrap}
+.mini.del{color:#c0485c}
+.btn{font:inherit;font-weight:700;font-size:14px;border-radius:12px;padding:9px 14px;border:2px solid var(--edge);background:var(--chip);color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--accent);color:#fff}
+.choice{border:2px dashed var(--gold);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.choice .opt{border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+textarea#code{font-family:ui-monospace,Menlo,monospace;font-size:11px;height:70px;resize:vertical}
+#status{font-size:13px;color:var(--muted)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--chip);color:var(--muted)}
+/* Scene preview in the game's style. */
+#preview{position:fixed;inset:0;background:rgba(30,16,10,.55);display:none;align-items:flex-end;justify-content:center;padding:0 16px 7vh;z-index:9}
+#preview.on{display:flex}
+#preview .bar{position:fixed;left:0;right:0;height:9vh;background:#2a1710}
+#preview .bar.top{top:0}#preview .bar.bot{bottom:0}
+.dlg{position:relative;width:min(900px,100%);background:#fbedd3;border:4px solid #4a2f27;border-radius:26px;padding:34px 26px 26px;color:#5b3a2e;font-weight:700;font-size:clamp(17px,2.6vw,24px);min-height:130px;cursor:pointer;z-index:2}
+.dlg .who{position:absolute;top:-22px;left:24px;padding:6px 22px;border-radius:99px;border:3px solid #4a2f27;color:#fff;font-weight:900;font-size:18px;text-shadow:0 0 3px #4a2f27,0 0 3px #4a2f27}
+.opts{display:flex;flex-direction:column;gap:10px;margin-bottom:14px;width:min(620px,100%);z-index:2;position:relative}
+.opts button{font:inherit;font-weight:900;font-size:18px;color:#fff;border:3px solid #4a2f27;border-radius:16px;padding:12px;cursor:pointer;text-shadow:0 0 3px #4a2f27}
+.pv{display:flex;flex-direction:column;align-items:center;width:100%}
+</style>
+<header>
+  <div><h1>圓圓台詞編輯室</h1><p class="sub">每位角色說的話、每段特殊劇情都在這裡。改好後按「複製台詞碼」，到遊戲「設定 → 貼上台詞碼」就會套用。也會自動存一份給 Claude。</p></div>
+  <div class="actions"><button class="btn" id="reset">全部還原預設</button></div>
+</header>
+<main>
+  <nav id="nav"></nav>
+  <section id="edit"></section>
+</main>
+<div class="card" style="max-width:1240px;margin:16px auto 0">
+  <h2>台詞碼</h2>
+  <textarea id="code" readonly aria-label="台詞碼"></textarea>
+  <div class="actions"><button class="btn primary" id="copy">複製台詞碼</button><span id="status">尚未修改。</span></div>
+</div>
+<div id="preview" role="dialog" aria-label="劇情預覽"><div class="bar top"></div><div class="bar bot"></div><div class="pv"><div class="opts" id="opts"></div><div class="dlg" id="dlg"><span class="who" id="who"></span><span id="say"></span></div></div></div>
+<script>
+const DEFAULT={"format": "yuanyuan-story", "version": 1, "note": "所有台詞都是草稿，請在台詞編輯室（studio/story.html）改成你自己的版本。", "speakers": {"yuanyuan": {"name": "圓圓", "color": "f590a0"}, "riceball": {"name": "飯糰", "color": "9fc6dc"}, "laide": {"name": "萊得", "color": "7ccf8f"}, "orange": {"name": "橘子", "color": "f5a54a"}, "anthony": {"name": "安東尼", "color": "a9a3c9"}, "mimi": {"name": "咪咪熊", "color": "d9a27a"}}, "lines": {"yuanyuan": {"open": ["今天也要做出讓大家幸福的甜點！", "烤箱預熱好了，開店囉！"], "close": ["今天辛苦了，大家都吃得好開心。", "打烊囉～明天見！"], "perfect": ["這一份，完美！", "烤色剛剛好～"]}, "riceball": {"greet": ["窗邊的位置還在嗎？", "啾啾！我又來了！"], "chat": ["窗邊這張桌子，剛好放得下我的長尾巴。", "我想要一個圓滾滾的布丁。", "今天枝頭的風，有奶油香！"], "waiting": ["尾巴……開始不耐煩地抖了。", "啾……還要很久嗎？"], "served": ["啾啾！謝謝圓圓！", "好香！我要慢慢吃。"], "perfect": ["這是我吃過最圓的甜點！", "我要把這份美味唱成一首歌！"], "leave": ["下次見，啾！"]}, "laide": {"greet": ["呱。今天也來打擾了。", "雨停了，剛好來吃甜點。"], "chat": ["我很期待。嘴角天生就長這樣。", "剛剛池塘下過雨，想來吃一份熱甜點。", "飯糰說窗邊的位置很好。"], "waiting": ["我不急……真的不急。呱。", "肚子在唱歌了。"], "served": ["呱！看起來好好吃。", "謝謝，我會吃得乾乾淨淨。"], "perfect": ["嘴角……好像又更上揚了。", "這份甜點，值得寫進我的日記。"], "leave": ["呱，明天見。"]}, "orange": {"greet": ["喵～聞到奶油香就來了。", "今天的陽光剛剛好，喵。"], "chat": ["聞到奶油香，尾巴就自己翹起來了。", "今天想吃軟綿綿的東西，喵。", "窗邊曬太陽，配一份甜點剛剛好。"], "waiting": ["喵……我要打瞌睡了……", "尾巴開始甩來甩去了喵。"], "served": ["喵嗚！開動！", "謝謝圓圓，呼嚕嚕。"], "perfect": ["呼嚕嚕嚕嚕……太幸福了喵。", "這是我今年吃過最棒的！"], "leave": ["我去曬太陽囉，喵～"]}, "anthony": {"greet": ["我的鼻子告訴我，今天有新甜點。", "嗨，表妹。大概是表妹。"], "chat": ["我的鼻子很長，但我只聞得到甜點。", "可以坐靠窗一點嗎？我的耳朵想曬太陽。", "圓圓是我的表妹，大概吧。"], "waiting": ["我的鼻子在抗議了。", "耳朵……開始扇風了。"], "served": ["謝謝！我用鼻子聞了三次，確定很好吃。", "好棒，我開動了。"], "perfect": ["這個香味，我會記一輩子。", "完美！我的耳朵都豎起來了。"], "leave": ["我會再來的，表妹。"]}, "mimi": {"greet": ["今天的蝴蝶結是新的喔！", "咪咪熊來了～"], "chat": ["今天的蝴蝶結是新的喔！", "蜂蜜……有沒有加蜂蜜的甜點？", "我可以再坐一下下嗎？"], "waiting": ["咪咪……肚子餓餓……", "還要等一下下嗎？"], "served": ["哇！謝謝圓圓！", "看起來甜甜的，好開心！"], "perfect": ["這是全世界最好吃的！", "我要跟蝴蝶結一起拍照！"], "leave": ["掰掰～我明天還要來！"]}}, "events": [{"id": "riceball_tail", "guest": "riceball", "title": "長尾巴的煩惱", "trigger": {"heart": 2, "day": 2, "chance": 0.7}, "scene": [{"who": "riceball", "text": "圓圓……我可以跟你說一件事嗎？"}, {"who": "yuanyuan", "text": "當然可以，怎麼了？"}, {"who": "riceball", "text": "我的尾巴太長了，上次在別的店打翻了三個杯子……"}, {"who": "riceball", "text": "從那之後，我就只敢坐在窗邊。"}, {"choice": [{"text": "你的尾巴很漂亮，不用怕！", "heart": 2, "then": [{"who": "riceball", "text": "真、真的嗎？啾……謝謝你。"}]}, {"text": "那我幫你準備特別的座位！", "heart": 1, "then": [{"who": "riceball", "text": "特別的座位？聽起來好厲害！"}]}]}, {"who": "yuanyuan", "text": "我請你吃一個圓滾滾的布丁，吃完就會有勇氣了！"}, {"who": "riceball", "text": "啾啾！我要最圓的那一個！"}], "request": {"recipe": 0, "note": "最圓的焦糖布丁"}, "ending": [{"who": "riceball", "text": "好圓、好甜……我覺得尾巴都變輕了！"}, {"who": "riceball", "text": "下次，我想試試坐在店中間。"}, {"who": "yuanyuan", "text": "隨時歡迎你！"}], "reward": {"coins": 200, "stars": 3}}, {"id": "riceball_choir", "guest": "riceball", "title": "山雀合唱團", "after": "riceball_tail", "trigger": {"heart": 4, "day": 4, "chance": 0.6}, "scene": [{"who": "riceball", "text": "圓圓！我加入了森林的山雀合唱團！"}, {"who": "yuanyuan", "text": "哇，恭喜你！"}, {"who": "riceball", "text": "可是明天是第一次演出……我好緊張，聲音一直發抖。"}, {"choice": [{"text": "緊張代表你很重視它。", "heart": 2, "then": [{"who": "riceball", "text": "……對耶，我真的很想唱好。"}]}, {"text": "吃點甜的就不抖了！", "heart": 1, "then": [{"who": "riceball", "text": "真的嗎？那我要多吃一點！"}]}]}, {"who": "yuanyuan", "text": "我做一份莓莓小蛋糕給你，酸酸甜甜的，可以讓喉嚨開開的。"}], "request": {"recipe": 1, "note": "演出前的莓莓小蛋糕"}, "ending": [{"who": "riceball", "text": "啾～啾啾～♪"}, {"who": "riceball", "text": "聲音不抖了！明天你一定要來聽！"}, {"who": "yuanyuan", "text": "我會帶甜點去幫你加油！"}], "reward": {"coins": 350, "stars": 5}}, {"id": "laide_rain", "guest": "laide", "title": "下雨天的約定", "trigger": {"heart": 2, "day": 2, "chance": 0.7}, "scene": [{"who": "laide", "text": "呱。今天的雨聲很好聽。"}, {"who": "yuanyuan", "text": "萊得好像很喜歡下雨天呢。"}, {"who": "laide", "text": "小時候，奶奶會在下雨天帶我去吃熱甜點。"}, {"who": "laide", "text": "她說：「雨天的甜點，會比晴天更甜。」"}, {"choice": [{"text": "那今天我們也來試試看！", "heart": 2, "then": [{"who": "laide", "text": "……呱。嘴角好像又上揚了。"}]}, {"text": "你的奶奶一定很溫柔。", "heart": 2, "then": [{"who": "laide", "text": "嗯。她的笑容，跟你有點像。"}]}]}, {"who": "yuanyuan", "text": "我幫你做一份暖呼呼的甜點。"}], "request": {"recipe": 12, "fallback": [5, 0], "note": "雨天的暖呼呼甜點"}, "ending": [{"who": "laide", "text": "……真的比晴天更甜。"}, {"who": "laide", "text": "謝謝你，圓圓。下雨天，我還會再來。"}], "reward": {"coins": 220, "stars": 3}}, {"id": "laide_star", "guest": "laide", "title": "池塘裡的星星", "after": "laide_rain", "trigger": {"heart": 4, "day": 5, "chance": 0.6}, "scene": [{"who": "laide", "text": "圓圓，你看過池塘裡的星星嗎？"}, {"who": "yuanyuan", "text": "池塘裡也有星星？"}, {"who": "laide", "text": "晴朗的夜晚，星星會掉進水裡。我想把那個畫面做成甜點送給大家。"}, {"choice": [{"text": "我們一起做！", "heart": 2, "then": [{"who": "laide", "text": "呱！一起！"}]}, {"text": "那一定很美。", "heart": 1, "then": [{"who": "laide", "text": "嗯，一定。"}]}]}, {"who": "yuanyuan", "text": "先從一份抹茶雲朵塔開始吧，綠綠的就像池塘！"}], "request": {"recipe": 2, "fallback": [1, 0], "note": "像池塘一樣的抹茶雲朵塔"}, "ending": [{"who": "laide", "text": "上面的糖粉……就像星星。"}, {"who": "laide", "text": "這是我吃過最美的池塘。"}], "reward": {"coins": 380, "stars": 5}}, {"id": "orange_nap", "guest": "orange", "title": "被吵醒的午睡", "trigger": {"heart": 2, "day": 2, "chance": 0.7}, "scene": [{"who": "orange", "text": "喵嗚……"}, {"who": "yuanyuan", "text": "橘子，你今天看起來好睏喔。"}, {"who": "orange", "text": "隔壁在施工，吵得我一整個下午都睡不著，喵。"}, {"choice": [{"text": "那在店裡睡一下吧。", "heart": 2, "then": [{"who": "orange", "text": "真的可以嗎？呼嚕嚕……"}]}, {"text": "我給你一杯提神的！", "heart": 1, "then": [{"who": "orange", "text": "喵！提神的我也要！"}]}]}, {"who": "yuanyuan", "text": "先吃點東西，我幫你準備。"}], "request": {"recipe": 5, "fallback": [0], "note": "讓橘子打起精神的飲品"}, "ending": [{"who": "orange", "text": "呼嚕嚕……肚子飽飽，好舒服……"}, {"who": "orange", "text": "圓圓的店，是全鎮最好睡的地方，喵。"}], "reward": {"coins": 200, "stars": 3}}, {"id": "orange_recipe", "guest": "orange", "title": "橘子的秘密配方", "after": "orange_nap", "trigger": {"heart": 5, "day": 6, "chance": 0.6}, "scene": [{"who": "orange", "text": "圓圓，我有一個秘密要告訴你，喵。"}, {"who": "orange", "text": "我以前……是一家餅乾店的看板貓。"}, {"who": "orange", "text": "老闆退休前，把配方交給了我。"}, {"choice": [{"text": "你願意分享給我嗎？", "heart": 2, "then": [{"who": "orange", "text": "因為是你，所以可以喵。"}]}, {"text": "那你一定很想念那家店。", "heart": 2, "then": [{"who": "orange", "text": "嗯……可是現在，我有這裡了。"}]}]}, {"who": "yuanyuan", "text": "我們一起照著配方烤一份奶油小餅乾吧！"}], "request": {"recipe": 4, "fallback": [0], "note": "秘密配方的奶油小餅乾"}, "ending": [{"who": "orange", "text": "就是這個味道……喵嗚……"}, {"who": "orange", "text": "老闆一定也會很開心。"}], "reward": {"coins": 420, "stars": 6}}, {"id": "anthony_cousin", "guest": "anthony", "title": "真的是表妹嗎？", "trigger": {"heart": 2, "day": 3, "chance": 0.7}, "scene": [{"who": "anthony", "text": "圓圓，我回家翻了族譜。"}, {"who": "yuanyuan", "text": "族譜！？"}, {"who": "anthony", "text": "上面沒有你的名字……可是我總覺得我們很像。"}, {"choice": [{"text": "我們都很愛甜點！", "heart": 2, "then": [{"who": "anthony", "text": "對！這一定就是血緣。"}]}, {"text": "我們都有圓圓的耳朵？", "heart": 1, "then": [{"who": "anthony", "text": "……我的耳朵比較大一點。"}]}]}, {"who": "yuanyuan", "text": "不管是不是表妹，你都是店裡重要的客人喔。"}, {"who": "anthony", "text": "那……請給我一份家人才吃得到的甜點。"}], "request": {"recipe": 1, "fallback": [0], "note": "家人才吃得到的甜點"}, "ending": [{"who": "anthony", "text": "我決定了，從今天起你就是我的表妹。"}, {"who": "yuanyuan", "text": "好～表哥！"}], "reward": {"coins": 240, "stars": 3}}, {"id": "anthony_birthday", "guest": "anthony", "title": "大象的生日", "after": "anthony_cousin", "trigger": {"heart": 5, "day": 7, "chance": 0.6}, "scene": [{"who": "anthony", "text": "今天……是我的生日。"}, {"who": "yuanyuan", "text": "咦！怎麼不早說！"}, {"who": "anthony", "text": "因為每年都沒有人記得，我也就不說了。"}, {"choice": [{"text": "從今年開始，我會記得！", "heart": 3, "then": [{"who": "anthony", "text": "……鼻子突然有點酸。"}]}, {"text": "那今天一定要好好慶祝！", "heart": 2, "then": [{"who": "anthony", "text": "慶祝……聽起來很棒。"}]}]}, {"who": "yuanyuan", "text": "等我一下，我去做一份生日蛋糕！"}], "request": {"recipe": 6, "fallback": [1, 0], "note": "安東尼的生日蛋糕"}, "ending": [{"who": "yuanyuan", "text": "生日快樂，安東尼！"}, {"who": "anthony", "text": "這是我收過最好的禮物。謝謝你，表妹。"}], "reward": {"coins": 450, "stars": 6}}, {"id": "mimi_ribbon", "guest": "mimi", "title": "不見的蝴蝶結", "trigger": {"heart": 2, "day": 2, "chance": 0.7}, "scene": [{"who": "mimi", "text": "嗚嗚……圓圓……"}, {"who": "yuanyuan", "text": "咪咪熊怎麼哭了？"}, {"who": "mimi", "text": "奶奶送我的蝴蝶結，不見了……"}, {"choice": [{"text": "我們一起找找看！", "heart": 2, "then": [{"who": "mimi", "text": "嗯……！"}]}, {"text": "先別哭，吃點甜的。", "heart": 1, "then": [{"who": "mimi", "text": "……甜的？好。"}]}]}, {"who": "yuanyuan", "text": "咦，掛在門口的盆栽上耶！"}, {"who": "mimi", "text": "真的！是我的蝴蝶結！"}, {"who": "yuanyuan", "text": "為了慶祝，我請你吃布丁！"}], "request": {"recipe": 0, "note": "找回蝴蝶結的慶祝布丁"}, "ending": [{"who": "mimi", "text": "嘿嘿，蝴蝶結回來了，布丁也好好吃！"}, {"who": "mimi", "text": "圓圓是英雄！"}], "reward": {"coins": 200, "stars": 3}}, {"id": "mimi_honey", "guest": "mimi", "title": "蜂蜜大冒險", "after": "mimi_ribbon", "trigger": {"heart": 4, "day": 5, "chance": 0.6}, "scene": [{"who": "mimi", "text": "圓圓！我在森林裡找到一棵蜂蜜樹！"}, {"who": "mimi", "text": "可是蜜蜂好兇，我只拿到一小罐……"}, {"who": "mimi", "text": "可以用這罐蜂蜜，做成甜點嗎？"}, {"choice": [{"text": "一點點也夠做出魔法！", "heart": 2, "then": [{"who": "mimi", "text": "魔法！咪咪熊最喜歡魔法了！"}]}, {"text": "下次我陪你一起去！", "heart": 2, "then": [{"who": "mimi", "text": "真的嗎？打勾勾！"}]}]}, {"who": "yuanyuan", "text": "交給我吧！"}], "request": {"recipe": 9, "fallback": [1, 0], "note": "加了森林蜂蜜的甜點"}, "ending": [{"who": "mimi", "text": "……這是森林的味道！"}, {"who": "mimi", "text": "蜜蜂們一定也會想吃的！"}], "reward": {"coins": 380, "stars": 5}}]};
+const RECIPES=["昭和布丁", "莓莓小蛋糕", "抹茶雲朵塔", "馬卡龍塔", "奶油小餅乾", "拿鐵", "奶油杯子蛋糕", "草莓甜甜圈", "冰紅茶", "生乳捲", "檸檬塔", "草莓牛奶", "熱可可", "草莓大福", "抹茶拿鐵", "水果聖代", "泡芙", "藍莓起司蛋糕", "永恆星夜蛋糕", "蜂蜜奶油鬆餅", "巧克力醬鬆餅", "草莓鬆餅", "奶酥厚片", "巧克力厚片", "草莓厚片", "哈密瓜奶油蘇打", "藍色奶油蘇打", "咖啡漂浮", "奶蓋紅茶", "奶蓋抹茶", "維也納咖啡", "巧克力布朗尼", "草莓千層蛋糕", "抹茶千層蛋糕", "巧克力千層蛋糕", "焦糖舒芙蕾", "抹茶舒芙蕾", "熔岩巧克力蛋糕", "草莓舒芙蕾鬆餅", "抹茶聖代", "巧克力聖代"];
+const CATS={greet:'進門打招呼',chat:'點一下聊天',waiting:'等太久時',served:'送餐時',perfect:'吃到完美甜點',leave:'離開時',open:'開店時',close:'打烊時'};
+let book=JSON.parse(JSON.stringify(DEFAULT)),sel='c:yuanyuan',db=null,saveTimer=0,dirty=false;
+const $=s=>document.querySelector(s);
+const el=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==='on')for(const[ev,fn]of Object.entries(v))e.addEventListener(ev,fn);else if(k==='text')e.textContent=v;else e.setAttribute(k,v)}for(const c of kids)if(c!=null)e.append(c);return e};
+const speakers=()=>Object.keys(book.speakers);
+const nameOf=w=>(book.speakers[w]||{}).name||w;
+const colorOf=w=>'#'+((book.speakers[w]||{}).color||'f590a0');
+function changed(){dirty=true;$('#code').value=code();$('#status').textContent='已修改，記得複製到遊戲。';try{localStorage.setItem('yy-story-1',JSON.stringify(book))}catch(e){}clearTimeout(saveTimer);saveTimer=setTimeout(save,900)}
+function code(){return 'YYST1:'+btoa(unescape(encodeURIComponent(JSON.stringify(book))))}
+async function save(){if(!db)return;try{await db.doc('story/current').set({version:1,book,updated:Date.now()});$('#status').textContent='已儲存，Claude 也讀得到這份台詞。'}catch(e){$('#status').textContent='已記在這台裝置（雲端儲存沒有權限）。'}}
+function buildNav(){
+  const nav=$('#nav');nav.replaceChildren(el('h3',{text:'角色台詞'}));
+  for(const w of speakers()){const b=el('button',{class:'item','aria-current':String(sel==='c:'+w),on:{click:()=>{sel='c:'+w;render()}}},el('span',{class:'dot',style:'background:'+colorOf(w)}),el('span',{},el('b',{text:nameOf(w)}),el('small',{text:Object.values(book.lines[w]||{}).flat().length+' 句'})));nav.append(b)}
+  nav.append(el('h3',{text:'特殊劇情'}));
+  book.events.forEach((e,i)=>nav.append(el('button',{class:'item','aria-current':String(sel==='e:'+i),on:{click:()=>{sel='e:'+i;render()}}},el('span',{class:'dot',style:'background:'+colorOf(e.guest)}),el('span',{},el('b',{text:e.title}),el('small',{text:nameOf(e.guest)+' · 好感 Lv.'+((e.trigger||{}).heart||1)})))));
+  nav.append(el('button',{class:'item',on:{click:()=>{const g=speakers().find(s=>s!=='yuanyuan');book.events.push({id:'story_'+Date.now().toString(36),guest:g,title:'新的故事',trigger:{heart:2,day:1,chance:.6},scene:[{who:g,text:'……'}],request:{recipe:0,note:''},ending:[{who:g,text:'謝謝你！'}],reward:{coins:200,stars:3}});sel='e:'+(book.events.length-1);changed();render()}}},el('b',{text:'＋ 新增劇情'})));
+}
+function lineRow(arr,i,onDel){return el('div',{class:'line'},el('span',{class:'tag',text:String(i+1)}),el('input',{type:'text',value:arr[i],'aria-label':'台詞',on:{input:e=>{arr[i]=e.target.value;changed()}}}),el('button',{class:'mini del',text:'刪除',on:{click:onDel}}))}
+function renderChar(w){
+  const box=$('#edit');box.replaceChildren();
+  const lines=book.lines[w]=book.lines[w]||{};
+  const cats=w==='yuanyuan'?['open','close','perfect']:['greet','chat','waiting','served','perfect','leave'];
+  box.append(el('div',{class:'card'},el('h2',{text:nameOf(w)+' 的台詞'}),el('p',{class:'hint',text:'每一類會隨機挑一句。台詞會出現在頭上的對話泡泡、聊天框裡。'})));
+  for(const c of cats){const arr=lines[c]=lines[c]||[];const list=el('div',{class:'lines'});const draw=()=>{list.replaceChildren(...arr.map((_,i)=>lineRow(arr,i,()=>{arr.splice(i,1);changed();draw()})))};draw();
+    box.append(el('div',{class:'card'},el('h2',{text:CATS[c]}),list,el('div',{class:'actions'},el('button',{class:'mini',text:'＋ 新增一句',on:{click:()=>{arr.push('');changed();draw();list.lastChild.querySelector('input').focus()}}}))))}
+}
+function whoSelect(step){const s=el('select',{'aria-label':'說話的人',on:{change:e=>{step.who=e.target.value;changed()}}});for(const w of speakers()){const o=el('option',{value:w,text:nameOf(w)});if(w===step.who)o.selected=true;s.append(o)}return s}
+function stepsEditor(steps,allowChoice){
+  const wrap=el('div',{class:'lines'});
+  const draw=()=>{wrap.replaceChildren();steps.forEach((st,i)=>{
+    const tools=el('div',{class:'actions'},el('button',{class:'mini',text:'↑','aria-label':'上移',on:{click:()=>{if(i>0){[steps[i-1],steps[i]]=[steps[i],steps[i-1]];changed();draw()}}}}),el('button',{class:'mini del',text:'刪除',on:{click:()=>{steps.splice(i,1);changed();draw()}}}));
+    if(st.choice){const c=el('div',{class:'choice'},el('div',{class:'actions'},el('b',{text:'選項（玩家二選一）'}),tools));
+      st.choice.forEach((o,k)=>{o.then=o.then||[];c.append(el('div',{class:'opt'},el('div',{class:'step'},el('span',{class:'tag',text:'選項 '+(k+1)}),el('input',{type:'text',value:o.text,'aria-label':'選項文字',on:{input:e=>{o.text=e.target.value;changed()}}}),el('label',{class:'tag'},'好感 +',el('input',{type:'number',min:0,max:5,value:o.heart||0,style:'width:56px',on:{input:e=>{o.heart=+e.target.value||0;changed()}}}))),el('small',{class:'hint',text:'選了之後的回應：'}),stepsEditor(o.then,false),el('button',{class:'mini del',text:'刪除這個選項',on:{click:()=>{st.choice.splice(k,1);changed();draw()}}})))});
+      c.append(el('button',{class:'mini',text:'＋ 新增選項',on:{click:()=>{st.choice.push({text:'',heart:1,then:[]});changed();draw()}}}));wrap.append(c)}
+    else wrap.append(el('div',{class:'step'},whoSelect(st),el('input',{type:'text',value:st.text,'aria-label':'台詞',on:{input:e=>{st.text=e.target.value;changed()}}}),tools))});
+    const add=el('div',{class:'actions'},el('button',{class:'mini',text:'＋ 台詞',on:{click:()=>{const last=steps.filter(s=>!s.choice).slice(-1)[0];steps.push({who:last?last.who:'yuanyuan',text:''});changed();draw()}}}));
+    if(allowChoice)add.append(el('button',{class:'mini',text:'＋ 選項',on:{click:()=>{steps.push({choice:[{text:'',heart:2,then:[]},{text:'',heart:1,then:[]}]});changed();draw()}}}));
+    wrap.append(add)};
+  draw();return wrap}
+function num(label,obj,key,step=1){return el('label',{},label,el('input',{type:'number',step,value:obj[key]??'',on:{input:e=>{obj[key]=e.target.value===''?undefined:+e.target.value;changed()}}}))}
+function renderEvent(i){
+  const e=book.events[i],box=$('#edit');box.replaceChildren();
+  e.trigger=e.trigger||{};e.reward=e.reward||{};e.ending=e.ending||[];
+  const g=el('select',{on:{change:x=>{e.guest=x.target.value;changed();buildNav()}}});for(const w of speakers())if(w!=='yuanyuan'){const o=el('option',{value:w,text:nameOf(w)});if(w===e.guest)o.selected=true;g.append(o)}
+  const after=el('select',{on:{change:x=>{if(x.target.value)e.after=x.target.value;else delete e.after;changed()}}},el('option',{value:'',text:'（不需要）'}));for(const o of book.events)if(o!==e){const op=el('option',{value:o.id,text:o.title});if(o.id===e.after)op.selected=true;after.append(op)}
+  box.append(el('div',{class:'card'},el('div',{class:'actions',style:'justify-content:space-between'},el('h2',{text:'特殊劇情'}),el('div',{class:'actions'},el('button',{class:'btn primary',text:'▶ 預覽劇情',on:{click:()=>preview([...e.scene,{mark:'— 客人吃到特別甜點後 —'},...e.ending])}}),el('button',{class:'mini del',text:'刪除劇情',on:{click:ev=>twoStep(ev.currentTarget,'再按一次刪除',()=>{book.events.splice(i,1);sel='c:yuanyuan';changed();render()})}}))),
+    el('div',{class:'grid'},el('label',{},'標題',el('input',{type:'text',value:e.title,on:{input:x=>{e.title=x.target.value;changed();buildNav()}}})),el('label',{},'主角',g),num('好感度 Lv. 達到',e.trigger,'heart'),num('第幾天之後',e.trigger,'day'),num('觸發機率 (0~1)',e.trigger,'chance',.1),el('label',{},'先完成這段劇情',after))));
+  box.append(el('div',{class:'card'},el('h2',{text:'開場對話'}),el('p',{class:'hint',text:'客人頭上出現「！」，玩家點下去就會播放。可以加入選項。'}),stepsEditor(e.scene,true)));
+  e.request=e.request||{recipe:0};const rs=el('select',{on:{change:x=>{e.request.recipe=+x.target.value;changed()}}});RECIPES.forEach((r,k)=>{const o=el('option',{value:k,text:r});if(k===e.request.recipe)o.selected=true;rs.append(o)});
+  box.append(el('div',{class:'card'},el('h2',{text:'特別請求'}),el('p',{class:'hint',text:'對話結束後客人會點這道甜點（如果還沒在菜單上，會換成菜單上的料理）。送達後播放結尾。'}),el('div',{class:'grid'},el('label',{},'甜點',rs),el('label',{},'請求說明',el('input',{type:'text',value:e.request.note||'',on:{input:x=>{e.request.note=x.target.value;changed()}}}))),));
+  box.append(el('div',{class:'card'},el('h2',{text:'結尾對話'}),stepsEditor(e.ending,false)));
+  box.append(el('div',{class:'card'},el('h2',{text:'獎勵'}),el('div',{class:'grid'},num('金幣',e.reward,'coins'),num('甜星',e.reward,'stars'))));
+}
+// The viewer has no confirm(): ask by changing the button, act on a second tap.
+function twoStep(btn,question,act){if(btn.dataset.armed){act();return}btn.dataset.armed='1';const old=btn.textContent;btn.textContent=question;setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=old}},3000)}
+function render(){buildNav();const [k,v]=sel.split(':');if(k==='c')renderChar(v);else renderEvent(+v)}
+function preview(steps){
+  const flat=[];const pv=$('#preview');let i=-1;
+  const show=()=>{i++;$('#opts').replaceChildren();if(i>=steps.length){pv.classList.remove('on');return}
+    const s=steps[i];
+    if(s.mark){$('#who').textContent='';$('#who').style.display='none';$('#say').textContent=s.mark;return}
+    if(s.choice){const cols=['#f590a0','#7ccfaf','#8cc8f5'];s.choice.forEach((o,k)=>$('#opts').append(el('button',{style:'background:'+cols[k%3],text:o.text||'（空白選項）',on:{click:ev=>{ev.stopPropagation();steps=[...steps.slice(0,i+1),...(o.then||[]),...steps.slice(i+1)];show()}}})));return}
+    $('#who').style.display='';$('#who').textContent=nameOf(s.who);$('#who').style.background=colorOf(s.who);$('#say').textContent=s.text};
+  $('#dlg').onclick=()=>{if(!(steps[i]||{}).choice)show()};pv.onclick=e=>{if(e.target===pv)pv.classList.remove('on')};
+  pv.classList.add('on');show()}
+$('#copy').addEventListener('click',async()=>{const ta=$('#code');try{await navigator.clipboard.writeText(ta.value);$('#status').textContent='已複製！到遊戲「設定 → 貼上台詞碼」。'}catch(e){ta.focus();ta.select();$('#status').textContent='請長按文字框全選並複製。'}});
+$('#reset').addEventListener('click',ev=>twoStep(ev.currentTarget,'再按一次確認還原',()=>{book=JSON.parse(JSON.stringify(DEFAULT));sel='c:yuanyuan';changed();render()}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#preview').classList.remove('on')});
+function start(saved){if(saved&&saved.format==='yuanyuan-story'&&Array.isArray(saved.events))book=saved;render();$('#code').value=code()}
+let local=null;try{local=JSON.parse(localStorage.getItem('yy-story-1')||'null')}catch(e){}
+start(local);
+(async()=>{try{db=window.claude?await window.claude.use('db'):null;if(!db)return;const snap=await db.doc('story/current').get();const d=snap&&snap.exists?snap.data():null;if(d&&d.book&&!dirty){start(d.book);$('#status').textContent='已載入上次儲存的台詞。'}}catch(e){db=null}})();
+</script>

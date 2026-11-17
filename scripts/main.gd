@@ -25,6 +25,13 @@ var quest_tracker: HUD.QuestTracker
 var sheet_after := Callable()
 var checkin_offered = ""
 var quest_tab = "main"
+var story: Story
+var story_playing = false
+## Gameplay spice: today's featured dish, VIP seats, and the lunch rush.
+var vip_slots: Dictionary = {}
+var rush_left = 0.0
+var rush_done = false
+const RUSH_SECONDS = 20.0
 var sheet_title: HUD.Ribbon
 var sheet_sub: Label
 var icons: IconStudio
@@ -90,6 +97,7 @@ var action_label: Label
 var prize_camera: Camera3D
 
 func _ready() -> void:
+	story = Story.new(state)
 	var measuring = FileAccess.file_exists("user://measure_next_launch")
 	if measuring:
 		DirAccess.remove_absolute("user://measure_next_launch")
@@ -125,10 +133,10 @@ func _ready() -> void:
 	ui.add_child(warm)
 	# Every reward word, at the size it is shown, so none is rasterised mid-play.
 	var digits = "+-0123456789"
-	PopText.prewarm(ui,[[digits+" EXP",48],[digits,58],[digits+"好感度 Lv.UPGRADE!",48],["LEVEL UP!",58],
-		["完美出爐！",70],["好吃！完成！",58],["下一份！小圓圓送餐中吃完還想再點！",40],
+	PopText.prewarm(ui,[[digits+" EXP",32],[digits,48],[digits,40],[digits,32],[digits+"好感度 Lv.UPGRADE!★",40],["LEVEL UP!★"+digits,48],["LEVEL UP!",104],
+		["完美出爐！NEW",70],["好吃！完成！",58],["下一份！小圓圓送餐中吃完還想再點！",32],
 		["MISSOK",44],["OK",48],["GOOD",54],["GREAT",64],["PERFECT!",84],
-		["開店囉!打烊囉",118,"ceremony"]])
+		["開店囉!打烊囉故事完成第章0123456789！",118,"ceremony"],["午間尖峰！",58],["本日推薦VIP×2・尖峰+0123456789",32]])
 	world.refresh_upgrade_props(state)
 	get_viewport().size_changed.connect(fit_playfield)
 	refresh()
@@ -399,6 +407,8 @@ func build_ui() -> void:
 	quest_dot.position = Vector2(42,-12)
 	quest_dot.size = Vector2(28,28)
 	quests.add_child(quest_dot)
+	var store = icon_button(ui,"shop",Vector2(1500,350),func(): show_store(),"商店")
+	hud_right.append(store)
 	quest_tracker = HUD.QuestTracker.new()
 	quest_tracker.position = Vector2(26,168)
 	quest_tracker.size = Vector2(372,58)
@@ -509,7 +519,7 @@ func refresh() -> void:
 		var b = BakeryOrder.new()
 		b.size = Vector2(82,82)
 		var slot = pins.size()
-		b.pressed.connect(func(): request_order(slot))
+		b.pressed.connect(func(): tap_order(slot))
 		b.z_index = 2
 		b.visible = false
 		ui.add_child(b)
@@ -534,10 +544,19 @@ func place_pins() -> void:
 			if b.guest != person:
 				b.guest = person
 				b.replay()
+				story.clear_slot(i)
+				vip_slots.erase(i)
 			b.position = world_to_ui(person.global_position+Vector3(0,1.9,0))-Vector2(41,76)
 			# Only a real booking shows a bubble (and only those can be tapped).
-			b.visible = not modal.visible and person.get_meta("seated",false) and i < state.data.guests.size() and int(state.data.guests[i]) >= 0 and not person.has_meta("served")
+			b.visible = not modal.visible and not story_playing and person.get_meta("seated",false) and i < state.data.guests.size() and int(state.data.guests[i]) >= 0 and not person.has_meta("served")
 			b.patience = state.data.patience[i]
+			if b.visible and (not b.has_meta("met") or b.get_meta("met") != person):
+				b.set_meta("met",person)
+				guest_seated(i,person)
+			if b.visible and b.patience < 30.0 and not person.has_meta("whined"):
+				person.set_meta("whined",true)
+				if state.rng.randf() < 0.6: say(person,story.line(guest_id_at(i),"waiting"),Color("ffe9ec"))
+			b.story_mark = 2 if int(story.request.get("slot",-1)) == i else (1 if not story.offer(i).is_empty() else (3 if vip_slots.has(i) else 0))
 		else: b.visible = false
 
 func update_job() -> void:
@@ -681,9 +700,13 @@ func manager_arrived(action: String, index: int) -> void:
 			if not is_instance_valid(guest): guest = null
 			var dish = int(state.data.orders[index])
 			var guest_kind = int(state.data.guests[index])
+			var special_story = str(story.request.event) if int(story.request.get("slot",-1)) == index and int(story.request.get("recipe",-1)) == dish else ""
+			var was_vip = vip_slots.has(index)
+			var was_great = int(state.data.quality) >= 6
 			var result = state.deliver(index)
 			if not result.is_empty():
 				if is_instance_valid(guest): guest.set_meta("served",dish)
+				served_bonus(index,dish,result,was_vip,was_great,special_story,guest)
 				# Decide before anything refreshes the room, so a guest who stays
 				# is never swapped out mid-celebration.
 				var from_stay = world_to_ui((guest.global_position if is_instance_valid(guest) else Vector3.ZERO)+Vector3(0,1.2,0))
@@ -718,7 +741,7 @@ func rhythm_mix(perfect: bool) -> void:
 
 func can_craft(index: int) -> bool:
 	var r = state.recipe(index)
-	if not state.owns(index): toast("這道料理還不在菜單上，去扭蛋機抽抽看！"); return false
+	if not state.owns(index): toast("這道料理還不在菜單上，去商店買買看！"); return false
 	var stock = state.stock_total()
 	if state.data.coins < int(r.cost) and not (index == 0 and stock == 0): toast("金幣不足"); feedback.play("error"); return false
 	return true
@@ -856,7 +879,7 @@ func open_tab(index: int) -> void:
 	if reveal_locked: return
 	match index:
 		0: show_bake()
-		1: show_upgrades()
+		1: show_store()
 		2: show_gacha()
 		3: show_collection()
 
@@ -928,7 +951,7 @@ func dismiss_sheet() -> void:
 
 func show_bake() -> void:
 	active_tab = "bake"
-	var p = new_sheet("今日菜單","菜單 %d / %d 道 · 選一道，圓圓會親手製作。其他料理在扭蛋機等你。" % [state.menu_count(),state.catalog.recipes.size()],760,1040,true)
+	var p = new_sheet("今日菜單","菜單 %d / %d 道 · 選一道，圓圓會親手製作。更多料理在商店等你。" % [state.menu_count(),state.catalog.recipes.size()],760,1040,true)
 	var scroll = ScrollContainer.new()
 	scroll.position = Vector2(24,92)
 	scroll.size = Vector2(992,640)
@@ -969,8 +992,8 @@ func show_bake() -> void:
 		chip(c,Rect2(240,48,96,30),"成本 %d" % r.cost,"coin")
 		label(c,"現有 %d" % int(state.data.stock[i]),Rect2(134,86,120,30),15,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		var index = i
-		var b = button(c,"去扭蛋" if locked else "製作",Rect2(346,72,108,42),func():
-			if not state.owns(index): show_gacha(); return
+		var b = button(c,"去商店" if locked else "製作",Rect2(346,72,108,42),func():
+			if not state.owns(index): show_store("menu"); return
 			close_sheet(); pending_slot = -1; waiting_for_bake = false; world.walk_to(BakeryWorld.STATIONS[state.station(index)].stand,"cook",index),"paper" if locked else "mint",18,false,"capsule" if locked else "")
 		b.disabled = not locked and state.data.coins < int(r.cost)
 		if locked:
@@ -1026,7 +1049,7 @@ func buy_upgrade(kind: String) -> void:
 	toast("小店又長大了一點！")
 	state.save_soon()
 	refresh()
-	show_upgrades()
+	show_store("shop")
 
 func create_prize_view(parent: Node, rect: Rect2, item: Dictionary) -> void:
 	reveal_view = SubViewport.new()
@@ -1090,14 +1113,14 @@ func show_gacha() -> void:
 	gacha_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(gacha_ui)
 	var title = HUD.Ribbon.new()
-	title.text = "菜單扭蛋機"
+	title.text = "收藏扭蛋機"
 	title.font_px = 32
 	title.size = Vector2(380,62)
 	title.position = Vector2(610,26)
 	gacha_ui.add_child(title)
 	chip(gacha_ui,Rect2(590,104,200,40),"擁有 %d 顆" % state.data.stars,"star")
 	chip(gacha_ui,Rect2(810,104,200,40),"菜單 %d / %d" % [state.menu_count(),state.catalog.recipes.size()],"","book")
-	var hint = float_label(gacha_ui,"抽到新料理就會加入菜單 · 重複抽到讓料理升星、售價提高",Rect2(400,858,800,30),16,Color("ffe9c9"))
+	var hint = float_label(gacha_ui,"轉出可愛的收藏品，擺進店裡的展示台 · 重複的收藏返還 1 顆甜星",Rect2(400,858,800,30),16,Color("ffe9c9"))
 	hint.modulate.a = 0.9
 	var b = button(gacha_ui,"轉一顆幸運  {star}3",Rect2(580,716,440,78),draw_prize,"strawberry",30)
 	b.breathe = state.data.motion and state.data.stars >= 3
@@ -1134,9 +1157,9 @@ func play_gacha(item: Dictionary, preview: bool) -> void:
 
 ## The rainbow dish, as a no-cost preview of the top-tier show.
 func preview_prize() -> Dictionary:
-	var index = state.recipe_index("prism")
-	var rec = state.recipe(index)
-	return {"id":"prism","name":rec.name,"rarity":4,"description":rec.get("desc",""),"recipe":index,"duplicate":state.owns(index),"stars":maxi(1,state.menu_stars(index)),"maxed":false,"price":state.price_of(index)}
+	for c in state.catalog.collectibles:
+		if c.id == "rainbow": return {"id":"rainbow","name":c.name,"rarity":4,"description":c.description,"collectible":true,"duplicate":state.data.collection.has("rainbow"),"count":1}
+	return {}
 
 ## Result card: rarity ribbon, the dish's name, NEW or a star rank-up, its
 ## price and description, then the buttons.
@@ -1177,9 +1200,8 @@ func gacha_result() -> void:
 	var badge = HUD.Ribbon.new()
 	badge.font_px = 22
 	if preview: badge.text = "演出預覽"
-	elif is_new: badge.text = "NEW！加入菜單"
-	elif bool(item.get("maxed",false)): badge.text = "★5 滿星 · 返還 1 顆甜星"
-	else: badge.text = "料理升星！"
+	elif is_new: badge.text = "NEW！加入收藏"
+	else: badge.text = "收藏 ×%d · 返還 1 顆甜星" % int(item.get("count",1))
 	badge.color = Color("f36f9f") if is_new else Color("f8c85e")
 	badge.size = Vector2(UIKit.bold().get_string_size(badge.text,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+100,44)
 	badge.position = Vector2((card_rect.size.x-badge.size.x)*0.5,-26)
@@ -1188,7 +1210,7 @@ func gacha_result() -> void:
 	UIKit.pop_in(badge,0.35,0.2)
 	# Star rank: the new star stamps in with a sparkle.
 	var stars = int(item.get("stars",1))
-	for i in range(BakeryState.MAX_MENU_STARS):
+	for i in range(0 if item.get("collectible",false) else BakeryState.MAX_MENU_STARS):
 		var s = HUD.BigStar.new()
 		s.lit = i < stars
 		s.size = Vector2(46,46)
@@ -1209,8 +1231,9 @@ func gacha_result() -> void:
 					feedback.play("star_slam%d" % clampi(stars-1,0,2))
 					fx.burst(at,GOLD,28)
 					fx.shockwave(at,GOLD,90,12))
-	label(c,"售價 %d 金幣  ·  %s" % [int(item.get("price",0)),str(item.description)],Rect2(24,128,612,34),18,MUTED,HORIZONTAL_ALIGNMENT_CENTER,0,true)
-	var keep = button(c,"返回扭蛋" if preview else "收進菜單  {heart}",Rect2(60,170,260,56),show_gacha,"honey" if tier >= 3 else "strawberry",24)
+	var desc_text = str(item.description) if item.get("collectible",false) else "售價 %d 金幣  ·  %s" % [int(item.get("price",0)),str(item.description)]
+	label(c,desc_text,Rect2(24,100 if item.get("collectible",false) else 128,612,34),18,MUTED,HORIZONTAL_ALIGNMENT_CENTER,0,true)
+	var keep = button(c,"返回扭蛋" if preview else "收進收藏  {heart}",Rect2(60,170,260,56),show_gacha,"honey" if tier >= 3 else "strawberry",24)
 	var again = button(c,"再轉一顆  {star}3",Rect2(340,170,260,56),draw_prize,"mint",22)
 	again.disabled = state.data.stars < 3
 	if motion:
@@ -1225,7 +1248,7 @@ func show_rates() -> void:
 	active_tab = "rates"
 	var p = new_sheet("每一份幸運，都有依據","基礎機率公開。沒有付費抽取，獎勵在揭曉前存檔。",770,720,true)
 	var c = card(p,Rect2(40,96,640,312))
-	for i in range(6):
+	for i in range(state.catalog.rarities.size()):
 		var r = state.catalog.rarities[i]
 		var gem = HUD.Pips.new()
 		gem.total = 1
@@ -1301,7 +1324,7 @@ func daily_gift() -> void:
 
 func show_settings() -> void:
 	active_tab = "settings"
-	var p = new_sheet("小店設定","進度每 10 秒及重要操作後自動儲存。",712)
+	var p = new_sheet("小店設定","進度每 10 秒及重要操作後自動儲存。",744)
 	for i in range(3):
 		var key = ["sound","haptics","motion"][i]
 		var title = ["音效與音樂盒","觸覺回饋","彈性動畫與漂浮光點"][i]
@@ -1336,7 +1359,10 @@ func show_settings() -> void:
 	# Reward word colours from the lettering studio (studio/lettering.html).
 	button(p,"貼上文字配色碼",Rect2(30,550,236,52),paste_lettering,"honey",19)
 	button(p,"還原文字配色",Rect2(284,550,236,52),reset_lettering,"paper",19)
-	label(p,"v0.2  ·  3D 橫式經營遊戲\n客人圖鑑：飯糰（長尾山雀）、萊得（青蛙）。",Rect2(36,610,480,56),15,MUTED)
+	# Every character line, from the dialogue studio (studio/story.html).
+	button(p,"貼上台詞碼",Rect2(30,612,236,52),paste_story,"mint",19)
+	button(p,"還原預設台詞",Rect2(284,612,236,52),func(): story.reset(); toast("台詞已還原為預設版本"),"paper",19)
+	label(p,"v0.3  ·  3D 橫式經營遊戲",Rect2(36,676,480,30),15,MUTED)
 
 ## The screen paces the game. On iPhone the display link runs at the
 ## screen's own rate (120 Hz on ProMotion models, project setting
@@ -1388,6 +1414,14 @@ func paste_lettering() -> void:
 	toast("已套用 %d 種文字配色" % n)
 	fx.float_text(Vector2(800,330),"完美出爐！",GOLD,56,"","dish_perfect")
 
+func paste_story() -> void:
+	var n = story.apply_code(DisplayServer.clipboard_get())
+	if n < 0:
+		toast("請先在台詞編輯室按「複製台詞碼」。")
+		return
+	feedback.play("upgrade")
+	toast("已套用你的台詞：%d 段故事" % n)
+
 func reset_lettering() -> void:
 	Lettering.reset()
 	toast("文字配色已還原")
@@ -1433,7 +1467,7 @@ func world_tap(kind: String, index: int) -> void:
 			if not minigame.visible: show_bake()
 		"collection": feedback.play("discovery"); show_collection()
 		"gacha": feedback.play("capsule"); show_gacha()
-		"upgrade": show_upgrades()
+		"upgrade": show_store("menu")
 		"guest": feedback.play("guest"); show_guest(index)
 		"shop":
 			if active_tab == "shop": shop_upgrade(BakeryWorld.SHOP_KINDS[index])
@@ -1460,7 +1494,11 @@ func show_guest(index: int) -> void:
 	tag.size = Vector2(UIKit.bold().get_string_size(who.name,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+110,44)
 	tag.position = Vector2(18,-24)
 	conversation.add_child(tag)
-	label(conversation,who.lines[state.rng.randi_range(0,who.lines.size()-1)],Rect2(30,30,650,40),20,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	var chat = story.line(str(who.id),"chat")
+	label(conversation,chat if not chat.is_empty() else str(who.lines[0]),Rect2(30,30,650,40),20,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	if day_running and not story.offer(index).is_empty():
+		var talk = button(conversation,"聊一聊！",Rect2(30,78,180,46),func(): play_story(index),"honey",19)
+		talk.breathe = state.data.motion
 	var r = state.recipe(int(state.data.orders[index]))
 	tex_icon(conversation,recipe_icons[int(state.data.orders[index])],Rect2(370,62,80,80))
 	button(conversation,"為客人準備"+r.short,Rect2(450,78,234,46),func(): request_order(index),"mint",19)
@@ -1504,8 +1542,9 @@ func _process(delta: float) -> void:
 		world.process_mode = world_mode
 		if world_mode == Node.PROCESS_MODE_INHERIT: world.sync(state)
 	boost_cooldown = maxf(0,boost_cooldown-delta)
-	if day_running and not freeze_backdrop:
+	if day_running and not freeze_backdrop and not story_playing:
 		day_time += delta
+		tick_rush(delta)
 		world.outdoor.set_daytime(day_time/day_length)
 		day_clock.left = maxf(0,day_length-day_time)
 		world.closing_in = day_clock.left
@@ -1522,7 +1561,7 @@ func _process(delta: float) -> void:
 			next_day_button.text = "開始第 %d 天" % int(state.data.day)
 			next_day_button.breathe = state.data.motion
 			UIKit.pop_in(next_day_button,0.0,0.4)
-	if day_running and not freeze_backdrop and world.closing_in > 36.0:
+	if day_running and not freeze_backdrop and not story_playing and world.closing_in > 36.0:
 		# Patience only runs once the guest has sat down.
 		for i in range(mini(world.people.size(),state.data.patience.size())):
 			var person = world.people[i]
@@ -1667,8 +1706,17 @@ func show_day_start() -> void:
 	day_clock.holiday = holiday
 	var weekday = ["週一","週二","週三","週四","週五","週六","週日"][(int(state.data.day)-1)%7]
 	# Just the day, the weather and one button: the star goals stay out of the way.
-	var p = new_sheet("第 %d 天 · %s" % [int(state.data.day),weekday],("假日營業 3 分鐘，客人特別多！" if holiday else "營業 2 分鐘。")+"今天是%s。" % WEATHER_NAMES[today_weather],300,600,true)
-	var go = button(p,"開店！",Rect2(130,128,340,90),start_day,"strawberry",34)
+	var menu = state.unlocked_recipes()
+	state.featured = int(menu[state.rng.randi_range(0,menu.size()-1)]) if menu.size() > 1 else -1
+	var p = new_sheet("第 %d 天 · %s" % [int(state.data.day),weekday],("假日營業 3 分鐘，客人特別多！" if holiday else "營業 2 分鐘。")+"今天是%s。" % WEATHER_NAMES[today_weather],410 if state.featured >= 0 else 300,600,true)
+	var y = 128
+	if state.featured >= 0:
+		var c = card(p,Rect2(60,108,480,92),GOLD)
+		tex_icon(c,recipe_icons[state.featured],Rect2(16,6,80,80))
+		label(c,"本日推薦：%s" % state.recipe(state.featured).name,Rect2(110,14,360,34),21,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		label(c,"點這道的客人變多，售價 +50%",Rect2(110,50,360,28),16,MUTED)
+		y = 232
+	var go = button(p,"開店！",Rect2(130,y,340,90),start_day,"strawberry",34)
 	go.breathe = state.data.motion
 
 func start_day() -> void:
@@ -1684,7 +1732,12 @@ func start_day() -> void:
 	state.data.combo = 0
 	state.data.combo_remaining = 0.0
 	state.begin_day()
+	story.new_day()
+	vip_slots.clear()
+	rush_left = 0.0
+	rush_done = false
 	world.open_shop()
+	get_tree().create_timer(2.2).timeout.connect(func(): if day_running: say_manager("open"))
 	feedback.play("open_fanfare")
 	ceremony.play("open","開店囉！","",state.data.motion)
 	refresh()
@@ -1842,7 +1895,7 @@ func show_results() -> void:
 			best.modulate.a = 0
 			UIKit.pop_in(best,stamp_time+0.5,0.2)
 			get_tree().create_timer(stamp_time+0.6).timeout.connect(func(): feedback.blip(1046.0,0.25,-6); fx.sparkle(sheet_origin+first_row.position+Vector2(245,25),12))
-	var a = button(p,"下班採買",Rect2(70,560,240,66),enter_shop,"honey",24)
+	var a = button(p,"商店",Rect2(70,560,240,66),func(): show_store(),"honey",24)
 	var b = button(p,"開始第 %d 天" % int(state.data.day),Rect2(330,560,240,66),show_day_start,"strawberry",22)
 	if motion:
 		UIKit.pop_in(a,stamp_time+0.4,0.4)
@@ -2179,7 +2232,12 @@ func refresh_goals() -> void:
 	gift_dot.visible = not state.progress.checked_in_today()
 	quest_dot.visible = state.progress.claimable_count() > 0
 	var ch = state.progress.chapter()
-	if ch.is_empty():
+	if rush_left > 0.0:
+		quest_tracker.chapter = "限時活動"
+		quest_tracker.goal = "午間尖峰！金幣 +50%%　剩 %d 秒" % int(ceil(rush_left))
+		quest_tracker.k = rush_left/RUSH_SECONDS
+		quest_tracker.ready_glow = true
+	elif ch.is_empty():
 		quest_tracker.chapter = "主線全部完成"
 		quest_tracker.goal = "感謝你陪圓圓走到這裡 ♡"
 		quest_tracker.k = 1.0
@@ -2222,7 +2280,7 @@ func show_checkin(on_launch: bool = false) -> void:
 	var c = pg.data().checkin
 	var round_no = int(c.weeks)+1
 	var bonus = pg.checkin_bonus()
-	var p = new_sheet("每日簽到","連續簽到第 %d 輪" % round_no+("　·　金幣加成 +%d%%" % int(round((bonus-1.0)*100)) if bonus > 1.0 else "")+"　·　累計簽到 %d 天" % int(c.total),600,1180,true)
+	var p = new_sheet("每日簽到",("點一下發光的那一格簽到　·　" if not signed else "")+"第 %d 輪" % round_no+("　·　金幣加成 +%d%%" % int(round((bonus-1.0)*100)) if bonus > 1.0 else "")+"　·　累計簽到 %d 天" % int(c.total),470,1180,true)
 	if on_launch: sheet_after = show_day_start
 	var days: Array = []
 	for i in range(7):
@@ -2243,23 +2301,9 @@ func show_checkin(on_launch: bool = false) -> void:
 	var track = progress(p,Rect2(60,400,1060,18),PINK)
 	track.value = float(today_day-(0 if signed else 1))/7.0*100.0
 	track.caption = "連續 %d / 7 天" % (today_day if signed else today_day-1)
-	var info = card(p,Rect2(40,440,700,124))
-	label(info,"簽到規則",Rect2(24,12,300,30),20,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-	label(info,"每天簽到一次，第 7 天是大禮包，每一輪的獎勵都不一樣喔！\n連續完成一輪，下一輪金幣 +10%（最多 +50%）；中斷一天就從第 1 天開始。",Rect2(24,46,656,64),16,MUTED)
-	var claim: CandyButton
-	var go_on = func(): dismiss_sheet()
-	if signed:
-		claim = button(p,"今天已簽到，明天見 ♡",Rect2(770,458,370,88),go_on,"sky",24,true)
-	else:
-		claim = button(p,"簽到領取",Rect2(770,458,370,88),func(): pass,"strawberry",30)
-		claim.breathe = state.data.motion
-		var used = [false]
-		claim.pressed.connect(func():
-			if used[0]:
-				go_on.call()
-				return
-			used[0] = true
-			var day_card: HUD.CheckinDay = days[today_day-1]
+	if not signed:
+		var day_card: HUD.CheckinDay = days[today_day-1]
+		day_card.tapped.connect(func():
 			var reward = pg.check_in()
 			if reward.is_empty(): return
 			day_card.sign_now()
@@ -2270,11 +2314,8 @@ func show_checkin(on_launch: bool = false) -> void:
 				world.shake = maxf(world.shake,0.15)
 			track.value = float(today_day)/7.0*100.0
 			track.caption = "連續 %d / 7 天" % today_day
-			claim.breathe = false
-			claim.text = "開始營業！" if on_launch else "太棒了！"
-			claim.palette = "mint"
-			claim.queue_redraw()
-			refresh())
+			refresh()
+			if on_launch: get_tree().create_timer(1.6).timeout.connect(func(): if active_tab == "checkin": dismiss_sheet()))
 
 func show_quests(tab: String = "") -> void:
 	if not tab.is_empty(): quest_tab = tab
@@ -2318,6 +2359,9 @@ func show_quests(tab: String = "") -> void:
 	match quest_tab:
 		"main": build_main_quest(list)
 		"side":
+			section_title(list,"客人的故事")
+			for e in story.overview(): story_row(list,e)
+			section_title(list,"好感度目標")
 			for q in side_list(): quest_row(list,q.title,q.desc,q.value,q.count,q.done,q.claimed,q.reward,func(from): return pg.claim_side(q.id))
 		"daily", "weekly":
 			for t in pg.tasks(quest_tab):
@@ -2412,3 +2456,326 @@ func build_main_quest(list: Node) -> void:
 		var teaser = card(list,Rect2(0,0,1100,70))
 		teaser.fill = Color("f4eee4")
 		label(teaser,"下一章：%s" % str(pg.defs.main[next_i].title),Rect2(34,18,1000,34),19,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+
+# ------------------------------------------------------------ story, voices and daily spice
+func guest_id_at(slot: int) -> String:
+	if slot < 0 or slot >= state.data.guests.size() or int(state.data.guests[slot]) < 0: return ""
+	return str(state.catalog.characters[int(state.data.guests[slot])%state.catalog.characters.size()].id)
+
+func tap_order(slot: int) -> void:
+	if day_running and not story.offer(slot).is_empty(): play_story(slot)
+	else: request_order(slot)
+
+## A guest has just sat down: maybe a story, maybe a VIP, maybe a hello.
+func guest_seated(slot: int, person: Node3D) -> void:
+	if not day_running: return
+	var gid = guest_id_at(slot)
+	if gid.is_empty(): return
+	story.roll_offer(slot,gid)
+	if not story.offer(slot).is_empty():
+		say(person,story.line(gid,"greet"))
+		feedback.play("discovery")
+	elif int(state.data.day) >= 2 and vip_slots.is_empty() and state.rng.randf() < 0.15:
+		vip_slots[slot] = true
+		say(person,"今天，我是貴賓喔。",Color("fff1c9"))
+		feedback.play("gift")
+	elif state.rng.randf() < 0.35: say(person,story.line(gid,"greet"))
+
+## A line in a bubble over someone's head.
+func say(person: Node3D, text: String, tint: Color = Color("fffaf0")) -> void:
+	if text.is_empty() or not is_instance_valid(person): return
+	var old = person.get_meta("speech") if person.has_meta("speech") else null
+	if is_instance_valid(old): old.queue_free()
+	var pop = HUD.SpeechPop.new()
+	pop.text = text
+	pop.tint = tint
+	pop.z_index = 2
+	pop.follow = func():
+		if not is_instance_valid(person) or modal.visible or story_playing: return Vector2(-99999,0)
+		return world_to_ui(person.global_position+Vector3(0,1.9,0))-Vector2(0,92)
+	pop.position = world_to_ui(person.global_position+Vector3(0,1.9,0))-Vector2(0,92)
+	ui.add_child(pop)
+	ui.move_child(pop,scene_rect.get_index()+1)
+	person.set_meta("speech",pop)
+
+func say_manager(kind: String) -> void:
+	say(world.manager,story.line("yuanyuan",kind),Color("fff0f2"))
+
+## Bonuses on top of a delivery: the featured dish, a VIP, the lunch rush,
+## and a story request coming true.
+func served_bonus(slot: int, dish: int, result: Dictionary, was_vip: bool, was_great: bool, special_story: String, guest: Node3D) -> void:
+	var base = int(result.coins)
+	var extra = 0
+	var at = world_to_ui((guest.global_position if is_instance_valid(guest) else Vector3.ZERO)+Vector3(0,2.0,0))
+	var tags = []
+	if dish == state.featured:
+		extra += int(base*0.5)
+		state.progress.record("special")
+		tags.append("本日推薦")
+	if was_vip:
+		extra += base
+		state.data.stars += 1
+		state.progress.record("vip")
+		vip_slots.erase(slot)
+		tags.append("VIP ×2")
+	if rush_left > 0.0:
+		extra += int(base*0.5)
+		tags.append("尖峰")
+	if not special_story.is_empty(): extra += base
+	if extra > 0:
+		state.data.coins += extra
+		state.progress.record("earn",extra)
+	if not tags.is_empty(): fx.float_text(at+Vector2(0,-70),"・".join(tags)+" +%d" % extra,GOLD,30,"","next")
+	if not special_story.is_empty(): play_ending(special_story,guest)
+	elif state.rng.randf() < 0.6: say(guest,story.line(str(result.guest),"perfect" if was_great else "served"))
+
+func tick_rush(delta: float) -> void:
+	if rush_left > 0.0:
+		rush_left = maxf(0.0,rush_left-delta)
+		if int(rush_left*4) != int((rush_left+delta)*4): refresh_goals()
+		if rush_left <= 0.0: toast("午間尖峰結束，辛苦了！")
+	elif not rush_done and day_time >= day_length*0.42:
+		rush_done = true
+		rush_left = RUSH_SECONDS
+		feedback.play("open_fanfare")
+		fx.float_text(Vector2(800,260),"午間尖峰！",GOLD,58,"","dish_good")
+		toast("午間尖峰 %d 秒：每一份都多賺 50%%！" % int(RUSH_SECONDS))
+		say_manager("perfect")
+		refresh_goals()
+
+func focus_speaker(who: String, slot_person: Node3D) -> void:
+	if who == "yuanyuan": world.focus_on(world.manager.global_position+Vector3(0,0.9,0))
+	elif is_instance_valid(slot_person): world.focus_on(slot_person.global_position+Vector3(0,0.9,0))
+
+func start_scene(steps: Array, person: Node3D, done: Callable) -> void:
+	if is_instance_valid(conversation): conversation.queue_free()
+	story_playing = true
+	for b in pins: b.visible = false
+	var player = StoryPlayer.new()
+	player.story = story
+	player.play(steps)
+	player.speaker_focus = func(who: String): focus_speaker(who,person)
+	player.sound = func(kind: String):
+		match kind:
+			"line": feedback.sound("paper",0.0,-6.0)
+			"choice": feedback.play("sweet")
+	player.finished.connect(func(result: Dictionary):
+		world.unfocus()
+		story_playing = false
+		done.call(result))
+	ui.add_child(player)
+
+func play_story(slot: int) -> void:
+	var id = story.offer(slot)
+	var e = story.event(id)
+	if e.is_empty(): return
+	story.offers.erase(slot)
+	story.shown_today += 1
+	var person: Node3D = world.people[slot] if slot < world.people.size() else null
+	var gid = guest_id_at(slot)
+	feedback.play("discovery")
+	start_scene(e.scene,person,func(result: Dictionary):
+		if int(result.heart) > 0: state.data.affection[gid] = int(state.data.affection.get(gid,0))+int(result.heart)
+		var recipe = story.request_recipe(e)
+		if recipe >= 0 and guest_id_at(slot) == gid:
+			state.data.orders[slot] = recipe
+			if slot < state.data.patience.size(): state.data.patience[slot] = 100.0
+			story.request = {"slot":slot,"event":id,"recipe":recipe}
+			var note = str(e.get("request",{}).get("note",state.recipe(recipe).name))
+			toast("特別請求：%s（%s）" % [note,state.recipe(recipe).name])
+			feedback.play("order")
+		else:
+			var reward = story.finish(id)
+			if not reward.is_empty(): fly_reward(reward,Vector2(800,450))
+		refresh())
+
+func play_ending(id: String, guest: Node3D) -> void:
+	var e = story.event(id)
+	if e.is_empty(): return
+	start_scene(e.get("ending",[]),guest,func(_result: Dictionary):
+		var reward = story.finish(id)
+		ceremony.play("open","故事完成","",state.data.motion)
+		feedback.play("achievement")
+		toast("完成%s的故事「%s」" % [story.speaker(str(e.guest)).name,str(e.title)])
+		if not reward.is_empty(): fly_reward(reward,Vector2(800,420))
+		refresh())
+
+func section_title(list: Node, text: String) -> void:
+	var row = Control.new()
+	row.custom_minimum_size = Vector2(1100,40)
+	list.add_child(row)
+	label(row,text,Rect2(10,4,600,34),22,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+
+func story_row(list: Node, e: Dictionary) -> void:
+	var done = e.status == "done"
+	var open = e.status == "open"
+	var c = card(list,Rect2(0,0,1100,96),Color("f5b543") if open else (Color("9fd9b4") if done else Color.TRANSPARENT))
+	if not open and not done: c.fill = Color("f4eee4")
+	var sp = story.speaker(str(e.guest))
+	var tag = chip(c,Rect2(30,14,120,32),sp.name)
+	tag.fill = sp.color.lerp(Color.WHITE,0.55)
+	label(c,str(e.title),Rect2(164,10,520,40),22,INK if not done else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	var desc = "已完成" if done else ("條件達成！等%s來店裡，點頭上的「！」" % sp.name if open else "解鎖條件：%s" % e.hint)
+	label(c,desc,Rect2(30,54,700,30),16,MUTED)
+	reward_chips(c,e.reward,Vector2(740,32))
+	button(c,"已完成 ✓" if done else ("等待相遇" if open else "未解鎖"),Rect2(930,20,150,56),func(): pass,"mint" if done else "paper",18,true)
+
+# ------------------------------------------------------------ store
+var store_tab = "new"
+var store_scroll = 0
+
+func series_of(r: Dictionary) -> String:
+	var id = str(r.id)
+	var flavor = str(r.get("flavor",""))
+	if str(r.kind).begins_with("drink"): return "飲品"
+	if flavor == "berry" or id.contains("straw") or id in ["mochi","donut"]: return "草莓"
+	if flavor == "matcha" or id.contains("matcha"): return "抹茶"
+	if flavor == "choco" or id in ["brownie","lava"]: return "巧克力"
+	if str(r.kind) in ["toast","waffle","fluffy","souffle"] or id == "pudding": return "昭和喫茶"
+	return "經典"
+
+func show_store(tab: String = "") -> void:
+	if not tab.is_empty() and tab != store_tab: store_scroll = 0
+	if not tab.is_empty(): store_tab = tab
+	active_tab = "store"
+	var p = new_sheet("商店","用金幣把新甜點放上菜單，讓喜歡的料理升星、賣得更好。",800,1180,true)
+	chip(p,Rect2(990,100,150,40),"%d" % int(state.data.coins),"coin")
+	var names = {"new":"新品","menu":"菜單升星","shop":"店鋪"}
+	var keys = ["new","menu","shop"]
+	for i in range(3):
+		var k = keys[i]
+		var on = k == store_tab
+		var b = button(p,names[k],Rect2(40+i*170,94,158,54),func(): show_store(k),"strawberry" if on else "paper",21)
+		if not on: b.text_color = UIKit.TEXT
+	var scroll = ScrollContainer.new()
+	scroll.position = Vector2(28,164)
+	scroll.size = Vector2(1124,612)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.scroll_deadzone = 8
+	scroll.scroll_ended.connect(func(): store_scroll = scroll.scroll_vertical)
+	p.add_child(scroll)
+	var pad = MarginContainer.new()
+	for side in ["left","top","bottom","right"]: pad.add_theme_constant_override("margin_"+side,10)
+	scroll.add_child(pad)
+	var grid = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation",16)
+	grid.add_theme_constant_override("v_separation",16)
+	pad.add_child(grid)
+	match store_tab:
+		"new":
+			var order = []
+			for i in range(state.catalog.recipes.size()):
+				if not state.owns(i): order.append(i)
+			order.sort_custom(func(a,b):
+				var la = int(state.recipe(a).get("level",1))
+				var lb = int(state.recipe(b).get("level",1))
+				return la < lb or (la == lb and state.buy_cost(a) < state.buy_cost(b)))
+			if order.is_empty(): label(grid,"所有甜點都已經在菜單上了！",Rect2(0,0,1080,60),22,MUTED,HORIZONTAL_ALIGNMENT_CENTER,0,true)
+			for i in order: store_card(grid,i,false)
+		"menu":
+			for i in range(state.catalog.recipes.size()):
+				if state.owns(i): store_card(grid,i,true)
+		"shop":
+			for kind in ["staff","minis","decor","expansion"]: store_shop_card(grid,kind)
+	var keep = store_scroll
+	scroll.set_deferred("scroll_vertical",keep)
+
+func store_card(grid: Node, i: int, owned: bool) -> void:
+	var r = state.recipe(i)
+	var c = card(grid,Rect2(0,0,544,158),Color(r.color))
+	var disc = HUD.Disc.new()
+	disc.color = Color("fff7e8")
+	disc.position = Vector2(20,22)
+	disc.size = Vector2(112,112)
+	c.add_child(disc)
+	tex_icon(c,recipe_icons[i],Rect2(10,10,132,132))
+	label(c,str(r.name),Rect2(148,10,300,36),23,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	var series = chip(c,Rect2(440,14,86,28),series_of(r))
+	series.fill = Color(r.color).lerp(Color.WHITE,0.7)
+	var d = label(c,str(r.get("desc","")),Rect2(148,46,380,44),15,MUTED)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var index = i
+	if owned:
+		var stars = state.menu_stars(i)
+		label(c,"★".repeat(stars)+"☆".repeat(BakeryState.MAX_MENU_STARS-stars),Rect2(148,96,140,30),20,Color("e0a52a"),HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		var cost = state.star_cost(i)
+		var next_price = int(round(float(r.price)*(1.0+0.1*float(stars)))) if cost >= 0 else state.price_of(i)
+		label(c,"售價 %d → %d" % [state.price_of(i),next_price] if cost >= 0 else "售價 %d" % state.price_of(i),Rect2(148,124,200,28),15,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		var b = button(c,"已滿星" if cost < 0 else "{coin}%d 升星" % cost,Rect2(358,96,170,50),func(): store_star(index,c),"honey",19,cost < 0)
+		b.disabled = cost < 0 or int(state.data.coins) < cost
+	else:
+		var need = int(r.get("level",1))
+		var locked = state.level() < need
+		chip(c,Rect2(148,104,108,32),"%d" % state.price_of(i),"coin")
+		label(c,"售價",Rect2(262,108,60,28),14,MUTED)
+		var cost = state.buy_cost(i)
+		var b = button(c,("小店 Lv.%d 解鎖" % need) if locked else "{coin}%d 購買" % cost,Rect2(338,96,190,50),func(): store_buy(index,c),"mint",19,locked)
+		b.disabled = locked or int(state.data.coins) < cost
+		if locked:
+			c.fill = Color("f3eadb")
+			var lock = BakeryIcon.new()
+			lock.kind = "lock"
+			lock.position = Vector2(56,58)
+			lock.size = Vector2(40,40)
+			c.add_child(lock)
+
+func store_buy(i: int, from: Control) -> void:
+	var error = state.buy_recipe(i)
+	if not error.is_empty(): toast(error); feedback.play("error"); return
+	var at = ui_point(from)
+	feedback.play("upgrade")
+	fx.burst(at,GOLD,50)
+	fx.dish_pop(recipe_icons[i],at+Vector2(0,-40),"NEW!",3,Color(state.recipe(i).color).lerp(GOLD,0.4))
+	toast("「%s」加入菜單！" % state.recipe(i).name)
+	state.save_soon()
+	refresh()
+	check_achievements()
+	show_store("new")
+
+func store_star(i: int, from: Control) -> void:
+	var error = state.star_up(i)
+	if not error.is_empty(): toast(error); feedback.play("error"); return
+	var at = ui_point(from)
+	feedback.play("upgrade")
+	fx.burst(at,GOLD,40)
+	fx.float_text(at+Vector2(0,-60),"★%d" % state.menu_stars(i),GOLD,46,"","upgrade")
+	state.save_soon()
+	refresh()
+	check_achievements()
+	show_store("menu")
+
+func store_shop_card(grid: Node, kind: String) -> void:
+	var titles = {"decor":"溫暖佈置","staff":"雇用小幫手","minis":"迷你圓圓","expansion":"花園座位"}
+	var desc = {"decor":"每份訂單多賺 3 金幣。","staff":"營業時自動製作與出餐。","minis":"多一位迷你圓圓幫忙收桌、送餐。","expansion":"多一位客人，目標也更高。"}
+	var c = card(grid,Rect2(0,0,544,140))
+	var disc = HUD.Disc.new()
+	disc.color = Color("fde3a8")
+	disc.position = Vector2(20,22)
+	disc.size = Vector2(96,96)
+	c.add_child(disc)
+	var icon = BakeryIcon.new()
+	icon.kind = "staff" if kind == "minis" else kind
+	icon.position = Vector2(32,32)
+	icon.size = Vector2(72,72)
+	c.add_child(icon)
+	label(c,titles[kind],Rect2(134,12,380,36),23,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	label(c,desc[kind],Rect2(134,48,390,28),15,MUTED)
+	var maxed: bool
+	if kind == "staff":
+		maxed = bool(state.data.staff)
+		label(c,"已到店 ♡" if maxed else "尚未雇用",Rect2(134,92,170,32),16,Color("3f8f74") if maxed else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	else:
+		var level = int(state.data.get(kind,0))
+		var top = 3 if kind == "minis" else 5
+		maxed = level >= top
+		var pips = HUD.Pips.new()
+		pips.total = top
+		pips.count = level
+		pips.position = Vector2(130,90)
+		pips.size = Vector2(150,32)
+		c.add_child(pips)
+	var cost = state.upgrade_cost(kind)
+	var b = button(c,"已完成" if maxed else "{coin}%d" % cost,Rect2(358,80,170,50),func(): buy_upgrade(kind),"honey",19,maxed)
+	b.disabled = maxed or int(state.data.coins) < cost

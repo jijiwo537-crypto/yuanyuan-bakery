@@ -13,6 +13,8 @@ var appear = 0.0
 var press = 0.0
 var hover = 0.0
 var guest: Node = null
+## 1: this guest has a story to tell ("!"); 2: their special story request.
+var story_mark = 0
 
 const C = Vector2(41,38)
 const R = 33.0
@@ -88,4 +90,22 @@ func _draw() -> void:
 		UIKit.inked_circle(self,Vector2.ZERO,11.5,Color("6cc49a"),2.6)
 		draw_circle(Vector2(0,-3),7,Color(1,1,1,0.25))
 		draw_polyline(PackedVector2Array([Vector2(-5.5,0),Vector2(-1.5,4.5),Vector2(6,-4.5)]),UIKit.WHITE,3.2,true)
+	if story_mark > 0:
+		# A gold speech badge with "!" (story waiting) or a ribbon heart
+		# (their special request).
+		var m = o+Vector2(-R+2,-R+4)
+		var bounce = absf(sin(t*3.4))*5.0
+		draw_set_transform(C+Vector2(0,30)+shake+(m-Vector2(0,bounce))*s,sin(t*2.0)*0.12,Vector2(s,s))
+		draw_circle(Vector2.ZERO,22,Color(1,0.85,0.4,0.25+0.15*sin(t*5.0)))
+		UIKit.inked_circle(self,Vector2.ZERO,16,Color("f5b543") if story_mark == 1 else (Color("f590a0") if story_mark == 2 else Color("8a6fd1")),3.0)
+		draw_circle(Vector2(-4,-5),5,Color(1,1,1,0.4))
+		if story_mark == 3:
+			# VIP: a little gold crown.
+			var crown = PackedVector2Array([Vector2(-10,6),Vector2(-11,-6),Vector2(-5,-1),Vector2(0,-10),Vector2(5,-1),Vector2(11,-6),Vector2(10,6)])
+			UIKit.inked_polygon(self,crown,Color("ffe08a"),2.2)
+		elif story_mark == 1:
+			draw_string_outline(UIKit.bold(),Vector2(-5.5,9),"!",HORIZONTAL_ALIGNMENT_LEFT,-1,26,4,UIKit.COCOA)
+			draw_string(UIKit.bold(),Vector2(-5.5,9),"!",HORIZONTAL_ALIGNMENT_LEFT,-1,26,Color.WHITE)
+		else:
+			UIKit.inked_polygon(self,UIKit.heart_points(Vector2(0,1),17),Color.WHITE,2.0)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)

@@ -237,3 +237,103 @@ func shot_goals() -> void:
 	game.show_quests("side")
 	await wait(40)
 	await capture("quest_side")
+
+func shot_story() -> void:
+	game.state.data.day = 3
+	for c in game.state.catalog.characters: game.state.data.affection[c.id] = 10
+	game.start_day()
+	var slot = -1
+	for i in range(600):
+		await process_frame
+		game.day_time = 0.0
+		for s in range(game.world.people.size()):
+			var p = game.world.people[s]
+			if is_instance_valid(p) and p.get_meta("seated",false): slot = s
+		if slot >= 0: break
+	print("seated slot ",slot)
+	await wait(30)
+	var gid = game.guest_id_at(slot)
+	var ev = ""
+	for e in game.story.book.events:
+		if e.guest == gid and ev.is_empty(): ev = e.id
+	print("guest ",gid," event ",ev)
+	game.story.offers[slot] = ev
+	game.refresh()
+	await wait(20)
+	await capture("story_mark")
+	game.play_story(slot)
+	await wait(70)
+	await capture("story_a")
+	var player: StoryPlayer = null
+	for c in game.ui.get_children():
+		if c is StoryPlayer: player = c
+	for k in range(4):
+		player.text_label.visible_characters = player.full
+		player.next()
+		await wait(30)
+	await capture("story_choice")
+	player.skip_all()
+	await wait(60)
+	print("request ",game.story.request," order ",game.state.data.orders[slot])
+	await capture("story_after")
+	game.served_bonus(slot,0,{"coins":20,"guest":gid},false,true,ev,game.world.people[slot])
+	await wait(70)
+	await capture("story_ending")
+	for c in game.ui.get_children():
+		if c is StoryPlayer: c.skip_all()
+	await wait(60)
+	print("done ",game.story.is_done(ev))
+
+func shot_store() -> void:
+	game.state.data.coins = 3000
+	game.state.data.xp = 400
+	game.show_store("new")
+	await wait(40)
+	await capture("store_new")
+	game.show_store("menu")
+	await wait(30)
+	await capture("store_menu")
+	game.show_checkin(false)
+	await wait(30)
+	await capture("checkin_new")
+
+## Every dish on one sheet, large, to check the models.
+func shot_dishes() -> void:
+	var vp = SubViewport.new()
+	vp.size = Vector2i(1600,900)
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.transparent_bg = false
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(vp)
+	var stage = Node3D.new()
+	vp.add_child(stage)
+	var env = WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color("f3e6cf")
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color("fff1da")
+	env.environment.ambient_light_energy = 0.6
+	stage.add_child(env)
+	var sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-40,-35,0)
+	sun.light_energy = 1.3
+	stage.add_child(sun)
+	var cam = Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = 4.6
+	cam.position = Vector3(0,2.2,6)
+	stage.add_child(cam)
+	cam.look_at(Vector3(0,0.3,0))
+	BakeryWorld.InkCamera.install(cam,false,1.15)
+	var first = int(OS.get_environment("FIRST")) if OS.has_environment("FIRST") else 19
+	for k in range(24):
+		var i = first+k
+		if i >= game.state.catalog.recipes.size(): break
+		var d = game.world.dessert(stage,Vector3((k%8-3.5)*1.0,0,(k/8-1)*1.1),i,0.95)
+		d.rotation.y = 0.5
+	await wait(10)
+	await RenderingServer.frame_post_draw
+	vp.get_texture().get_image().save_png(out_dir+"dishes.png")
+	print("CAPTURE dishes")

@@ -83,7 +83,7 @@ static func palette_for(color: Color) -> String:
 
 ## `kind` names the word in data/lettering.json, which sets its colours.
 func float_text(pos: Vector2, text: String, color: Color = Color("f8c85e"), size_px: int = 30, palette: String = "", kind: String = "") -> PopText:
-	var p = PopText.spawn(self,pos,text,maxi(40,int(size_px*1.25)),palette if not palette.is_empty() else palette_for(color),null,0.0,1.5,"",kind)
+	var p = PopText.spawn(self,pos,text,maxi(30,size_px),palette if not palette.is_empty() else palette_for(color),null,0.0,1.5,"",kind)
 	p.rise = 50.0
 	make_room(p)
 	return p
@@ -127,7 +127,7 @@ func number_pop(pos: Vector2, amount: int, color: Color, icon: String = "", size
 	var tex = IconStudio.tex(icon) if icon != "" else null
 	var identity = "exp" if suffix.contains("EXP") else ("star" if icon.begins_with("star") else ("pink" if icon.begins_with("heart") else ("gold" if icon.begins_with("coin") else palette_for(color))))
 	var kind = {"exp":"exp","star":"star","pink":"heart","gold":"coin"}.get(identity,"")
-	var p = PopText.spawn(self,pos,"%s%d%s" % [prefix,amount,suffix],maxi(46,int(size_px*1.28)),identity,tex,0.0 if reduced_motion else 0.4,1.6,"",kind)
+	var p = PopText.spawn(self,pos,"%s%d%s" % [prefix,amount,suffix],maxi(32,size_px),identity,tex,0.0 if reduced_motion else 0.4,1.6,"",kind)
 	p.rise = 60.0
 	make_room(p)
 	return p
@@ -200,6 +200,8 @@ func xp_gain(from: Vector2, amount: int, level: int, k_from: float, k_to: float,
 func level_up(level: int) -> void:
 	FrameMeter.note("升等")
 	level_banner = {"t":0.0,"level":level}
+	# The words use the "level" colours from the lettering studio.
+	PopText.spawn(self,Vector2(800,330),"LEVEL UP!",104,"gold",null,0.0,2.3,"","level")
 	burst(Vector2(800,330),Color("f8c85e"),80)
 	shockwave(Vector2(800,330),Color("f8c85e"),420,30)
 	rays(Vector2(800,330),Color(1,0.85,0.45),520,2.2)
@@ -509,24 +511,6 @@ func draw_level_banner() -> void:
 	var out = clampf((bt-1.9)/0.5,0,1)
 	var a = 1.0-out
 	var f = UIKit.bold()
-	var txt = "LEVEL UP!"
-	var fs = 100
-	var w = f.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x+(txt.length()-1)*4
-	var x = 800-w*0.5
-	for i in range(txt.length()):
-		var ch = txt[i]
-		var cw = f.get_string_size(ch,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
-		var lk = clampf(k*txt.length()*0.7-i*0.7,0,1)
-		var s = ShopCeremony.out_elastic(lk)
-		var y = 330+sin(t*7.0-i*0.6)*8.0-out*40.0
-		draw_set_transform(Vector2(x+cw*0.5,y),0,Vector2.ONE*s)
-		var col = Color.from_hsv(0.11+0.035*sin(t*3.0+i*0.7),0.62,1.0)
-		draw_string(f,Vector2(-cw*0.5+5,fs*0.35+8),ch,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color(0.2,0.08,0.05,0.35*a))
-		draw_string_outline(f,Vector2(-cw*0.5,fs*0.35),ch,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,24,Color(UIKit.COCOA,a))
-		draw_string_outline(f,Vector2(-cw*0.5,fs*0.35),ch,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,10,Color(1,0.97,0.85,a))
-		draw_string(f,Vector2(-cw*0.5,fs*0.35),ch,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color(col,a))
-		x += cw+4
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	var sub = "小店升到 Lv.%d" % int(level_banner.level)
 	var sw = f.get_string_size(sub,HORIZONTAL_ALIGNMENT_LEFT,-1,34).x
 	var sk = clampf((bt-0.4)/0.3,0,1)

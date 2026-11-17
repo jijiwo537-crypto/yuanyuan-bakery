@@ -1362,11 +1362,15 @@ func warm_up() -> void:
 	warm_view.queue_free()
 
 static var recipe_kinds: Array = []
+static var recipe_flavors: Array = []
 
 func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Node3D:
 	if recipe_kinds.is_empty():
-		for r in JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json")).recipes: recipe_kinds.append(str(r.get("kind","pudding")))
+		for r in JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json")).recipes:
+			recipe_kinds.append(str(r.get("kind","pudding")))
+			recipe_flavors.append(str(r.get("flavor","")))
 	var kind = recipe_kinds[clampi(index,0,recipe_kinds.size()-1)]
+	var flavor = recipe_flavors[clampi(index,0,recipe_flavors.size()-1)]
 	var root = Node3D.new()
 	parent.add_child(root)
 	root.position = pos
@@ -1380,9 +1384,19 @@ func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Nod
 			root.add_child(cake)
 			preload("res://scripts/prism_cake.gd").build(self,cake)
 		"pudding":
-			cylinder(root,Vector3(0,0.22,0),0.29,0.34,"f1cb78",0.23)
-			cylinder(root,Vector3(0,0.4,0),0.24,0.035,"aa7349")
-			ball(root,Vector3(0,0.46,0),Vector3(0.16,0.14,0.16),"fff0cd")
+			# Showa-style: a firm pudding on a footed glass dish, dark caramel,
+			# piped cream and a cherry.
+			cylinder(root,Vector3(0,0.09,0),0.1,0.06,"e9f2f4")
+			var dish = cylinder(root,Vector3(0,0.135,0),0.36,0.04,"e9f2f4",0.4)
+			dish.transparency = 0.25
+			cylinder(root,Vector3(0,0.3,0),0.25,0.3,"f4cf7c",0.2)
+			var caramel = cylinder(root,Vector3(0,0.455,0),0.205,0.04,"7a3f1c")
+			caramel.material_override = DessertModels.gloss(self,"7a3f1c",0.3)
+			var drip = ball(root,Vector3(0.12,0.4,0.12),Vector3(0.07,0.12,0.06),"7a3f1c")
+			drip.material_override = DessertModels.gloss(self,"7a3f1c",0.3)
+			DessertModels.cream(self,root,Vector3(0,0.46,0),0.75)
+			DessertModels.cherry(self,root,Vector3(0.02,0.66,0.02))
+			for k in range(3): ball(root,Vector3(cos(k*2.1+0.4)*0.27,0.2,sin(k*2.1+0.4)*0.27),Vector3(0.12,0.08,0.1),["fff6e6","f7c66a","e2475a"][k])
 		"strawberry":
 			cylinder(root,Vector3(0,0.23,0),0.32,0.36,"f4dcc0")
 			cylinder(root,Vector3(0,0.23,0),0.326,0.07,"e9a19c")
@@ -1437,11 +1451,15 @@ func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Nod
 				ball(root,Vector3(0.14*k+0.04,0.33,0.06),Vector3(0.12,0.1,0.1),"e2556b")
 			ball(root,Vector3(0,0.42,0),Vector3(0.06,0.05,0.06),"7fae4f")
 		"parfait":
+			var layers = {"matcha":["c6dca6","7da35a","6d3b2c"],"choco":["c9a27a","5a3322","3b2014"]}.get(flavor,["ffd1a8","f8b4c4","d6455a"])
 			cylinder(root,Vector3(0,0.12,0),0.12,0.1,"e8f4f8")
-			cylinder(root,Vector3(0,0.34,0),0.2,0.36,"ffd1a8",0.12)
-			cylinder(root,Vector3(0,0.42,0),0.205,0.08,"f8b4c4")
-			ball(root,Vector3(0,0.58,0),Vector3(0.36,0.2,0.36),"fff6e6")
-			ball(root,Vector3(0.08,0.69,0),Vector3.ONE*0.1,"d6455a")
+			cylinder(root,Vector3(0,0.34,0),0.2,0.36,layers[0],0.12)
+			cylinder(root,Vector3(0,0.42,0),0.205,0.08,layers[1])
+			ball(root,Vector3(0,0.58,0),Vector3(0.36,0.2,0.36),"fff6e6" if flavor != "matcha" else "b9d494")
+			if flavor == "choco":
+				var sauce = ball(root,Vector3(0,0.64,0),Vector3(0.3,0.06,0.3),"3b2014")
+				sauce.material_override = DessertModels.gloss(self,"3b2014")
+			ball(root,Vector3(0.08,0.69,0),Vector3.ONE*0.1,layers[2])
 			var wafer = box(root,Vector3(-0.08,0.72,0),Vector3(0.05,0.24,0.08),"e3b77a")
 			wafer.rotation.z = 0.3
 		"puff":
@@ -1463,21 +1481,26 @@ func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Nod
 			cylinder(root,Vector3(0,0.385,0),0.2,0.02,"c89c74" if index == 5 else ("8a5a44" if index == 12 else "9fbf7e"))
 			ball(root,Vector3(0,0.4,0),Vector3(0.12,0.02,0.1),"fff6e6")
 		"drink_iced":
-			var glass = cylinder(root,Vector3(0,0.3,0),0.17,0.56,"d9eef2",0.14)
-			glass.transparency = 0.45
-			cylinder(root,Vector3(0,0.25,0),0.15,0.42,"c0703c",0.13)
+			var tea_body = cylinder(root,Vector3(0,0.27,0),0.17,0.5,"c0703c",0.14)
+			tea_body.material_override = DessertModels.gloss(self,"c0703c",0.3)
+			var tea_rim = ring(root,Vector3(0,0.52,0),0.17,"eef8fb")
+			tea_rim.mesh.inner_radius = 0.16
+			tea_rim.mesh.outer_radius = 0.18
 			for k in range(3): box(root,Vector3(0.05*(k-1),0.46+0.02*k,0.03*(k%2)),Vector3(0.09,0.09,0.09),"eaf6fb")
 			var lemon = cylinder(root,Vector3(0.16,0.57,0),0.08,0.02,"fbe07a")
 			lemon.rotation.z = PI/2
 			var straw = cylinder(root,Vector3(-0.05,0.68,0),0.015,0.4,"f590a0")
 			straw.rotation.z = 0.2
 		"drink_glass":
-			var g = cylinder(root,Vector3(0,0.28,0),0.16,0.52,"f2f8fa",0.13)
-			g.transparency = 0.4
-			cylinder(root,Vector3(0,0.24,0),0.145,0.42,"f5b4c3",0.125)
+			var milk = cylinder(root,Vector3(0,0.26,0),0.16,0.48,"f5b4c3",0.13)
+			milk.material_override = DessertModels.gloss(self,"f5b4c3",0.4)
+			var milk_rim = ring(root,Vector3(0,0.5,0),0.16,"eef8fb")
+			milk_rim.mesh.inner_radius = 0.15
+			milk_rim.mesh.outer_radius = 0.17
 			ball(root,Vector3(0.14,0.56,0),Vector3(0.12,0.14,0.12),"e2556b")
 			var straw2 = cylinder(root,Vector3(-0.05,0.64,0),0.015,0.36,"7ccfaf")
 			straw2.rotation.z = 0.2
+		_: DessertModels.build(self,root,kind,flavor)
 	return root
 
 ## True when a seat's actor no longer matches its booking (served, or the
@@ -1633,13 +1656,29 @@ func make_collectible(parent: Node3D, item: Dictionary) -> Node3D:
 		halo2.set_meta("spin",true)
 	return root
 
+## Story scenes lean the camera in on whoever is talking.
+var focus_point := Vector3(0,0.62,0.1)
+var focus_goal := 0.0
+var focus_k := 0.0
+
+func focus_on(point: Vector3) -> void:
+	focus_point = point
+	focus_goal = 1.0
+
+func unfocus() -> void:
+	focus_goal = 0.0
+
 func update_camera() -> void:
 	var a = 0.16 + orbit
-	camera.position = Vector3(sin(a)*15.6,12.1,cos(a)*15.6)
-	camera.look_at(Vector3(0,0.62,0.1))
+	var home = Vector3(0,0.62,0.1)
+	var k = focus_k*focus_k*(3.0-2.0*focus_k)
+	var look = home.lerp(focus_point,k)
+	camera.position = Vector3(sin(a)*15.6,12.1,cos(a)*15.6)+(look-home)
+	camera.look_at(look)
 	camera.h_offset = randf_range(-1,1)*shake
-	camera.v_offset = randf_range(-1,1)*shake
-	camera.fov = zoom*2.0 - reveal_power*0.5
+	# Lift the speaker into the upper part of the frame, clear of the dialogue box.
+	camera.v_offset = randf_range(-1,1)*shake-0.85*k
+	camera.fov = (zoom*2.0 - reveal_power*0.5)*lerpf(1.0,0.5,k)
 
 func pick(point: Vector2) -> void:
 	var origin = camera.project_ray_origin(point)
@@ -1652,6 +1691,7 @@ func pick(point: Vector2) -> void:
 func _process(delta: float) -> void:
 	t += delta
 	orbit = lerpf(orbit,target_orbit,1-exp(-delta*8))
+	focus_k = move_toward(focus_k,focus_goal,delta*1.6)
 	shake = move_toward(shake,0.0,delta*0.9)
 	update_camera()
 	var movement = 0.0 if reduced_motion else 1.0

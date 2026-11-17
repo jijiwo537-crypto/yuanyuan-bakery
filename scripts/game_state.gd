@@ -136,8 +136,12 @@ func unlocked_recipes() -> Array:
 		if owns(i): out.append(i)
 	return out
 
+## Today's featured dish (main picks it each morning): ordered more often.
+var featured = -1
+
 func random_order() -> int:
 	var options = unlocked_recipes()
+	if featured >= 0 and options.has(featured) and rng.randf() < 0.3: return featured
 	return options[rng.randi_range(0,options.size()-1)] if not options.is_empty() else 0
 
 func level() -> int:
@@ -390,33 +394,68 @@ func rarity_from_roll(roll: float, minimum: int = 0) -> int:
 		if target < 0.0: return i
 	return catalog.rarities.size() - 1
 
-## Draws a dish for the menu. The prize is committed and saved before the
-## show plays, so quitting mid-animation can neither lose nor reroll it.
+## Draws a collectible for the display shelf (dishes are bought and
+## starred up with coins in the shop now). The prize is committed and saved
+## before the show plays, so quitting mid-animation can neither lose nor
+## reroll it.
 func draw() -> Dictionary:
 	if data.stars < 3: return {}
 	data.stars -= 3
 	var rarity = rarity_from_roll(rng.randf(), minimum_rarity())
 	var candidates = []
-	for i in range(catalog.recipes.size()):
-		if int(catalog.recipes[i].get("rarity",0)) == rarity: candidates.append(i)
-	if candidates.is_empty(): candidates = [0]
-	var index: int = candidates[rng.randi_range(0, candidates.size() - 1)]
-	var r: Dictionary = catalog.recipes[index]
-	var id = str(r.id)
-	if not data.menu is Dictionary: data.menu = starter_menu()
-	var old = int(data.menu.get(id, 0))
-	var maxed = old >= MAX_MENU_STARS
-	data.menu[id] = mini(old + 1, MAX_MENU_STARS)
-	if maxed: data.stars += 1
+	for c in catalog.collectibles:
+		if int(c.rarity) == rarity: candidates.append(c)
+	if candidates.is_empty(): candidates = [catalog.collectibles[0]]
+	var c: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+	var id = str(c.id)
+	if not data.collection is Dictionary: data.collection = {}
+	var old = int(data.collection.get(id, 0))
+	data.collection[id] = old + 1
+	if old > 0: data.stars += 1
 	data.draws += 1
 	if progress: progress.record("draw")
 	data.pity_epic = 0 if rarity >= 2 else data.pity_epic + 1
 	data.pity_legend = 0 if rarity >= 3 else data.pity_legend + 1
 	data.pity_prism = 0 if rarity >= 4 else data.pity_prism + 1
-	data.history.push_front({"id":id,"rarity":rarity,"time":int(Time.get_unix_time_from_system())})
+	data.history.push_front({"id":id,"rarity":int(c.rarity),"time":int(Time.get_unix_time_from_system())})
 	if data.history.size() > 100: data.history.resize(100)
 	save_game()
-	return {"id":id,"name":str(r.name),"rarity":rarity,"description":str(r.get("desc","")),"recipe":index,"duplicate":old > 0,"stars":menu_stars(index),"maxed":maxed,"price":price_of(index)}
+	return {"id":id,"name":str(c.name),"rarity":int(c.rarity),"description":str(c.get("description","")),"collectible":true,"duplicate":old > 0,"count":old+1}
+
+# ------------------------------------------------------------ menu shop
+## Coins to add a dish to the menu.
+func buy_cost(index: int) -> int:
+	return int(ceil(float(recipe(index).price)*9.0/10.0))*10
+
+## Coins for the next star (★1 → ★2 ...), or -1 when already ★5.
+func star_cost(index: int) -> int:
+	var stars = menu_stars(index)
+	if stars >= MAX_MENU_STARS: return -1
+	return int(ceil(buy_cost(index)*0.6*stars/10.0))*10
+
+func buy_recipe(index: int) -> String:
+	if index < 0 or index >= catalog.recipes.size(): return "找不到這道料理"
+	if owns(index): return "已經在菜單上了"
+	if level() < int(recipe(index).get("level",1)): return "小店 Lv.%d 才能購買" % int(recipe(index).get("level",1))
+	var cost = buy_cost(index)
+	if data.coins < cost: return "還差 %d 金幣" % (cost - data.coins)
+	data.coins -= cost
+	data.menu[str(recipe(index).id)] = 1
+	data.upgrades = int(data.get("upgrades",0))+1
+	if progress: progress.record("upgrade")
+	return ""
+
+func star_up(index: int) -> String:
+	if not owns(index): return "還沒有這道料理"
+	var cost = star_cost(index)
+	if cost < 0: return "已經是 ★5 了"
+	if data.coins < cost: return "還差 %d 金幣" % (cost - data.coins)
+	data.coins -= cost
+	var id = str(recipe(index).id)
+	data.menu[id] = int(data.menu[id]) + 1
+	data.upgrades = int(data.get("upgrades",0))+1
+	if progress: progress.record("upgrade")
+	return ""
 
 func claim_daily() -> bool:
 	var today = Time.get_date_string_from_system(true)

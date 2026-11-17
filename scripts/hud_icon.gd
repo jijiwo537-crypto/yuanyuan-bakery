@@ -112,6 +112,17 @@ func _draw() -> void:
 				draw_line(Vector2(x,-15),Vector2(x,-8),Color("fff3d8"),w-0.8,true)
 			# A tick on today.
 			draw_polyline(PackedVector2Array([Vector2(-6,4),Vector2(-1,9),Vector2(8,-1)]),Color("3e8278"),w+1.2,true)
+		"shop":
+			# A little storefront under a striped awning.
+			body(Rect2(-13,-2,26,17),UIKit.WHITE,w)
+			draw_style_box(UIKit.box(Color("7ccfaf"),2),Rect2(-5,4,10,11))
+			var aw = PackedVector2Array([Vector2(-17,-4),Vector2(-14,-14),Vector2(14,-14),Vector2(17,-4)])
+			UIKit.inked_polygon(self,aw,Color("f590a0"),w*0.8)
+			for x in [-8.0,0.0,8.0]:
+				draw_colored_polygon(PackedVector2Array([Vector2(x-2.5,-14),Vector2(x+2.5,-14),Vector2(x*1.2+3,-4),Vector2(x*1.2-3,-4)]),Color.WHITE)
+			for i in range(5):
+				var cx = -13.6+i*6.8
+				draw_arc(Vector2(cx,-4),3.4,0,PI,10,ink,w*0.7,true)
 		"quest":
 			# A rolled scroll with a ribbon seal.
 			body(Rect2(-12,-14,24,28),Color("fff2d6"),w)

@@ -502,7 +502,10 @@ func open_capsule() -> void:
 	var index = int(item.get("recipe",0))
 	prize = Node3D.new()
 	stage.add_child(prize)
-	world.dessert(prize,Vector3.ZERO,index,1.0)
+	if item.get("collectible",false):
+		var shelf_item = world.make_collectible(prize,item)
+		shelf_item.scale = Vector3.ONE*1.2
+	else: world.dessert(prize,Vector3.ZERO,index,1.0)
 	prize.position = LAND+Vector3(0,0.05,0.1)
 	prize.scale = Vector3.ONE*0.01
 	prize_beam.visible = true

@@ -2,7 +2,7 @@
  "recipes": [
   {
    "id": "pudding",
-   "name": "焦糖布丁",
+   "name": "昭和布丁",
    "short": "布丁",
    "cost": 2,
    "price": 18,
@@ -15,7 +15,7 @@
     "oven"
    ],
    "rarity": 0,
-   "desc": "焦糖苦甜，入口就化開的經典。",
+   "desc": "硬挺復古的蛋香布丁，頂著鮮奶油與一顆紅櫻桃。",
    "starter": true
   },
   {
@@ -149,7 +149,7 @@
    "cost": 2,
    "price": 14,
    "seconds": 3,
-   "level": 2,
+   "level": 1,
    "color": "c0703c",
    "kind": "drink_iced",
    "steps": [
@@ -202,7 +202,7 @@
    "cost": 3,
    "price": 20,
    "seconds": 4,
-   "level": 3,
+   "level": 2,
    "color": "f5b4c3",
    "kind": "drink_glass",
    "steps": [
@@ -219,7 +219,7 @@
    "cost": 3,
    "price": 22,
    "seconds": 4,
-   "level": 3,
+   "level": 2,
    "color": "8a5a44",
    "kind": "drink_hot",
    "steps": [
@@ -236,7 +236,7 @@
    "cost": 7,
    "price": 48,
    "seconds": 8,
-   "level": 4,
+   "level": 3,
    "color": "f8d6dc",
    "kind": "mochi",
    "steps": [
@@ -253,7 +253,7 @@
    "cost": 4,
    "price": 26,
    "seconds": 4,
-   "level": 4,
+   "level": 3,
    "color": "9fbf7e",
    "kind": "drink_hot",
    "steps": [
@@ -270,7 +270,7 @@
    "cost": 9,
    "price": 60,
    "seconds": 8,
-   "level": 5,
+   "level": 4,
    "color": "ffd1a8",
    "kind": "parfait",
    "steps": [
@@ -287,7 +287,7 @@
    "cost": 8,
    "price": 54,
    "seconds": 8,
-   "level": 5,
+   "level": 4,
    "color": "f2d29b",
    "kind": "puff",
    "steps": [
@@ -305,7 +305,7 @@
    "cost": 10,
    "price": 70,
    "seconds": 9,
-   "level": 6,
+   "level": 4,
    "color": "c9b6ec",
    "kind": "cheesecake",
    "steps": [
@@ -323,7 +323,7 @@
    "cost": 12,
    "price": 128,
    "seconds": 10,
-   "level": 1,
+   "level": 6,
    "color": "f4a9d3",
    "kind": "prism",
    "steps": [
@@ -333,6 +333,405 @@
    ],
    "rarity": 4,
    "desc": "深藍糖霜裡藏著點點金光，傳說中只出現在扭蛋裡。"
+  },
+  {
+   "id": "waffle_honey",
+   "name": "蜂蜜奶油鬆餅",
+   "short": "蜂蜜鬆餅",
+   "cost": 3,
+   "price": 24,
+   "seconds": 5,
+   "level": 1,
+   "color": "f3a62c",
+   "kind": "waffle",
+   "flavor": "honey",
+   "steps": [
+    "whisk",
+    "oven"
+   ],
+   "rarity": 0,
+   "desc": "格子裡盛滿蜂蜜，奶油慢慢化開。"
+  },
+  {
+   "id": "waffle_choco",
+   "name": "巧克力醬鬆餅",
+   "short": "巧克力鬆餅",
+   "cost": 4,
+   "price": 30,
+   "seconds": 6,
+   "level": 1,
+   "color": "6b3a22",
+   "kind": "waffle",
+   "flavor": "choco",
+   "steps": [
+    "whisk",
+    "oven",
+    "piping"
+   ],
+   "rarity": 1,
+   "desc": "濃濃巧克力醬淋成之字，旁邊一球香草冰淇淋。"
+  },
+  {
+   "id": "waffle_berry",
+   "name": "草莓鬆餅",
+   "short": "草莓鬆餅",
+   "cost": 5,
+   "price": 34,
+   "seconds": 6,
+   "level": 2,
+   "color": "e2475a",
+   "kind": "waffle",
+   "flavor": "berry",
+   "steps": [
+    "whisk",
+    "oven",
+    "piping"
+   ],
+   "rarity": 1,
+   "desc": "鮮奶油小山，圍著一圈新鮮草莓。"
+  },
+  {
+   "id": "toast_crumble",
+   "name": "奶酥厚片",
+   "short": "奶酥厚片",
+   "cost": 2,
+   "price": 16,
+   "seconds": 4,
+   "level": 1,
+   "color": "f2c66d",
+   "kind": "toast",
+   "flavor": "crumble",
+   "steps": [
+    "oven",
+    "piping"
+   ],
+   "rarity": 0,
+   "desc": "烤得金黃酥脆的奶酥，切成小格子。"
+  },
+  {
+   "id": "toast_choco",
+   "name": "巧克力厚片",
+   "short": "巧克力厚片",
+   "cost": 2,
+   "price": 18,
+   "seconds": 4,
+   "level": 1,
+   "color": "4a2416",
+   "kind": "toast",
+   "flavor": "choco",
+   "steps": [
+    "oven",
+    "piping"
+   ],
+   "rarity": 0,
+   "desc": "厚厚抹上一層巧克力，再擠一朵鮮奶油。"
+  },
+  {
+   "id": "toast_berry",
+   "name": "草莓厚片",
+   "short": "草莓厚片",
+   "cost": 3,
+   "price": 22,
+   "seconds": 4,
+   "level": 2,
+   "color": "e2475a",
+   "kind": "toast",
+   "flavor": "berry",
+   "steps": [
+    "oven",
+    "piping"
+   ],
+   "rarity": 1,
+   "desc": "草莓果醬配新鮮草莓，粉紅色的早晨。"
+  },
+  {
+   "id": "soda_melon",
+   "name": "哈密瓜奶油蘇打",
+   "short": "哈密瓜蘇打",
+   "cost": 3,
+   "price": 24,
+   "seconds": 4,
+   "level": 1,
+   "color": "5fcf5a",
+   "kind": "drink_float",
+   "flavor": "melon",
+   "steps": [
+    "pour",
+    "piping"
+   ],
+   "rarity": 1,
+   "desc": "昭和喫茶店的招牌：綠色汽水、冰淇淋和櫻桃。"
+  },
+  {
+   "id": "soda_blue",
+   "name": "藍色奶油蘇打",
+   "short": "藍色蘇打",
+   "cost": 4,
+   "price": 32,
+   "seconds": 4,
+   "level": 2,
+   "color": "3d9be0",
+   "kind": "drink_float",
+   "flavor": "blue",
+   "steps": [
+    "pour",
+    "piping"
+   ],
+   "rarity": 2,
+   "desc": "像夏日海洋一樣的藍色汽水，頂著一球冰淇淋。"
+  },
+  {
+   "id": "coffee_float",
+   "name": "咖啡漂浮",
+   "short": "咖啡漂浮",
+   "cost": 4,
+   "price": 34,
+   "seconds": 4,
+   "level": 3,
+   "color": "4a2c1e",
+   "kind": "drink_float",
+   "flavor": "coffee",
+   "steps": [
+    "pour",
+    "piping"
+   ],
+   "rarity": 2,
+   "desc": "冰咖啡上浮著香草冰淇淋與鮮奶油。"
+  },
+  {
+   "id": "foam_tea",
+   "name": "奶蓋紅茶",
+   "short": "奶蓋紅茶",
+   "cost": 3,
+   "price": 24,
+   "seconds": 4,
+   "level": 2,
+   "color": "b4602a",
+   "kind": "drink_foam",
+   "flavor": "tea",
+   "steps": [
+    "pour",
+    "whisk"
+   ],
+   "rarity": 1,
+   "desc": "微鹹綿密的奶蓋，配上冰涼紅茶。"
+  },
+  {
+   "id": "foam_matcha",
+   "name": "奶蓋抹茶",
+   "short": "奶蓋抹茶",
+   "cost": 4,
+   "price": 30,
+   "seconds": 4,
+   "level": 3,
+   "color": "7fae5a",
+   "kind": "drink_foam",
+   "flavor": "matcha",
+   "steps": [
+    "pour",
+    "whisk"
+   ],
+   "rarity": 2,
+   "desc": "清香抹茶，頂著厚厚一層奶蓋。"
+  },
+  {
+   "id": "vienna",
+   "name": "維也納咖啡",
+   "short": "維也納咖啡",
+   "cost": 3,
+   "price": 26,
+   "seconds": 4,
+   "level": 2,
+   "color": "5a3322",
+   "kind": "drink_vienna",
+   "flavor": "",
+   "steps": [
+    "pour",
+    "piping"
+   ],
+   "rarity": 1,
+   "desc": "熱咖啡上盤旋著一大朵鮮奶油。"
+  },
+  {
+   "id": "brownie",
+   "name": "巧克力布朗尼",
+   "short": "布朗尼",
+   "cost": 3,
+   "price": 26,
+   "seconds": 5,
+   "level": 2,
+   "color": "4a2718",
+   "kind": "brownie",
+   "flavor": "",
+   "steps": [
+    "whisk",
+    "oven"
+   ],
+   "rarity": 1,
+   "desc": "濕潤的布朗尼，配一球淋醬冰淇淋。"
+  },
+  {
+   "id": "mille_berry",
+   "name": "草莓千層蛋糕",
+   "short": "草莓千層",
+   "cost": 7,
+   "price": 46,
+   "seconds": 7,
+   "level": 3,
+   "color": "fbd3dc",
+   "kind": "mille",
+   "flavor": "berry",
+   "steps": [
+    "whisk",
+    "piping"
+   ],
+   "rarity": 2,
+   "desc": "一層可麗餅一層草莓奶油，疊了七層幸福。"
+  },
+  {
+   "id": "mille_matcha",
+   "name": "抹茶千層蛋糕",
+   "short": "抹茶千層",
+   "cost": 7,
+   "price": 46,
+   "seconds": 7,
+   "level": 3,
+   "color": "7da35a",
+   "kind": "mille",
+   "flavor": "matcha",
+   "steps": [
+    "whisk",
+    "piping"
+   ],
+   "rarity": 2,
+   "desc": "抹茶奶油與薄餅層層相疊，點綴紅豆。"
+  },
+  {
+   "id": "mille_choco",
+   "name": "巧克力千層蛋糕",
+   "short": "巧克力千層",
+   "cost": 7,
+   "price": 48,
+   "seconds": 7,
+   "level": 3,
+   "color": "3b2014",
+   "kind": "mille",
+   "flavor": "choco",
+   "steps": [
+    "whisk",
+    "piping"
+   ],
+   "rarity": 2,
+   "desc": "苦甜巧克力鏡面，捲著巧克力碎片。"
+  },
+  {
+   "id": "souffle",
+   "name": "焦糖舒芙蕾",
+   "short": "舒芙蕾",
+   "cost": 6,
+   "price": 44,
+   "seconds": 7,
+   "level": 3,
+   "color": "d9963f",
+   "kind": "souffle",
+   "flavor": "caramel",
+   "steps": [
+    "whisk",
+    "oven"
+   ],
+   "rarity": 2,
+   "desc": "出爐就要吃！膨膨的金黃舒芙蕾。"
+  },
+  {
+   "id": "souffle_matcha",
+   "name": "抹茶舒芙蕾",
+   "short": "抹茶舒芙蕾",
+   "cost": 7,
+   "price": 48,
+   "seconds": 7,
+   "level": 3,
+   "color": "8fb36a",
+   "kind": "souffle",
+   "flavor": "matcha",
+   "steps": [
+    "whisk",
+    "oven"
+   ],
+   "rarity": 2,
+   "desc": "抹茶香氣滿滿，輕到像要飛走。"
+  },
+  {
+   "id": "lava",
+   "name": "熔岩巧克力蛋糕",
+   "short": "熔岩蛋糕",
+   "cost": 8,
+   "price": 56,
+   "seconds": 8,
+   "level": 4,
+   "color": "3a1d12",
+   "kind": "lava",
+   "flavor": "choco",
+   "steps": [
+    "whisk",
+    "oven"
+   ],
+   "rarity": 3,
+   "desc": "一切開，濃稠的巧克力就流出來。"
+  },
+  {
+   "id": "fluffy",
+   "name": "草莓舒芙蕾鬆餅",
+   "short": "舒芙蕾鬆餅",
+   "cost": 9,
+   "price": 62,
+   "seconds": 8,
+   "level": 4,
+   "color": "f6dfa8",
+   "kind": "fluffy",
+   "flavor": "berry",
+   "steps": [
+    "whisk",
+    "oven",
+    "piping"
+   ],
+   "rarity": 3,
+   "desc": "三片搖搖晃晃的厚鬆餅，配草莓與鮮奶油。"
+  },
+  {
+   "id": "parfait_matcha",
+   "name": "抹茶聖代",
+   "short": "抹茶聖代",
+   "cost": 9,
+   "price": 60,
+   "seconds": 8,
+   "level": 4,
+   "color": "7da35a",
+   "kind": "parfait",
+   "flavor": "matcha",
+   "steps": [
+    "pour",
+    "piping"
+   ],
+   "rarity": 3,
+   "desc": "抹茶冰淇淋、白玉與紅豆的和風聖代。"
+  },
+  {
+   "id": "parfait_choco",
+   "name": "巧克力聖代",
+   "short": "巧克力聖代",
+   "cost": 9,
+   "price": 62,
+   "seconds": 8,
+   "level": 5,
+   "color": "3b2014",
+   "kind": "parfait",
+   "flavor": "choco",
+   "steps": [
+    "pour",
+    "piping"
+   ],
+   "rarity": 3,
+   "desc": "巧克力醬從冰淇淋頂端一路流下來。"
   }
  ],
  "rarities": [

@@ -56,19 +56,25 @@ func _initialize() -> void:
 	s.data.pity_prism = 149
 	var prize = s.draw()
 	check(prize.rarity == 4 and s.data.pity_prism == 0,"150th draw prism guarantee")
-	check(prize.id == "prism" and s.owns(prize.recipe) and s.unlocked_recipes().has(prize.recipe),"drawn dish joins the menu")
+	check(prize.id == "rainbow" and prize.collectible and int(s.data.collection.rainbow) == 1,"top prize joins the collection")
 	s.data.pity_prism = 199
 	before = s.data.stars
 	var again = s.draw()
-	check(again.duplicate and again.stars == 2 and s.data.stars == before-3,"duplicate dish ranks up instead of refunding")
-	check(s.price_of(again.recipe) == int(round(128*1.1)),"menu star raises dish price")
-	for k in range(4):
-		s.data.pity_prism = 199
-		s.draw()
-	before = s.data.stars
-	s.data.pity_prism = 199
-	var capped = s.draw()
-	check(capped.maxed and capped.stars == 5 and s.data.stars == before-2,"maxed dish refunds one star")
+	check(again.duplicate and again.count == 2 and s.data.stars == before-2,"duplicate collectible refunds one star")
+	# Dishes come from the shop now: bought and starred up with coins.
+	var prism = s.recipe_index("prism")
+	s.data.coins = 0
+	check(not s.buy_recipe(prism).is_empty(),"cannot buy without coins")
+	s.data.xp = 100000
+	s.data.coins = 100000
+	check(s.buy_recipe(prism).is_empty() and s.owns(prism) and s.menu_stars(prism) == 1,"bought dish joins the menu")
+	var coins_before = s.data.coins
+	var c1 = s.star_cost(prism)
+	check(s.star_up(prism).is_empty() and s.menu_stars(prism) == 2 and s.data.coins == coins_before-c1,"star up costs coins")
+	check(s.price_of(prism) == int(round(128*1.1)),"menu star raises dish price")
+	for k in range(3): s.star_up(prism)
+	check(s.menu_stars(prism) == 5 and s.star_cost(prism) == -1 and not s.star_up(prism).is_empty(),"stars cap at five")
+	s.save_game()
 	var fresh_state = BakeryState.new()
 	check(fresh_state.unlocked_recipes().size() == 3 and not fresh_state.bake(fresh_state.recipe_index("donut")).is_empty(),"new shop starts with three starter dishes")
 	var loaded = BakeryState.new()
