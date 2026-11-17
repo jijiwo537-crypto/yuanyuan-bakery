@@ -191,6 +191,10 @@ func build() -> void:
 		face_material.set_shader_parameter("spectrum_val",lk.val)
 		ink_color = lk.ink
 		lip_color = lk.lip
+		if not lk.tint.is_empty():
+			face_material.set_shader_parameter("top_color",lk.tint[0])
+			face_material.set_shader_parameter("mid_color",lk.tint[1])
+			face_material.set_shader_parameter("bottom_color",lk.tint[1])
 		if lk.custom:
 			# A recoloured word also takes its soft undertone from its own hues.
 			var mid_hue = fposmod(lk.start+lk.span*0.5,1.0)

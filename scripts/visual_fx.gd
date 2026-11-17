@@ -85,7 +85,41 @@ static func palette_for(color: Color) -> String:
 func float_text(pos: Vector2, text: String, color: Color = Color("f8c85e"), size_px: int = 30, palette: String = "", kind: String = "") -> PopText:
 	var p = PopText.spawn(self,pos,text,maxi(40,int(size_px*1.25)),palette if not palette.is_empty() else palette_for(color),null,0.0,1.5,"",kind)
 	p.rise = 50.0
+	make_room(p)
 	return p
+
+## Words that appear together (a served dish brings coins, EXP, hearts and a
+## friendship level at once) would land on top of each other. Each new word
+## looks at where the words still on screen will come to rest and, if it
+## would cover one, settles just above it instead; near the top of the
+## screen it goes below. Every word keeps its own row.
+var live_words: Array = []
+func rest_rect(p: PopText) -> Rect2:
+	var w = p.width+p.px*0.6
+	var h = p.px*1.12
+	return Rect2(p.origin+Vector2(-w*0.5,-p.rise-h*0.62),Vector2(w,h))
+
+func make_room(p: PopText) -> void:
+	live_words = live_words.filter(func(o): return is_instance_valid(o) and not o.is_queued_for_deletion() and o.t < o.life-0.35)
+	var mine = rest_rect(p)
+	var up = true
+	for attempt in range(12):
+		var hit: Rect2 = Rect2()
+		var found = false
+		for o in live_words:
+			var r = rest_rect(o)
+			if r.intersects(mine):
+				hit = r if not found else (hit.merge(r))
+				found = true
+		if not found: break
+		var shift = (hit.position.y-mine.end.y-8.0) if up else (hit.end.y-mine.position.y+8.0)
+		if up and mine.position.y+shift < 70.0:
+			up = false
+			continue
+		p.origin.y += shift
+		mine.position.y += shift
+	p.position = p.origin
+	live_words.append(p)
 
 ## A number that pops in letter by letter, its digits rolling like a slot
 ## machine before locking, with the currency icon bouncing in after it.
@@ -95,6 +129,7 @@ func number_pop(pos: Vector2, amount: int, color: Color, icon: String = "", size
 	var kind = {"exp":"exp","star":"star","pink":"heart","gold":"coin"}.get(identity,"")
 	var p = PopText.spawn(self,pos,"%s%d%s" % [prefix,amount,suffix],maxi(46,int(size_px*1.28)),identity,tex,0.0 if reduced_motion else 0.4,1.6,"",kind)
 	p.rise = 60.0
+	make_room(p)
 	return p
 
 func ceremony(_title: String, _subtitle: String, _color: Color) -> void:

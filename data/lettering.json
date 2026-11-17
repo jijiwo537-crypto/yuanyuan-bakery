@@ -118,15 +118,15 @@
    "label": "金幣",
    "sample": "+128",
    "style": "candy",
-   "start": 19.8,
-   "span": 50.4,
+   "start": 20,
+   "span": 50,
    "ink": "6b3a10",
    "lip": "d9790b",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "fff0a6",
-    "ffb52e"
+    "ffe9a6",
+    "ffcb2e"
    ],
    "icon": "coin"
   },
@@ -134,15 +134,15 @@
    "label": "甜星",
    "sample": "+3",
    "style": "candy",
-   "start": 309.6,
-   "span": 108.0,
+   "start": 300,
+   "span": 70,
    "ink": "713657",
    "lip": "df75ae",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "fff2bd",
-    "f7bc69"
+    "ffa6cb",
+    "ff2e85"
    ],
    "icon": "star"
   },
@@ -150,15 +150,15 @@
    "label": "愛心",
    "sample": "+2",
    "style": "candy",
-   "start": 313.2,
-   "span": 97.2,
+   "start": 300,
+   "span": 70,
    "ink": "7a2145",
    "lip": "d6417a",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "ffd0df",
-    "ff729f"
+    "ffa6cb",
+    "ff2e85"
    ],
    "icon": "heart"
   },
@@ -166,105 +166,105 @@
    "label": "經驗值",
    "sample": "+12 EXP",
    "style": "candy",
-   "start": 190.8,
-   "span": 90.0,
+   "start": 115,
+   "span": 104,
    "ink": "143f75",
    "lip": "2a86d9",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "c9f1ff",
-    "58bdff"
+    "a6ffec",
+    "2effd2"
    ]
   },
   "next": {
    "label": "下一份",
    "sample": "下一份！",
    "style": "candy",
-   "start": 19.8,
-   "span": 50.4,
+   "start": 4,
+   "span": 50,
    "ink": "6b3a10",
    "lip": "d9790b",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "fff0a6",
-    "ffb52e"
+    "ffd1a6",
+    "ff932e"
    ]
   },
   "serving": {
    "label": "小圓圓送餐中",
    "sample": "小圓圓送餐中",
    "style": "candy",
-   "start": 151.2,
-   "span": 86.4,
+   "start": 20,
+   "span": 50,
    "ink": "375473",
    "lip": "75a6d8",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "eafcf8",
-    "9adfdf"
+    "ffe9a6",
+    "ffcb2e"
    ]
   },
   "love": {
    "label": "好感度提升",
    "sample": "好感度 Lv.3",
    "style": "candy",
-   "start": 313.2,
-   "span": 97.2,
+   "start": 115,
+   "span": 104,
    "ink": "7a2145",
    "lip": "d6417a",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "ffd0df",
-    "ff729f"
+    "a6ffec",
+    "2effd2"
    ]
   },
   "reorder": {
    "label": "再點一份",
    "sample": "吃完還想再點！",
    "style": "candy",
-   "start": 313.2,
-   "span": 97.2,
+   "start": 4,
+   "span": 50,
    "ink": "7a2145",
    "lip": "d6417a",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "ffd0df",
-    "ff729f"
+    "ffd1a6",
+    "ff932e"
    ]
   },
   "upgrade": {
    "label": "升級",
    "sample": "UPGRADE!",
    "style": "candy",
-   "start": 19.8,
-   "span": 50.4,
+   "start": 115,
+   "span": 104,
    "ink": "6b3a10",
    "lip": "d9790b",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "fff0a6",
-    "ffb52e"
+    "a6ffec",
+    "2effd2"
    ]
   },
   "level": {
    "label": "升等",
    "sample": "LEVEL UP!",
    "style": "candy",
-   "start": 19.8,
-   "span": 50.4,
+   "start": 115,
+   "span": 104,
    "ink": "6b3a10",
    "lip": "d9790b",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "fff0a6",
-    "ffb52e"
+    "a6ffec",
+    "2effd2"
    ]
   },
   "dish_perfect": {
@@ -272,44 +272,44 @@
    "sample": "完美出爐！",
    "style": "candy",
    "start": 19.8,
-   "span": 50.4,
+   "span": 295.2,
    "ink": "6b3a10",
    "lip": "d9790b",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "fff0a6",
-    "ffb52e"
+    "a6ffec",
+    "2effd3"
    ]
   },
   "dish_good": {
    "label": "好吃",
    "sample": "好吃！",
    "style": "candy",
-   "start": 3.6,
-   "span": 61.2,
+   "start": 4,
+   "span": 50,
    "ink": "6e2e0c",
    "lip": "d15a14",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "ffd9a0",
-    "ff8f3a"
+    "ffd1a6",
+    "ff932e"
    ]
   },
   "dish_done": {
    "label": "完成",
    "sample": "完成！",
    "style": "candy",
-   "start": 115.2,
-   "span": 104.4,
+   "start": 115,
+   "span": 104,
    "ink": "12533e",
    "lip": "27a878",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "d2fbe6",
-    "58dba6"
+    "a6ffec",
+    "2effd2"
    ]
   },
   "grade_perfect": {
@@ -361,15 +361,15 @@
    "label": "評分 OK",
    "sample": "OK",
    "style": "candy",
-   "start": 190.8,
-   "span": 90.0,
+   "start": 40,
+   "span": 40,
    "ink": "143f75",
    "lip": "2a86d9",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "c9f1ff",
-    "58bdff"
+    "ffffa6",
+    "ffff2e"
    ]
   },
   "grade_miss": {
@@ -391,15 +391,15 @@
    "label": "開店",
    "sample": "開店囉！",
    "style": "ceremony",
-   "start": 313.2,
-   "span": 97.2,
+   "start": 313,
+   "span": 97,
    "ink": "4a2f27",
    "lip": "d6417a",
    "sat": 0.82,
    "val": 1.0,
    "tint": [
-    "ffd0df",
-    "ff729f"
+    "ffa8a6",
+    "ff332e"
    ]
   },
   "close": {

@@ -157,3 +157,17 @@ func shot_words() -> void:
 	await wait(40)
 	await capture("words")
 	await wait(200)
+
+## The pops of one served dish, placed as main.gd places them.
+func shot_serve() -> void:
+	var fx = game.fx
+	var from = Vector2(800,520)
+	fx.number_pop(from+Vector2(0,-60),12,game.GOLD,"coin_still",46)
+	fx.number_pop(from+Vector2(20,-10)+Vector2(60,-100),1,game.PINK,"star_still",38)
+	fx.xp_gain(from+Vector2(-70,-20),5,3,0.2,0.4,false)
+	fx.number_pop(from+Vector2(110,-30),1,Color("ff7d98"),"heart",30)
+	fx.float_text(from+Vector2(0,-110),"好感度 Lv.3",Color("ff7d98"),40,"","love")
+	for f in [10,30,60]:
+		await wait(f-(0 if f == 10 else (10 if f == 30 else 30)))
+		await capture("serve_%d" % f)
+	await wait(120)

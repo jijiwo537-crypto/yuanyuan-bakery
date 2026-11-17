@@ -34,7 +34,8 @@ static func look(kind: String) -> Dictionary:
 	var d: Dictionary = texts[kind].duplicate()
 	d.merge(_custom.get(kind,{}),true)
 	var own: Dictionary = _custom.get(kind,{})
-	return {"custom":own.has("start") or own.has("span") or own.has("sat") or own.has("val"),"start":float(d.start)/360.0,"span":float(d.span)/360.0,"sat":float(d.sat),"val":float(d.val),"ink":Color(str(d.ink)),"lip":Color(str(d.lip))}
+	return {"custom":own.has("start") or own.has("span") or own.has("sat") or own.has("val"),"start":float(d.start)/360.0,"span":float(d.span)/360.0,"sat":float(d.sat),"val":float(d.val),"ink":Color(str(d.ink)),"lip":Color(str(d.lip)),
+		"tint":[Color(str(d.tint[0])),Color(str(d.tint[1]))] if d.has("tint") else []}
 
 ## Keeps only known kinds and well-formed fields.
 static func clean(raw: Dictionary) -> Dictionary:
