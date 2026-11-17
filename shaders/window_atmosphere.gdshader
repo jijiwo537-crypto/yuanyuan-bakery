@@ -13,6 +13,11 @@ uniform vec2 sun_slope = vec2(.33,.385);
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
 // For a perspective plane, device depth is affine across screen space. The
 // second difference thus picks object boundaries while leaving broad slopes clean.
+float bend_of(vec2 uv,vec2 d,float center){
+    float a=texture(scene_depth,uv+d).r;
+    float b=texture(scene_depth,uv-d).r;
+    return abs(2.*center-a-b)/max(.00001,center);
+}
 float cut(vec2 uv,vec2 d,float center){
     float a=texture(scene_depth,uv+d).r;
     float b=texture(scene_depth,uv-d).r;
@@ -45,7 +50,13 @@ void fragment(){
     // coverage along its edge, like a 4x supersampled line.
     float contour=0.;
     vec2 px=1./VIEWPORT_SIZE;
-    for(int i=0;i<4;i++){
+    // Most of the screen is flat surface far from any edge. One look a little
+    // wider than the ink's reach (the sub-pixel points sit up to 0.4 px off
+    // centre) tells whether a line could touch this pixel at all; only then
+    // pay for the four detailed looks. The picture is the same either way.
+    vec2 wx=dx+vec2(.5*px.x,0.), wy=dy+vec2(0.,.5*px.y);
+    float near_edge=max(max(bend_of(uv,wx,depth),bend_of(uv,wy,depth)),max(bend_of(uv,(wx+wy)*.73,depth),bend_of(uv,(wx-wy)*.73,depth)));
+    if(near_edge>.0006) for(int i=0;i<4;i++){
         vec2 o=(i==0?vec2(.125,-.375):(i==1?vec2(-.375,-.125):(i==2?vec2(.375,.125):vec2(-.125,.375))))*px;
         vec2 u=uv+o; float c=texture(scene_depth,u).r;
         contour+=max(max(cut(u,dx,c),cut(u,dy,c)),.75*max(cut(u,(dx+dy)*.73,c),cut(u,(dx-dy)*.73,c)));

@@ -313,8 +313,10 @@ func clear_line(a: Vector3, b: Vector3) -> bool:
 	var finish = cell_of(b)
 	var dx = b.x-a.x
 	var dz = b.z-a.z
-	var sx = signi(dx)
-	var sz = signi(dz)
+	# signf, not signi: signi would truncate a step shorter than a metre to 0
+	# and the walk along the line would never move.
+	var sx = int(signf(dx))
+	var sz = int(signf(dz))
 	var tx_step = nav_cell/absf(dx) if sx != 0 else INF
 	var tz_step = nav_cell/absf(dz) if sz != 0 else INF
 	var bx = nav_origin.x+(cell.x+(1 if sx > 0 else 0))*nav_cell
@@ -362,16 +364,35 @@ func route_between(from: Vector3, to: Vector3) -> Array[Vector3]:
 		var q = navigation.get_point_position(id)
 		points.append(Vector3(q.x,0.12,q.y))
 	if points.size() <= 2: return points
+	# Pull the grid path taut: from each corner, jump to the farthest point
+	# still in a straight clear line. Visibility along a path is close to
+	# monotonic, so the farthest point is found by doubling the step and
+	# then halving back, a handful of line checks per corner instead of up
+	# to forty (a guest's route used to take ~15 ms to plan, a dropped frame).
 	var out: Array[Vector3] = [points[0]]
 	var anchor = 0
-	while anchor < points.size()-1:
-		var next = anchor+1
-		var probe = mini(points.size()-1,anchor+40)
-		while probe > next:
-			if clear_line(points[anchor],points[probe]): next = probe; break
-			probe -= 1
-		out.append(points[next])
-		anchor = next
+	var last = points.size()-1
+	while anchor < last:
+		var good = anchor+1
+		var step = 2
+		var bad = -1
+		while true:
+			var probe = mini(last,anchor+step)
+			if probe <= good: break
+			if clear_line(points[anchor],points[probe]):
+				good = probe
+				if probe == last: break
+				step *= 2
+			else:
+				bad = probe
+				break
+		if bad > 0:
+			while bad-good > 1:
+				var mid = (good+bad)/2
+				if clear_line(points[anchor],points[mid]): good = mid
+				else: bad = mid
+		out.append(points[good])
+		anchor = good
 	return out
 
 func walk_to(pos: Vector3, action: String = "", index: int = 0) -> void:
