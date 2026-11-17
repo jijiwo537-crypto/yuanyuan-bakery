@@ -6,7 +6,7 @@ extends Control
 ## show: a coin rolls into the slot, the crank turns in three heavy ratchet
 ## clicks while the capsules swirl inside the glass, a capsule tumbles out of
 ## the chute and bounces to the front. It always lands WHITE; each tap can
-## charge it up a tier (blue, purple, gold, rainbow) with light pillars,
+## charge it up a tier (blue, purple, gold, starry night) with light pillars,
 ## energy rings and rising chords. Rainbow gets the full "確定" blackout.
 ## Opening pops the halves away and the dish rises out on a beam of light.
 ##
@@ -15,9 +15,9 @@ extends Control
 signal finished
 signal tier_changed(tier: int)
 
-const TIER_COLORS = [Color("f4f1ea"),Color("5fb4ff"),Color("b26bff"),Color("ffc93c"),Color("ff7fcf")]
-const TIER_WORDS = ["WHITE","BLUE","PURPLE","GOLD","RAINBOW"]
-const TIER_NAMES = ["日常","珍藏","夢幻","傳說","虹光"]
+const TIER_COLORS = [Color("f4f1ea"),Color("5fb4ff"),Color("b26bff"),Color("ffc93c"),Color("6f7dff")]
+const TIER_WORDS = ["WHITE","BLUE","PURPLE","GOLD","STARRY NIGHT"]
+const TIER_NAMES = ["日常","珍藏","夢幻","傳說","星夜"]
 const CAP_COLORS = ["5fb4ff","b26bff","ffc93c","f590a0","7ccfaf","ffffff","ff9f6b"]
 
 var main: Node
@@ -509,7 +509,7 @@ func open_capsule() -> void:
 	prize_beam.scale = Vector3(0.01,1,0.01)
 	(prize_beam.material_override as ShaderMaterial).set_shader_parameter("tint",TIER_COLORS[final_tier].lightened(0.25))
 	if main and main.fx:
-		main.fx.burst(Vector2(800,430),TIER_COLORS[final_tier] if final_tier < 4 else Color.from_hsv(randf(),0.5,1),60+final_tier*25)
+		main.fx.burst(Vector2(800,430),TIER_COLORS[final_tier] if final_tier < 4 else rainbow(randi()%8),60+final_tier*25)
 		main.fx.shockwave(Vector2(800,430),TIER_COLORS[final_tier],420,30)
 		main.fx.rays(Vector2(800,430),TIER_COLORS[final_tier].lightened(0.2),520,2.5)
 
@@ -535,7 +535,7 @@ func _process(delta: float) -> void:
 	cam.position = cam_pos+Vector3(randf_range(-1,1),randf_range(-1,1),0)*shake*0.08
 	cam.look_at(cam_look)
 	position = Vector2(randf_range(-1,1),randf_range(-1,1))*shake*40.0
-	if tier == 4: cap_mat.set_shader_parameter("pigment",Color.from_hsv(fposmod(t*0.8,1.0),0.55,1.0))
+	if tier == 4: cap_mat.set_shader_parameter("pigment",Color("2c3488").lerp(Color("5b55c8"),0.5+0.5*sin(t*1.6)))
 	cap_mat.set_shader_parameter("glow",0.15*tier+0.6*charge+0.25*sin(t*6.0)*float(tier > 0))
 	spot.light_energy = lerpf(spot.light_energy,0.5+0.5*tier if capsule.visible else 0.0,delta*4)
 	var power = 0.45+0.22*tier+(0.7 if phase in ["open","done"] else 0.0)+charge*0.4
@@ -635,7 +635,7 @@ func _process(delta: float) -> void:
 					feedback.play("rainbow_confirm")
 				if int(pt*10) != int((pt-delta)*10) and pt < 2.2:
 					flash = 0.8
-					flash_col = Color.from_hsv(randf(),0.6,1.0)
+					flash_col = rainbow(randi()%8)
 					shake = 0.25
 					pillar = 1.0
 					bolts.append({"a":randf()*TAU,"life":0.3,"len":randf_range(500,900)})
@@ -669,8 +669,10 @@ func _process(delta: float) -> void:
 			prize_beam.rotation.y += delta*0.3
 	overlay.queue_redraw()
 
+## The top tier's shimmer: champagne gold drifting to pearl, never a rainbow.
 func rainbow(i: int) -> Color:
-	return Color.from_hsv(fposmod(t*0.9+i*0.08,1.0),0.65,1.0)
+	var k = 0.5+0.5*sin(t*2.4+i*0.7)
+	return Color("ffd77a").lerp(Color("eef0ff"),k)
 
 func draw_overlay() -> void:
 	var o = overlay
@@ -686,7 +688,7 @@ func draw_overlay() -> void:
 		for i in range(7):
 			p += Vector2(cos(a),sin(a))*b.len/7.0+Vector2(randf_range(-30,30),randf_range(-30,30))
 			pts.append(p)
-		var col = TIER_COLORS[tier] if tier < 4 else Color.from_hsv(randf(),0.6,1.0)
+		var col = TIER_COLORS[tier] if tier < 4 else rainbow(randi()%8)
 		o.draw_polyline(pts,Color(col,b.life*3.0),7,true)
 		o.draw_polyline(pts,Color(1,1,1,b.life*3.0),2.5,true)
 	if phase == "tap" or (phase == "ready" and final_tier < 4):
@@ -745,7 +747,7 @@ func draw_overlay() -> void:
 	var full = Rect2(Vector2(-800,-450),Vector2(3200,1800))
 	if blackout > 0.01: o.draw_rect(full,Color(0,0,0,blackout*0.75))
 	if phase == "kakutei":
-		var txt = "虹光確定！！"
+		var txt = "星夜確定！！"
 		var fs = 120
 		var s = 1.0+0.5*maxf(0,1.0-pt*3.0)+0.04*sin(t*20)
 		var tw = f.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x

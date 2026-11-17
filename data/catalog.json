@@ -318,8 +318,8 @@
   },
   {
    "id": "prism",
-   "name": "永恆虹光蛋糕",
-   "short": "虹光蛋糕",
+   "name": "永恆星夜蛋糕",
+   "short": "星夜蛋糕",
    "cost": 12,
    "price": 128,
    "seconds": 10,
@@ -332,7 +332,7 @@
     "piping"
    ],
    "rarity": 4,
-   "desc": "折射彩虹的糖霜，傳說中只出現在扭蛋裡。"
+   "desc": "深藍糖霜裡藏著點點金光，傳說中只出現在扭蛋裡。"
   }
  ],
  "rarities": [
@@ -361,10 +361,10 @@
    "color": "ffc93c"
   },
   {
-   "name": "虹光",
-   "tag": "彩虹",
+   "name": "星夜",
+   "tag": "星夜",
    "weight": 0.5,
-   "color": "ff7fcf"
+   "color": "6f7dff"
   }
  ],
  "collectibles": [
@@ -424,9 +424,9 @@
   },
   {
    "id": "rainbow",
-   "name": "永恆虹光蛋糕",
+   "name": "永恆星夜蛋糕",
    "rarity": 4,
-   "description": "折射彩虹的糖霜，永不融化的心意。"
+   "description": "夜空般的糖霜，永不融化的心意。"
   }
  ],
  "characters": [

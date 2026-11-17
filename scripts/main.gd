@@ -1075,7 +1075,7 @@ func show_gacha() -> void:
 	b.breathe = state.data.motion and state.data.stars >= 3
 	b.disabled = state.data.stars < 3
 	button(gacha_ui,"機率與保底",Rect2(560,806,220,46),show_rates,"paper",18,true)
-	button(gacha_ui,"預覽虹光演出",Rect2(820,806,220,46),func(): play_gacha(preview_prize(),true),"paper",18,true)
+	button(gacha_ui,"預覽星夜演出",Rect2(820,806,220,46),func(): play_gacha(preview_prize(),true),"paper",18,true)
 	var close = button(gacha_ui,"",Rect2(1480,30,64,66),close_sheet,"strawberry")
 	close.radius = 30
 	var cross = BakeryIcon.new()
@@ -1208,7 +1208,7 @@ func show_rates() -> void:
 		c.add_child(gem)
 		label(c,"%s  %s" % [r.tag,r.name],Rect2(48,14+i*48,400,40),21,Color(r.color).darkened(0.35),HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		label(c,"%s%%" % str(r.weight),Rect2(440,14+i*48,170,40),21,INK,HORIZONTAL_ALIGNMENT_RIGHT,0,true)
-	var info = "第 20 抽夢幻以上、第 60 抽傳說以上、第 150 抽保證虹光。\n獲得對應或更高稀有度會重置該計數；高階保底優先。\n保底時，在達標等級以上依原權重重新分配機率。\n同稀有度內物品等機率。重複品保留數量並返還 1 甜星。\n未出計數：夢幻 %d / 傳說 %d / 虹光 %d\n機率、收藏和時間均在本機運算。" % [state.data.pity_epic,state.data.pity_legend,state.data.pity_prism]
+	var info = "第 20 抽夢幻以上、第 60 抽傳說以上、第 150 抽保證星夜。\n獲得對應或更高稀有度會重置該計數；高階保底優先。\n保底時，在達標等級以上依原權重重新分配機率。\n同稀有度內物品等機率。重複品保留數量並返還 1 甜星。\n未出計數：夢幻 %d / 傳說 %d / 星夜 %d\n機率、收藏和時間均在本機運算。" % [state.data.pity_epic,state.data.pity_legend,state.data.pity_prism]
 	label(p,info,Rect2(48,420,630,200),16,MUTED)
 	button(p,"回到扭蛋",Rect2(160,664,400,62),show_gacha,"mint",22)
 

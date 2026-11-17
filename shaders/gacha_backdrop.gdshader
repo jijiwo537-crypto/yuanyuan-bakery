@@ -18,7 +18,8 @@ void fragment(){
     float a = atan(p.y,p.x);
     // Background: plum radial gradient with a soft vignette.
     vec3 col = mix(mid.rgb, deep.rgb, smoothstep(0.0,1.1,r));
-    vec3 light = mix(tint.rgb, 0.6+0.4*cos(vec3(0.0,2.1,4.2)+a*2.0+TIME*1.2), prism);
+    // Top tier: champagne gold and pearl over midnight, no rainbow.
+    vec3 light = mix(tint.rgb, mix(vec3(1.0,0.82,0.48),vec3(0.86,0.9,1.0),0.5+0.5*sin(a*2.0+TIME*1.2)), prism);
     // Two counter-rotating ray sets, fading smoothly by radius.
     float rays = pow(max(0.0,sin(a*10.0+TIME*0.35+spin)),6.0)*0.6+pow(max(0.0,sin(a*6.0-TIME*0.22)),10.0)*0.4;
     float fall = exp(-r*r*3.2);

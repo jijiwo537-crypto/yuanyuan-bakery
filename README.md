@@ -47,7 +47,7 @@ Godot 4.7.2 / GDScript / Metal Mobile。橫式、離線的 3D 甜點店經營遊
 
 存檔在 Godot 的 `user://bakery_v1.json`；Mac 位於 `~/Library/Application Support/Godot/app_userdata/圓圓的甜點店/`。每十秒、重要操作、失去焦點及退出時自動儲存；使用暫存檔替換和上一份備份。抽獎在演出前提交獎勵，避免退出重抽。員工離線收入最多八小時。
 
-五級抽獎（白、藍、紫、金、虹光）基礎機率為 62%、25%、9%、3.9%、0.1%，每道料理的稀有度寫在 `data/catalog.json` 的 `rarity`。第 30 / 80 / 200 抽分別保證夢幻以上 / 傳說以上 / 虹光；各計數在抽到對應或更高稀有度後重置。保底使用條件權重重新分配。無付費購買、無廣告、無伺服器。
+五級抽獎（白、藍、紫、金、星夜）基礎機率為 62%、25%、9%、3.9%、0.1%，每道料理的稀有度寫在 `data/catalog.json` 的 `rarity`。第 30 / 80 / 200 抽分別保證夢幻以上 / 傳說以上 / 星夜；各計數在抽到對應或更高稀有度後重置。保底使用條件權重重新分配。無付費購買、無廣告、無伺服器。
 
 ## iOS 與 Xcode
 
@@ -83,7 +83,7 @@ Godot 在 PATH 以外時可設定 `GODOT_BIN`。換開發團隊可傳入 `--team
 - Godot 直接使用已提交的 GLB。使用 Blender 4.5 重建整間店後，執行 `tools/refine_windows.py` 切出實際窗洞。庭園則由 `python3 tools/build_conservatory.py` 生成。
 - `tools/build_named_guests.py` 建立飯糰與萊得。原圖與角色資料分別在 `assets/references`、`data/catalog.json`。
 - 用 Blender 執行 `tools/build_art.py`，設定 `YUAN_ART_PART=hero` 生成完整圓圓，再設 `YUAN_ART_PART=hero_mobile` 生成保留同骨架與表面、較少獨立纖維的手機模型。將完整 GLB 以 gzip 壓縮至 `studio/dist/assets/yuanyuan.glb.gz`。
-- 虹光蛋糕的專屬糖衣、四角星與揭曉鏡頭可在扭蛋機點「預覽虹光演出」查看。預覽不扣甜星。
+- 星夜蛋糕（最高稀有度）的深藍金點糖衣、四角星與揭曉鏡頭可在扭蛋機點「預覽星夜演出」查看。預覽不扣甜星。
 
 ## 檢查
 
