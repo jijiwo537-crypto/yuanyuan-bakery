@@ -6,6 +6,7 @@ extends Node3D
 
 const COURSE = [Vector3(-22,0,-13.5),Vector3(-16.5,0,-9.2),Vector3(-12.8,0,-5.4),Vector3(-11.5,0,-2.2),Vector3(-11.0,0,1.0),Vector3(-11.3,0,3.0),Vector3(-12.6,0,7.0),Vector3(-16,0,12.0),Vector3(-20,0,16)]
 const WATER_Y = 0.06
+var reeds: BakeryWorld.ReedField
 var curve: Curve3D
 var water_mat: ShaderMaterial
 var floaters: Array = []
@@ -31,6 +32,7 @@ func build(w: BakeryWorld) -> void:
 	build_lilies()
 	build_bridge()
 	world.batch_static_meshes(self)
+	reeds = world.reed_field(self,0.08,1.3)
 	for i in range(10): floaters.append(make_floater(randf()))
 
 func frame_at(offset: float) -> Array:
@@ -196,8 +198,7 @@ func _process(delta: float) -> void:
 		var f = frame_at(fl.off)
 		fl.node.position = f[0]+f[2]*fl.lane*width_at(fl.off/length)+Vector3(0,WATER_Y+0.02+sin(t*2.0+fl.off)*0.01,0)
 		fl.node.rotation.y += delta*fl.spin
-	for child in get_children():
-		if child.has_meta("sway"): child.rotation.z = sin(t*1.3+float(child.get_meta("sway")))*0.08
+	world.step_reeds(reeds,t)
 
 func set_light(sky_col: Color, night: float) -> void:
 	water_mat.set_shader_parameter("sky",sky_col)

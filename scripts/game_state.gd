@@ -413,20 +413,57 @@ func claim_daily() -> bool:
 	save_game()
 	return true
 
+## Saves now and waits for the disk (closing, going to the background, tests).
 func save_game(path: String = "") -> bool:
 	if path.is_empty(): path = save_path
+	finish_saves()
 	data.last_seen = int(Time.get_unix_time_from_system())
+	return write_save(JSON.stringify(data),path)
+
+func write_save(text: String, path: String) -> bool:
 	var file = FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		save_error = "無法寫入存檔"
 		return false
-	file.store_string(JSON.stringify(data))
+	file.store_string(text)
 	file.close()
 	if FileAccess.file_exists(path):
 		DirAccess.copy_absolute(path, path + ".bak")
 	var result = DirAccess.rename_absolute(path + ".tmp", path)
 	save_error = "" if result == OK else "存檔更新失敗"
 	return result == OK
+
+## Saves during play without holding up the frame: the game is copied to
+## text here and written to disk on a worker thread (writing, backing up and
+## renaming the file took several milliseconds, a dropped frame on a phone).
+## A save asked for while one is still writing is written right after it.
+var _save_task = -1
+var _queued_save = ""
+func save_soon() -> void:
+	data.last_seen = int(Time.get_unix_time_from_system())
+	_queued_save = JSON.stringify(data)
+	pump_saves()
+
+## Starts the queued save once the previous one is done; main calls it each frame.
+func pump_saves() -> void:
+	if _queued_save.is_empty(): return
+	if _save_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_save_task): return
+		WorkerThreadPool.wait_for_task_completion(_save_task)
+		_save_task = -1
+	var text = _queued_save
+	_queued_save = ""
+	var path = save_path
+	_save_task = WorkerThreadPool.add_task(func(): write_save(text,path))
+
+func finish_saves() -> void:
+	if _save_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_save_task)
+		_save_task = -1
+	if not _queued_save.is_empty():
+		var text = _queued_save
+		_queued_save = ""
+		write_save(text,save_path)
 
 func valid_save(value: Variant) -> bool:
 	if not value is Dictionary: return false
@@ -471,6 +508,7 @@ func valid_save(value: Variant) -> bool:
 	return true
 
 func load_game(path: String = "", now: int = -1) -> bool:
+	finish_saves()
 	if path.is_empty(): path = save_path
 	var loaded: Variant = null
 	for candidate in [path, path + ".bak"]:

@@ -540,15 +540,17 @@ func batch_static_meshes(root_node: Node3D) -> void:
 	var originals: Array[MeshInstance3D] = []
 	for node in root_node.find_children("*","MeshInstance3D",true,false):
 		var mi := node as MeshInstance3D
-		if mi.mesh == null or mi.mesh.get_surface_count() != 1 or mi.get_child_count() > 0: continue
+		if mi.mesh == null or mi.mesh.get_surface_count() != 1: continue
 		var ancestor: Node = mi
 		var animated = false
 		while ancestor != root_node:
-			if ancestor.has_meta("sway"):
+			if ancestor.has_meta("sway") or ancestor.has_meta("spin"):
 				animated = true
 				break
 			ancestor = ancestor.get_parent()
 		if animated: continue
+		# See-through parts (glass domes, jugs) keep their own draw.
+		if mi.transparency > 0.0 or mi.material_overlay != null: continue
 		var mat = mi.get_active_material(0)
 		if mat == null: continue
 		var pos = mi.global_position
@@ -562,6 +564,11 @@ func batch_static_meshes(root_node: Node3D) -> void:
 		item.tool.append_from(mi.mesh,0,root_node.global_transform.affine_inverse()*mi.global_transform)
 		originals.append(mi)
 	for mi in originals:
+		# A part that carries others (a lily pad with its flower) stays as
+		# their anchor, just without a mesh of its own.
+		if mi.get_child_count() > 0:
+			mi.mesh = null
+			continue
 		mi.get_parent().remove_child(mi)
 		mi.free()
 	for item in batches.values():
@@ -571,6 +578,69 @@ func batch_static_meshes(root_node: Node3D) -> void:
 		merged.cast_shadow = item.shadow
 		merged.layers = item.layers
 		root_node.add_child(merged)
+
+## Swaying reeds were one node (and one draw, twice more for shadows) each,
+## about four hundred in all. They become one instanced mesh for the stalks
+## and one for the cattail heads per waterside, swayed from `step_reeds`
+## exactly as before: each stalk tilts about its own middle.
+class ReedField extends RefCounted:
+	var stalks: MultiMesh
+	var heads: MultiMesh
+	var items: Array = []   # [base Transform3D, phase, head offset or -1]
+	var amount = 0.07
+	var speed = 1.2
+
+func reed_field(root_node: Node3D, amount: float, speed: float) -> ReedField:
+	var field = ReedField.new()
+	field.amount = amount
+	field.speed = speed
+	var reeds: Array = []
+	for child in root_node.get_children():
+		if child is MeshInstance3D and child.has_meta("sway") and child.mesh is CylinderMesh: reeds.append(child)
+	if reeds.is_empty(): return field
+	var stalk_mesh: CylinderMesh = reeds[0].mesh.duplicate()
+	stalk_mesh.height = 1.0
+	var head_mesh: CylinderMesh = null
+	var head_mat: Material = null
+	for r in reeds:
+		var head: MeshInstance3D = null
+		for c in r.get_children():
+			if c is MeshInstance3D: head = c
+		if head and head_mesh == null:
+			head_mesh = head.mesh
+			head_mat = head.material_override
+		var h = float(r.mesh.height)
+		field.items.append([r.transform,float(r.get_meta("sway")),h,head.position if head else Vector3.INF])
+	for pair in [["stalks",stalk_mesh,reeds[0].material_override],["heads",head_mesh,head_mat]]:
+		if pair[1] == null: continue
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = pair[1]
+		mm.instance_count = field.items.size() if pair[0] == "stalks" else field.items.filter(func(it): return it[3] != Vector3.INF).size()
+		var inst = MultiMeshInstance3D.new()
+		inst.multimesh = mm
+		inst.material_override = pair[2]
+		root_node.add_child(inst)
+		if pair[0] == "stalks": field.stalks = mm
+		else: field.heads = mm
+	for r in reeds:
+		root_node.remove_child(r)
+		r.free()
+	return field
+
+func step_reeds(field: ReedField, time: float) -> void:
+	if field == null or field.stalks == null: return
+	var hi = 0
+	for i in range(field.items.size()):
+		var it: Array = field.items[i]
+		var base: Transform3D = it[0]
+		var rot: Vector3 = base.basis.get_euler()
+		rot.z = sin(time*field.speed+float(it[1]))*field.amount
+		var xf = Transform3D(Basis.from_euler(rot),base.origin)
+		field.stalks.set_instance_transform(i,xf*Transform3D(Basis.IDENTITY.scaled(Vector3(1,float(it[2]),1)),Vector3.ZERO))
+		if it[3] != Vector3.INF and field.heads:
+			field.heads.set_instance_transform(hi,xf.translated_local(it[3]))
+			hi += 1
 
 func hit(parent: Node3D, pos: Vector3, size: Vector3, kind: String, index: int = 0) -> void:
 	var body = StaticBody3D.new()
@@ -1057,10 +1127,13 @@ func build_work_tools() -> void:
 	# Blender for the drinks.
 	var blender = Node3D.new(); blender.position = Vector3(5.75,1.35,-3.0); tools.add_child(blender)
 	box(blender,Vector3(0,0.06,0),Vector3(0.2,0.12,0.2),"f590a0")
+	# The tools never move: draw each material's parts in one go.
+	tools.set_meta("batch",true)
 	var jug = cylinder(blender,Vector3(0,0.25,0),0.09,0.26,"eaf6fb",0.07)
 	jug.transparency = 0.4
 	cylinder(blender,Vector3(0,0.2,0),0.075,0.12,"f5b4c3",0.065)
 	cylinder(blender,Vector3(0,0.39,0),0.1,0.03,"4a3a33")
+	batch_static_meshes(tools)
 
 ## Kinds currently visible inside the shop (walking in, seated, eating or leaving).
 func kinds_on_screen() -> Array:

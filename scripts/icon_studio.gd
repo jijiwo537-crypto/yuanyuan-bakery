@@ -84,6 +84,9 @@ func build(world: BakeryWorld) -> void:
 		atlas.atlas = get_texture()
 		atlas.region = Rect2((i%COLS)*CELL,(i/COLS)*CELL,CELL,CELL)
 		textures[NAMES[i]] = atlas
+	# Each icon turns as one piece: draw its parts per material in one go
+	# (a coin alone was over forty boxes), rendered thirty times a second.
+	for spin in spinners: world.batch_static_meshes(spin)
 
 ## Gold coin: reeded edge, raised rim, recessed field and an embossed "$".
 func make_coin(world: BakeryWorld, spin: Node3D) -> void:

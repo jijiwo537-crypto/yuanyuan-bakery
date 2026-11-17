@@ -32,7 +32,7 @@ func run() -> void:
 		frame = f
 		await process_frame
 		var now = Time.get_ticks_usec()
-		times.append([(now-last)/1000.0,f,Performance.get_monitor(Performance.TIME_PROCESS)*1000.0,Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0,Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+		times.append([(now-last)/1000.0,f])
 		last = now
 		if int(game.state.data.served) != served:
 			served = int(game.state.data.served)
@@ -56,7 +56,7 @@ func run() -> void:
 		var fr = sorted[i][1]
 		var near = []
 		for e in events: if e[0] <= fr and e[0] > fr-3: near.append(e[1])
-		print("  %6.2f ms at frame %d  (process %.2f, physics %.2f, nodes %d)  %s" % [sorted[i][0],fr,sorted[i][2],sorted[i][3],sorted[i][4],", ".join(near)])
+		print("  %6.2f ms at frame %d  %s" % [sorted[i][0],fr,", ".join(near)])
 	for path in [game.state.save_path,game.state.save_path+".bak"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
 	quit()

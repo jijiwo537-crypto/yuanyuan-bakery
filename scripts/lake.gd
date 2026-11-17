@@ -6,6 +6,7 @@ extends Node3D
 
 const CENTER = Vector3(16.0,0,-2.5)
 const WATER_Y = 0.05
+var reeds: BakeryWorld.ReedField
 var world: BakeryWorld
 var water_mat: ShaderMaterial
 var ducks: Array = []
@@ -97,6 +98,7 @@ func build(w: BakeryWorld) -> void:
 		world.box(bench,Vector3(x,0.24,0.05),Vector3(0.07,0.48,0.5),"3b4a44")
 		world.box(bench,Vector3(x,0.62,0.27),Vector3(0.07,0.36,0.05),"3b4a44")
 	world.batch_static_meshes(self)
+	reeds = world.reed_field(self,0.07,1.2)
 	# Two ducks paddling slow circles.
 	for i in range(2):
 		var duck = Node3D.new()
@@ -120,5 +122,4 @@ func _process(delta: float) -> void:
 		d.node.position = p+Vector3(0,sin(t*2.0+d.r)*0.015,0)
 		d.node.look_at(ahead,Vector3.UP)
 		d.node.rotate_y(PI)
-	for child in get_children():
-		if child.has_meta("sway"): child.rotation.z = sin(t*1.2+float(child.get_meta("sway")))*0.07
+	world.step_reeds(reeds,t)

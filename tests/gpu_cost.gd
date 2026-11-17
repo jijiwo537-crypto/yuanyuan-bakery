@@ -6,7 +6,7 @@ var game
 
 func _initialize() -> void: call_deferred("run")
 
-func sample(label: String, frames: int = 90) -> void:
+func sample(label: String, frames: int = 12) -> void:
 	var vp = game.viewport.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp,true)
 	for i in 20: await process_frame
@@ -31,6 +31,9 @@ func run() -> void:
 	game.state.patience_rate = 0.0
 	for i in 200: await process_frame
 	await sample("service")
+	if OS.has_environment("QUICK"):
+		quit()
+		return
 	var sun = game.world.sun
 	sun.shadow_enabled = false
 	await sample("(no sun shadow)")

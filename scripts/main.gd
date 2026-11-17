@@ -529,7 +529,7 @@ func serve_or_bake(slot: int) -> void:
 	fx.burst(from,GOLD)
 	reward_fly(coin_pill,"coin",from,int(state.data.coins)-before)
 	toast("謝謝招待！ +%d 金幣" % result.coins)
-	state.save_game()
+	state.save_soon()
 	refresh()
 	if is_instance_valid(conversation): conversation.queue_free()
 
@@ -662,7 +662,7 @@ func manager_arrived(action: String, index: int) -> void:
 				reward_fly(star_pill,"star",from+Vector2(20,-10),int(state.data.stars)-before_stars)
 				xp_visual(from+Vector2(-70,-20),int(state.data.xp)-before_xp,before_level,before_xp)
 				if not stays: world.release_guest(index)
-				state.save_game()
+				state.save_soon()
 				refresh()
 			pending_slot = -1
 			waiting_for_bake = false
@@ -740,7 +740,7 @@ func minigame_done(quality: int, perfects: int) -> void:
 		next_queued()
 	cooking_slot = -1
 	check_achievements()
-	state.save_game()
+	state.save_soon()
 
 ## Serving a guest: dessert lands, guest beams, hearts and coins fly, and a
 ## combo lands like a hit in a fighting game.
@@ -782,11 +782,8 @@ func combo_hit(n: int, at: Vector2) -> void:
 	flash.create_tween().tween_property(flash,"color:a",0.0,0.25+0.05*tier)
 	for k in range(1+tier):
 		fx.burst(at+Vector2(randf_range(-60,60),randf_range(-40,20)),Color.from_hsv(randf(),0.5,1.0) if n >= 10 else GOLD,14+tier*8)
-	if n >= 3 and state.data.motion:
-		# Hit-stop: a sliver of frozen time sells the impact.
-		Engine.time_scale = 0.05
-		await get_tree().create_timer(0.035+0.02*tier,true,false,true).timeout
-		Engine.time_scale = 1.0
+	# (No hit-stop: freezing the whole world for a few frames read as the
+	# game stuttering on every combo.)
 
 func start_bake(index: int) -> void:
 	var error = state.bake(index)
@@ -795,7 +792,7 @@ func start_bake(index: int) -> void:
 		rhythm.hits = 0
 		feedback.play("bake")
 		toast("%s 製作中" % state.recipe(index).name)
-		state.save_game()
+		state.save_soon()
 	refresh()
 	if active_tab == "bake": show_bake()
 
@@ -812,7 +809,7 @@ func boost() -> void:
 			waiting_for_bake = false
 			go_prepare(pending_slot)
 		toast("香噴噴地出爐了！")
-		state.save_game()
+		state.save_soon()
 		if active_tab == "bake": show_bake()
 
 func open_tab(index: int) -> void:
@@ -876,7 +873,7 @@ func close_sheet() -> void:
 	if is_instance_valid(viewport): viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	active_tab = ""
 	if reveal_view != null: reveal_view.queue_free(); reveal_view = null; reveal_item = null
-	state.save_game()
+	state.save_soon()
 	refresh()
 
 func show_bake() -> void:
@@ -977,7 +974,7 @@ func buy_upgrade(kind: String) -> void:
 	fx.burst(Vector2(800,450),GOLD,45)
 	fx.float_text(Vector2(800,430),"UPGRADE!",GOLD,40,"","upgrade")
 	toast("小店又長大了一點！")
-	state.save_game()
+	state.save_soon()
 	refresh()
 	show_upgrades()
 
@@ -1234,7 +1231,7 @@ func show_collection() -> void:
 func equip(id: String) -> void:
 	if not state.data.collection.has(id): return
 	state.data.equipped = id
-	state.save_game()
+	state.save_soon()
 	refresh()
 	close_sheet()
 	toast("已放上展示台")
@@ -1262,16 +1259,15 @@ func show_settings() -> void:
 		toggle.on = state.data[key]
 		toggle.position = Vector2(388,16)
 		toggle.size = Vector2(80,38)
-		toggle.toggled.connect(func(on): feedback.play("toggle_on" if on else "toggle_off"); state.data[key] = on; state.save_game(); refresh())
+		toggle.toggled.connect(func(on): feedback.play("toggle_on" if on else "toggle_off"); state.data[key] = on; state.save_soon(); refresh())
 		row.add_child(toggle)
-	# Frame rate: 120 is for ProMotion screens (iPhone 13 Pro and later Pro models).
 	var fps_row = card(p,Rect2(30,352,490,68))
 	label(fps_row,"畫面幀數",Rect2(22,10,160,48),21,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-	var current = int(state.data.get("fps",60))
-	for j in range(3):
-		var v = [30,60,120][j]
+	var current = 30 if int(state.data.get("fps",60)) == 30 else 60
+	for j in range(2):
+		var v = [30,60][j]
 		var chosen = v == current
-		button(fps_row,"%d" % v,Rect2(196+j*96,12,86,44),func(): set_fps(v),"strawberry" if chosen else "sky",20,not chosen)
+		button(fps_row,"%d" % v,Rect2(244+j*120,12,104,44),func(): set_fps(v),"strawberry" if chosen else "sky",20,not chosen)
 	button(p,"匯入造型檔",Rect2(30,436,236,52),import_appearance,"sky",19)
 	button(p,"貼上造型碼",Rect2(284,436,236,52),paste_appearance,"sky",19)
 	# Reward word colours from the lettering studio (studio/lettering.html).
@@ -1279,17 +1275,21 @@ func show_settings() -> void:
 	button(p,"還原文字配色",Rect2(284,500,236,52),reset_lettering,"paper",19)
 	label(p,"v0.2  ·  3D 橫式經營遊戲\n客人圖鑑：飯糰（長尾山雀）、萊得（青蛙）。\n員工離線收益每分鐘 12 金幣起，上限 8 小時。",Rect2(36,564,480,100),15,MUTED)
 
+## The screen paces the game. On iPhone the display link runs at a steady
+## 60 Hz (project setting display/window/ios/allow_high_refresh_rate is off),
+## and at 60 the engine adds no timer of its own: a software cap on top of a
+## faster display link let frames land 2 or 3 refreshes apart, which reads
+## as stutter. 30 is kept for saving battery.
 func apply_fps() -> void:
-	var fps = int(state.data.get("fps",60))
-	Engine.max_fps = fps
-	# Let the display run as fast as the chosen cap (vsync still paces frames).
+	var fps = 30 if int(state.data.get("fps",60)) == 30 else 60
+	Engine.max_fps = 30 if fps == 30 else 0
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 
 func set_fps(v: int) -> void:
 	state.data.fps = v
 	apply_fps()
-	state.save_game()
-	toast("畫面幀數：每秒 %d 幀" % v + ("（需支援 ProMotion 的 Pro 機型）" if v == 120 else ""))
+	state.save_soon()
+	toast("畫面幀數：每秒 %d 幀" % v)
 	show_settings()
 
 func import_appearance() -> void:
@@ -1466,7 +1466,7 @@ func _process(delta: float) -> void:
 	if state.tick(delta):
 		feedback.play("bake")
 		toast("甜點出爐了！")
-		state.save_game()
+		state.save_soon()
 		refresh()
 		if active_tab == "bake": show_bake()
 		if waiting_for_bake and pending_slot >= 0:
@@ -1490,7 +1490,8 @@ func _process(delta: float) -> void:
 	place_clean_badges()
 	place_shop_badges()
 	save_timer += delta
-	if save_timer > 10: save_timer = 0; state.save_game()
+	if save_timer > 10: save_timer = 0; state.save_soon()
+	state.pump_saves()
 	if is_instance_valid(reveal_item) and state.data.motion:
 		reveal_item.rotation.y += delta*(8.0 if reveal_locked else 0.45)
 		for child in reveal_item.get_children():
@@ -1624,7 +1625,7 @@ func end_day() -> void:
 	if stars == 3: state.data.three_stars = int(state.data.get("three_stars",0))+1
 	check_achievements()
 	state.data.day = int(state.data.day)+1
-	state.save_game()
+	state.save_soon()
 	feedback.play("close_fanfare")
 	ceremony.play("close","打烊囉","",state.data.motion)
 	refresh()
@@ -1816,7 +1817,7 @@ func check_achievements() -> void:
 		achievement_banner.push(a)
 	if not fresh.is_empty():
 		refresh()
-		state.save_game()
+		state.save_soon()
 
 ## Plays the unlock show with no reward, so it can be seen any time.
 func preview_achievement() -> void:
@@ -1962,7 +1963,7 @@ func shop_upgrade(kind: String) -> void:
 	refresh()
 	update_shop_badges()
 	check_achievements()
-	state.save_game()
+	state.save_soon()
 
 # ------------------------------------------------------------ mini helpers
 var mini_claims := {}
