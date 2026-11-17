@@ -39,8 +39,19 @@ var resolving = false
 var art := {}
 const ART = ["bowl_back","bowl_front","whisk","dial","cake","piping_bag","cup_back","cup_front","jug"]
 
+## The paper card and its stage light never change while a recipe is made,
+## so they live on a child drawn once per recipe instead of every frame
+## (the stitched border alone is a hundred and more dashes).
+var card: Control
+
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	card = Control.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.show_behind_parent = true
+	card.draw.connect(draw_card)
+	add_child(card)
+	resized.connect(func(): card.size = size; card.queue_redraw())
 	for name in ART: art[name] = load("res://assets/bake/%s.svg" % name)
 
 const NAMES = {"whisk":"打蛋器","oven":"烤箱","piping":"擠花袋","pour":"倒入"}
@@ -50,6 +61,7 @@ func start(recipe_steps: Array, tool_levels: Dictionary, color: Color) -> void:
 	steps = recipe_steps
 	tools = tool_levels
 	recipe_color = color
+	if is_instance_valid(card): card.queue_redraw()
 	step = 0
 	quality = 0
 	perfects = 0
@@ -226,17 +238,18 @@ func text(at: Vector2, label: String, px: int, color: Color, outline: Color = Co
 	if outline_px > 0: draw_string_outline(f,o,label,HORIZONTAL_ALIGNMENT_LEFT,-1,px,outline_px,outline)
 	draw_string(f,o,label,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
-func ellipse(c: Vector2, rx: float, ry: float, color: Color) -> void:
-	var pts = PackedVector2Array()
-	for i in range(40): pts.append(c+Vector2(cos(TAU*i/40.0)*rx,sin(TAU*i/40.0)*ry))
-	draw_colored_polygon(pts,color)
-
-func _draw() -> void:
-	var r = Rect2(Vector2.ZERO,size)
-	UIKit.paper(self,r,30,UIKit.CREAM,3.0,true,1.0)
+func draw_card() -> void:
+	UIKit.paper(card,Rect2(Vector2.ZERO,size),30,UIKit.CREAM,3.0,true,1.0)
 	# A soft stage light behind the work, tinted by the recipe.
 	var stage = Vector2(size.x*0.5,size.y*0.5)
-	for i in range(5): ellipse(stage,size.x*(0.44-i*0.05),size.y*(0.36-i*0.04),Color(recipe_color.lightened(0.55),0.10))
+	for i in range(5): ellipse(stage,size.x*(0.44-i*0.05),size.y*(0.36-i*0.04),Color(recipe_color.lightened(0.55),0.10),card)
+
+func ellipse(c: Vector2, rx: float, ry: float, color: Color, on: CanvasItem = null) -> void:
+	var pts = PackedVector2Array()
+	for i in range(40): pts.append(c+Vector2(cos(TAU*i/40.0)*rx,sin(TAU*i/40.0)*ry))
+	(on if on else self).draw_colored_polygon(pts,color)
+
+func _draw() -> void:
 	draw_steps()
 	match current():
 		"whisk": draw_whisk()

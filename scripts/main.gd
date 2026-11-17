@@ -106,6 +106,16 @@ func _ready() -> void:
 	ui.theme = theme
 	build_ui()
 	fit_playfield()
+	frame_meter = FrameMeter.new()
+	frame_meter.position = Vector2(24,862)
+	frame_meter.size = Vector2(200,30)
+	frame_meter.z_index = 80
+	frame_meter.visible = bool(state.data.get("frame_meter",false))
+	ui.add_child(frame_meter)
+	# Fill the font caches ahead of time (see GlyphWarmup).
+	var warm = GlyphWarmup.new()
+	warm.busy = func(): return day_running and not modal.visible
+	ui.add_child(warm)
 	# Every reward word, at the size it is shown, so none is rasterised mid-play.
 	var digits = "+-0123456789"
 	PopText.prewarm(ui,[[digits+" EXP",48],[digits,58],[digits+"好感度 Lv.UPGRADE!",48],["LEVEL UP!",58],
@@ -1253,11 +1263,11 @@ func daily_gift() -> void:
 
 func show_settings() -> void:
 	active_tab = "settings"
-	var p = new_sheet("小店設定","進度每 10 秒及重要操作後自動儲存。",700)
+	var p = new_sheet("小店設定","進度每 10 秒及重要操作後自動儲存。",712)
 	for i in range(3):
 		var key = ["sound","haptics","motion"][i]
 		var title = ["音效與音樂盒","觸覺回饋","彈性動畫與漂浮光點"][i]
-		var row = card(p,Rect2(30,100+i*84,490,68))
+		var row = card(p,Rect2(30,96+i*78,490,66))
 		label(row,title,Rect2(22,10,320,48),21,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		var toggle = HUD.Toggle.new()
 		toggle.on = state.data[key]
@@ -1265,7 +1275,7 @@ func show_settings() -> void:
 		toggle.size = Vector2(80,38)
 		toggle.toggled.connect(func(on): feedback.play("toggle_on" if on else "toggle_off"); state.data[key] = on; state.save_soon(); refresh())
 		row.add_child(toggle)
-	var fps_row = card(p,Rect2(30,352,490,68))
+	var fps_row = card(p,Rect2(30,330,490,66))
 	label(fps_row,"畫面幀數",Rect2(22,10,160,48),21,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 	var choices = [30,60,120] if top_fps() >= 120 else [30,60]
 	var current = clampi(int(state.data.get("fps",120)),30,top_fps())
@@ -1273,12 +1283,22 @@ func show_settings() -> void:
 		var v = choices[j]
 		var chosen = v == current
 		button(fps_row,"%d" % v,Rect2(196+j*96,12,86,44) if choices.size() == 3 else Rect2(244+j*120,12,104,44),func(): set_fps(v),"strawberry" if chosen else "sky",20,not chosen)
-	button(p,"匯入造型檔",Rect2(30,436,236,52),import_appearance,"sky",19)
-	button(p,"貼上造型碼",Rect2(284,436,236,52),paste_appearance,"sky",19)
+	# Frame meter: the live frame rate and the slowest recent frame, so a
+	# hitch on the phone can be seen and reported.
+	var meter_row = card(p,Rect2(30,408,490,66))
+	label(meter_row,"顯示幀數與卡頓",Rect2(22,10,320,48),21,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	var meter_toggle = HUD.Toggle.new()
+	meter_toggle.on = bool(state.data.get("frame_meter",false))
+	meter_toggle.position = Vector2(388,16)
+	meter_toggle.size = Vector2(80,38)
+	meter_toggle.toggled.connect(func(on): feedback.play("toggle_on" if on else "toggle_off"); state.data.frame_meter = on; frame_meter.visible = on; state.save_soon())
+	meter_row.add_child(meter_toggle)
+	button(p,"匯入造型檔",Rect2(30,488,236,52),import_appearance,"sky",19)
+	button(p,"貼上造型碼",Rect2(284,488,236,52),paste_appearance,"sky",19)
 	# Reward word colours from the lettering studio (studio/lettering.html).
-	button(p,"貼上文字配色碼",Rect2(30,500,236,52),paste_lettering,"honey",19)
-	button(p,"還原文字配色",Rect2(284,500,236,52),reset_lettering,"paper",19)
-	label(p,"v0.2  ·  3D 橫式經營遊戲\n客人圖鑑：飯糰（長尾山雀）、萊得（青蛙）。\n員工離線收益每分鐘 12 金幣起，上限 8 小時。",Rect2(36,564,480,100),15,MUTED)
+	button(p,"貼上文字配色碼",Rect2(30,550,236,52),paste_lettering,"honey",19)
+	button(p,"還原文字配色",Rect2(284,550,236,52),reset_lettering,"paper",19)
+	label(p,"v0.2  ·  3D 橫式經營遊戲\n客人圖鑑：飯糰（長尾山雀）、萊得（青蛙）。",Rect2(36,610,480,56),15,MUTED)
 
 ## The screen paces the game. On iPhone the display link runs at the
 ## screen's own rate (120 Hz on ProMotion models, project setting
@@ -1432,6 +1452,7 @@ func toast(text: String) -> void:
 	feedback.sound("toast")
 
 var booked_seen: Array = []
+var frame_meter: Control
 func _process(delta: float) -> void:
 	# Only full-screen sheets hold the shop still; while baking, the day,
 	# the guests and their patience keep going.
