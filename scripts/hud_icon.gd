@@ -101,6 +101,24 @@ func _draw() -> void:
 			body(Rect2(-3,4,6,6),Color("f8c85e"),w)
 			body(Rect2(-10,10,20,6),Color("f590a0"),w)
 			draw_colored_polygon(UIKit.star_points(Vector2(0,-6),6,2.6),Color("fff1b8"))
+		"calendar":
+			body(Rect2(-15,-11,30,26),UIKit.WHITE,w)
+			var band = UIKit.box(Color("f590a0"),4)
+			band.corner_radius_bottom_left = 0
+			band.corner_radius_bottom_right = 0
+			draw_style_box(band,Rect2(-15,-11,30,8))
+			for x in [-7.0,7.0]:
+				draw_line(Vector2(x,-15),Vector2(x,-8),ink,w+1.5,true)
+				draw_line(Vector2(x,-15),Vector2(x,-8),Color("fff3d8"),w-0.8,true)
+			# A tick on today.
+			draw_polyline(PackedVector2Array([Vector2(-6,4),Vector2(-1,9),Vector2(8,-1)]),Color("3e8278"),w+1.2,true)
+		"quest":
+			# A rolled scroll with a ribbon seal.
+			body(Rect2(-12,-14,24,28),Color("fff2d6"),w)
+			for y in [-6.0,0.0,6.0]: draw_line(Vector2(-7,y),Vector2(7,y),Color(UIKit.COCOA,0.45),2.0,true)
+			UIKit.inked_circle(self,Vector2(-12,-14),4.5,Color("e9c58a"),w*0.8)
+			UIKit.inked_circle(self,Vector2(12,14),4.5,Color("e9c58a"),w*0.8)
+			UIKit.inked_circle(self,Vector2(8,8),6,Color("f590a0"),w*0.8)
 		"close":
 			draw_line(Vector2(-8,-8),Vector2(8,8),UIKit.WHITE,5.5,true)
 			draw_line(Vector2(8,-8),Vector2(-8,8),UIKit.WHITE,5.5,true)

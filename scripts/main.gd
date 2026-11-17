@@ -18,6 +18,13 @@ var level_badge: HUD.LevelBadge
 var level_label: Label
 var mission: HUD.MissionTag
 var gift_dot: Control
+var quest_dot: Control
+var quest_tracker: HUD.QuestTracker
+## Runs once when the open sheet is closed (the check-in that pops up on
+## launch hands over to the day-start sheet this way).
+var sheet_after := Callable()
+var checkin_offered = ""
+var quest_tab = "main"
 var sheet_title: HUD.Ribbon
 var sheet_sub: Label
 var icons: IconStudio
@@ -376,11 +383,8 @@ func build_ui() -> void:
 	star_pill.size = Vector2(140,58)
 	ui.add_child(star_pill)
 	hud_right.append(icon_button(ui,"settings",Vector2(1500,22),show_settings,"設定"))
-	var gift = button(ui,"",Rect2(1500,104,62,62),daily_gift,"paper")
+	var gift = icon_button(ui,"calendar",Vector2(1500,104),show_checkin,"每日簽到")
 	hud_right.append(gift)
-	gift.radius = 29
-	gift.tooltip_text = "每日心意"
-	tex_icon(gift,IconStudio.tex("gift"),Rect2(-4,-8,70,70))
 	gift_dot = HUD.Dot.new()
 	gift_dot.position = Vector2(42,-12)
 	gift_dot.size = Vector2(28,28)
@@ -389,6 +393,19 @@ func build_ui() -> void:
 	trophy_button = trophy
 	trophy.radius = 29
 	hud_right.append(trophy)
+	var quests = icon_button(ui,"quest",Vector2(1500,268),func(): show_quests(),"任務")
+	hud_right.append(quests)
+	quest_dot = HUD.Dot.new()
+	quest_dot.position = Vector2(42,-12)
+	quest_dot.size = Vector2(28,28)
+	quests.add_child(quest_dot)
+	quest_tracker = HUD.QuestTracker.new()
+	quest_tracker.position = Vector2(26,168)
+	quest_tracker.size = Vector2(372,58)
+	quest_tracker.tapped.connect(func(): feedback.play("paper"); show_quests("main"))
+	hud_left.append(quest_tracker)
+	ui.add_child(quest_tracker)
+	state.progress.changed.connect(func(): refresh_goals())
 	day_clock = HUD.DayClock.new()
 	day_clock.position = Vector2(26,18)
 	day_clock.size = Vector2(372,84)
@@ -485,7 +502,7 @@ func refresh() -> void:
 	var span = state.next_xp()-floor_xp
 	xp_bar.value = float(state.data.xp-floor_xp)/float(span)*100
 	xp_bar.caption = "%d / %d" % [state.data.xp-floor_xp,span]
-	gift_dot.visible = state.data.day_claimed != Time.get_date_string_from_system(true)
+	refresh_goals()
 	# Bubbles persist per seat so their pop-in and ready medal animate once.
 	while pins.size() > state.data.orders.size(): pins.pop_back().queue_free()
 	while pins.size() < state.data.orders.size():
@@ -693,6 +710,7 @@ func manager_arrived(action: String, index: int) -> void:
 				world.play_animation("happy")
 				gain_xp(5,world_to_ui(world.chairs[index].home+Vector3(0,1.2,0)))
 				state.data.cleaned = int(state.data.get("cleaned",0))+1
+				state.progress.record("clean")
 				check_achievements()
 
 func rhythm_mix(perfect: bool) -> void:
@@ -730,6 +748,7 @@ func minigame_done(quality: int, perfects: int) -> void:
 	if not error.is_empty(): world.set_station(""); toast(error); return
 	if day_running: day_stats.perfect = int(day_stats.get("perfect",0))+perfects
 	state.data.perfects = int(state.data.get("perfects",0))+perfects
+	if perfects > 0: state.progress.record("perfect",perfects)
 	# Success: the dish pops up from its station in a ring of sparkles.
 	var made_at: Vector3 = BakeryWorld.STATIONS[state.station(cooking_recipe)].glow
 	world.set_station("")
@@ -845,6 +864,7 @@ func new_sheet(title: String, subtitle: String, height: float = 740, width: floa
 	FrameMeter.note("打開選單")
 	if reveal_view != null: reveal_view.queue_free(); reveal_view = null; reveal_item = null
 	for child in modal.get_children(): modal.remove_child(child); child.queue_free()
+	sheet_after = Callable()
 	if is_instance_valid(conversation): conversation.queue_free()
 	modal.visible = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -866,7 +886,7 @@ func new_sheet(title: String, subtitle: String, height: float = 740, width: floa
 	sheet_title = ribbon
 	sheet_sub = label(sheet,subtitle,Rect2(40,36,width-80,52),17,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
 	sheet_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var close = button(sheet,"",Rect2(width-40,-22,54,56),close_sheet,"strawberry")
+	var close = button(sheet,"",Rect2(width-40,-22,54,56),dismiss_sheet,"strawberry")
 	close.radius = 26
 	var cross = BakeryIcon.new()
 	cross.kind = "close"
@@ -896,6 +916,14 @@ func close_sheet() -> void:
 	active_tab = ""
 	if reveal_view != null: reveal_view.queue_free(); reveal_view = null; reveal_item = null
 	state.save_soon()
+	sheet_after = Callable()
+
+## Closing by the player's own hand (the × or a sheet's "done" button) also
+## runs whatever the sheet hands over to next.
+func dismiss_sheet() -> void:
+	var next = sheet_after
+	close_sheet()
+	if next.is_valid(): next.call()
 	refresh()
 
 func show_bake() -> void:
@@ -1615,6 +1643,11 @@ const WEATHER_NAMES = {"sunny":"晴天","rain":"雨天","snow":"下雪"}
 var today_weather = "sunny"
 
 func show_day_start() -> void:
+	# The first time today, the check-in board comes first.
+	if not state.progress.checked_in_today() and checkin_offered != Progress.today():
+		checkin_offered = Progress.today()
+		show_checkin(true)
+		return
 	exit_shop()
 	active_tab = "day"
 	world.close_shop()
@@ -1671,7 +1704,10 @@ func end_day() -> void:
 	world.close_shop()
 	var stars = state.review_stars(int(day_stats.get("earned",0)),int(day_stats.get("arrived",0)),int(day_stats.get("served",0)),int(day_stats.get("missed",0)),day_length)
 	day_stats.stars = stars
-	if stars == 3: state.data.three_stars = int(state.data.get("three_stars",0))+1
+	if stars == 3:
+		state.data.three_stars = int(state.data.get("three_stars",0))+1
+		state.progress.record("stars3")
+	state.progress.record("day")
 	check_achievements()
 	state.data.day = int(state.data.day)+1
 	state.save_soon()
@@ -2132,3 +2168,247 @@ func stay_for_more(slot: int, guest: Node3D, guest_kind: int, dish: int, at: Vec
 	guest.start_eating(dish,true)
 	fx.float_text(at+Vector2(0,-90),"吃完還想再點！",Color("ffb3c6"),28,"","reorder")
 	return true
+
+# ------------------------------------------------------------ goals: check-in and quests
+## A control's centre in HUD coordinates (for rewards that fly to the pills).
+func ui_point(node: Control) -> Vector2:
+	return ui.get_global_transform().affine_inverse()*(node.get_global_transform()*(node.size*0.5))
+
+func refresh_goals() -> void:
+	if not is_instance_valid(quest_tracker): return
+	gift_dot.visible = not state.progress.checked_in_today()
+	quest_dot.visible = state.progress.claimable_count() > 0
+	var ch = state.progress.chapter()
+	if ch.is_empty():
+		quest_tracker.chapter = "主線全部完成"
+		quest_tracker.goal = "感謝你陪圓圓走到這裡 ♡"
+		quest_tracker.k = 1.0
+		quest_tracker.ready_glow = false
+	else:
+		var g = state.progress.next_goal()
+		var counts = state.progress.data().main.counts
+		var v = mini(state.progress.value(g,counts),int(g.count))
+		quest_tracker.chapter = str(ch.title)
+		quest_tracker.ready_glow = state.progress.chapter_done()
+		quest_tracker.goal = "本章完成！點我領獎" if quest_tracker.ready_glow else "%s　%d / %d" % [g.desc,v,int(g.count)]
+		quest_tracker.k = float(v)/maxf(1,int(g.count))
+	quest_tracker.queue_redraw()
+
+func reward_chips(parent: Node, reward: Dictionary, at: Vector2, h: float = 32) -> float:
+	var x = at.x
+	for k in ["coins","stars","xp"]:
+		var n = int(reward.get(k,0))
+		if n <= 0: continue
+		var text = ("%d" % n) if k != "xp" else ("%d EXP" % n)
+		var w = 44+UIKit.bold().get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+14
+		chip(parent,Rect2(x,at.y,w,h),text,{"coins":"coin","stars":"star","xp":"heart"}[k])
+		x += w+8
+	return x
+
+func fly_reward(reward: Dictionary, from: Vector2) -> void:
+	if int(reward.get("coins",0)) > 0: reward_fly(coin_pill,"coin",from,int(reward.coins))
+	if int(reward.get("stars",0)) > 0: reward_fly(star_pill,"star",from+Vector2(24,-12),int(reward.stars))
+	feedback.play("gift")
+	fx.burst(from,GOLD)
+
+## The seven-day check-in board. `on_launch`: opened by itself on the first
+## launch of the day, and hands over to the day-start sheet when closed.
+func show_checkin(on_launch: bool = false) -> void:
+	active_tab = "checkin"
+	var pg = state.progress
+	var signed = pg.checked_in_today()
+	var today_day = pg.checkin_day()
+	var rewards: Array = pg.checkin_rewards()
+	var c = pg.data().checkin
+	var round_no = int(c.weeks)+1
+	var bonus = pg.checkin_bonus()
+	var p = new_sheet("每日簽到","連續簽到第 %d 輪" % round_no+("　·　金幣加成 +%d%%" % int(round((bonus-1.0)*100)) if bonus > 1.0 else "")+"　·　累計簽到 %d 天" % int(c.total),600,1180,true)
+	if on_launch: sheet_after = show_day_start
+	var days: Array = []
+	for i in range(7):
+		var d = HUD.CheckinDay.new()
+		d.day = i+1
+		var r: Dictionary = rewards[i].duplicate()
+		if r.has("coins"): r.coins = int(round(float(r.coins)*bonus))
+		d.reward = r
+		d.big = bool(r.get("big",false))
+		if i+1 < today_day or (signed and i+1 == today_day): d.status = "past"
+		elif i+1 == today_day: d.status = "today"
+		d.position = Vector2(40+i*142,104) if i < 6 else Vector2(40+6*142+6,92)
+		d.size = Vector2(130,262) if i < 6 else Vector2(248,286)
+		p.add_child(d)
+		days.append(d)
+		if state.data.motion: UIKit.pop_in(d,0.08+i*0.05,0.6)
+	# A ribbon that ties the week together, filled up to today.
+	var track = progress(p,Rect2(60,400,1060,18),PINK)
+	track.value = float(today_day-(0 if signed else 1))/7.0*100.0
+	track.caption = "連續 %d / 7 天" % (today_day if signed else today_day-1)
+	var info = card(p,Rect2(40,440,700,124))
+	label(info,"簽到規則",Rect2(24,12,300,30),20,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	label(info,"每天簽到一次，第 7 天是大禮包，每一輪的獎勵都不一樣喔！\n連續完成一輪，下一輪金幣 +10%（最多 +50%）；中斷一天就從第 1 天開始。",Rect2(24,46,656,64),16,MUTED)
+	var claim: CandyButton
+	var go_on = func(): dismiss_sheet()
+	if signed:
+		claim = button(p,"今天已簽到，明天見 ♡",Rect2(770,458,370,88),go_on,"sky",24,true)
+	else:
+		claim = button(p,"簽到領取",Rect2(770,458,370,88),func(): pass,"strawberry",30)
+		claim.breathe = state.data.motion
+		var used = [false]
+		claim.pressed.connect(func():
+			if used[0]:
+				go_on.call()
+				return
+			used[0] = true
+			var day_card: HUD.CheckinDay = days[today_day-1]
+			var reward = pg.check_in()
+			if reward.is_empty(): return
+			day_card.sign_now()
+			UIKit.punch(day_card,0.12,0.4)
+			fly_reward(reward,ui_point(day_card))
+			if bool(reward.get("big",false)):
+				feedback.play("level_up")
+				world.shake = maxf(world.shake,0.15)
+			track.value = float(today_day)/7.0*100.0
+			track.caption = "連續 %d / 7 天" % today_day
+			claim.breathe = false
+			claim.text = "開始營業！" if on_launch else "太棒了！"
+			claim.palette = "mint"
+			claim.queue_redraw()
+			refresh())
+
+func show_quests(tab: String = "") -> void:
+	if not tab.is_empty(): quest_tab = tab
+	active_tab = "quests"
+	var pg = state.progress
+	pg.roll_periods()
+	var p = new_sheet("任務","主線帶你走向「幸福名店」，每日與每週任務隨時有新目標。",800,1180,true)
+	# Tabs.
+	var names = {"main":"主線","side":"支線","daily":"每日","weekly":"每週"}
+	var keys = ["main","side","daily","weekly"]
+	for i in range(4):
+		var k = keys[i]
+		var on = k == quest_tab
+		var b = button(p,names[k],Rect2(40+i*150,96,138,54),func(): show_quests(k),"strawberry" if on else "paper",21,false)
+		if not on: b.text_color = UIKit.TEXT
+		if quest_tab_ready(k):
+			var dot = HUD.Dot.new()
+			dot.position = Vector2(118,-12)
+			dot.size = Vector2(28,28)
+			b.add_child(dot)
+	var note = ""
+	match quest_tab:
+		"daily": note = "每天 00:00 換新任務　·　剩 %s" % until_reset(false)
+		"weekly": note = "每週一 00:00 換新任務　·　剩 %s" % until_reset(true)
+		"main": note = "第 %d / %d 章" % [mini(int(pg.data().main.chapter)+1,pg.defs.main.size()),pg.defs.main.size()]
+		"side": note = "和每位客人交朋友，解鎖他們的故事"
+	label(p,note,Rect2(660,104,480,40),17,MUTED,HORIZONTAL_ALIGNMENT_RIGHT)
+	var scroll = ScrollContainer.new()
+	scroll.position = Vector2(28,166)
+	scroll.size = Vector2(1124,610)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.scroll_deadzone = 8
+	p.add_child(scroll)
+	var pad = MarginContainer.new()
+	for side in ["left","top","bottom","right"]: pad.add_theme_constant_override("margin_"+side,10)
+	scroll.add_child(pad)
+	var list = VBoxContainer.new()
+	list.add_theme_constant_override("separation",14)
+	pad.add_child(list)
+	match quest_tab:
+		"main": build_main_quest(list)
+		"side":
+			for q in side_list(): quest_row(list,q.title,q.desc,q.value,q.count,q.done,q.claimed,q.reward,func(from): return pg.claim_side(q.id))
+		"daily", "weekly":
+			for t in pg.tasks(quest_tab):
+				var d = t.def
+				quest_row(list,d.title,d.desc,t.value,int(d.count),t.done,t.claimed,d.reward,func(from): return pg.claim_task(quest_tab,d.id))
+
+func quest_tab_ready(k: String) -> bool:
+	var pg = state.progress
+	match k:
+		"main": return pg.chapter_done()
+		"side":
+			for q in pg.side_quests():
+				if q.done and not q.claimed: return true
+			return false
+	for t in pg.tasks(k):
+		if t.done and not t.claimed: return true
+	return false
+
+## One entry per guest: their next friendship goal (finished ones fall away).
+func side_list() -> Array:
+	var seen = {}
+	var out = []
+	for q in state.progress.side_quests():
+		if q.claimed or seen.has(q.guest): continue
+		seen[q.guest] = true
+		out.append(q)
+	out.sort_custom(func(a,b): return int(a.done) > int(b.done) or (a.done == b.done and float(a.value)/a.count > float(b.value)/b.count))
+	return out
+
+func until_reset(week: bool) -> String:
+	var now = Time.get_datetime_dict_from_system()
+	var secs = (23-int(now.hour))*3600+(59-int(now.minute))*60+(60-int(now.second))
+	if week:
+		var wd = (int(now.weekday)+6)%7   # Monday = 0
+		var days = 6-wd
+		return "%d 天 %d 小時" % [days,secs/3600] if days > 0 else "%d 小時 %d 分" % [secs/3600,(secs%3600)/60]
+	return "%d 小時 %d 分" % [secs/3600,(secs%3600)/60]
+
+func quest_row(list: Node, title: String, desc: String, value: int, count: int, is_done: bool, claimed: bool, reward: Dictionary, claim: Callable) -> void:
+	var c = card(list,Rect2(0,0,1100,104),Color("f8c85e") if is_done and not claimed else (Color("9fd9b4") if claimed else Color.TRANSPARENT))
+	if claimed: c.fill = Color("f4eee4")
+	label(c,title,Rect2(30,12,420,34),22,INK if not claimed else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	label(c,desc,Rect2(30,48,420,28),16,MUTED)
+	var bar = progress(c,Rect2(470,40,250,20),GOLD if is_done else PINK)
+	bar.value = float(mini(value,count))/maxf(1,count)*100.0
+	bar.caption = "%d / %d" % [mini(value,count),count]
+	reward_chips(c,reward,Vector2(740,34))
+	var r = Rect2(930,22,150,60)
+	if claimed: button(c,"已領取",r,func(): pass,"paper",19,true)
+	elif is_done and not claim.is_valid(): button(c,"已完成 ✓",r,func(): pass,"mint",19,true)
+	elif is_done:
+		var b = button(c,"領取",r,func():
+			var got: Dictionary = claim.call(Vector2.ZERO)
+			if got.is_empty(): return
+			fly_reward(got,ui_point(c)+Vector2(450,0))
+			refresh()
+			var keep = quest_tab
+			get_tree().create_timer(0.45).timeout.connect(func(): if active_tab == "quests": show_quests(keep)),"honey",22)
+		b.breathe = state.data.motion
+	else: button(c,"進行中",r,func(): pass,"paper",19,true)
+
+func build_main_quest(list: Node) -> void:
+	var pg = state.progress
+	var ch = pg.chapter()
+	if ch.is_empty():
+		var end = card(list,Rect2(0,0,1100,180),GOLD)
+		label(end,"主線全部完成！",Rect2(40,30,1020,50),32,INK,HORIZONTAL_ALIGNMENT_CENTER,0,true)
+		label(end,"圓圓的甜點店已經是小鎮上最幸福的名店了。謝謝你一路的陪伴 ♡",Rect2(40,96,1020,40),19,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	var head = card(list,Rect2(0,0,1100,168),PINK)
+	label(head,str(ch.title),Rect2(34,16,700,44),30,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	var story = label(head,str(ch.story),Rect2(34,64,700,90),18,MUTED)
+	story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label(head,"章節獎勵",Rect2(780,20,280,30),17,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	reward_chips(head,ch.reward,Vector2(780,56),36)
+	if pg.chapter_done():
+		var b = button(head,"完成本章！",Rect2(780,100,280,56),func():
+			var got = pg.claim_chapter()
+			if got.is_empty(): return
+			fly_reward(got,ui_point(head)+Vector2(370,40))
+			ceremony.play("open","第 %d 章完成！" % int(pg.data().main.chapter),"",state.data.motion)
+			feedback.play("level_up")
+			refresh()
+			get_tree().create_timer(0.6).timeout.connect(func(): if active_tab == "quests": show_quests("main")),"honey",24)
+		b.breathe = state.data.motion
+	for g in ch.goals:
+		var v = mini(pg.value(g,pg.data().main.counts),int(g.count))
+		quest_row(list,g.title,g.desc,v,int(g.count),v >= int(g.count),false,{},Callable())
+	# What is coming next, as a teaser.
+	var next_i = int(pg.data().main.chapter)+1
+	if next_i < pg.defs.main.size():
+		var teaser = card(list,Rect2(0,0,1100,70))
+		teaser.fill = Color("f4eee4")
+		label(teaser,"下一章：%s" % str(pg.defs.main[next_i].title),Rect2(34,18,1000,34),19,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)

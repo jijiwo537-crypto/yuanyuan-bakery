@@ -846,3 +846,133 @@ class AchievementBanner extends Control:
 		if tex: draw_texture_rect(tex,Rect2(r.end-Vector2(rw+70,74),Vector2(48,48)),false)
 		draw_string_outline(f,r.end-Vector2(rw+22,34),reward,HORIZONTAL_ALIGNMENT_LEFT,-1,24,6,UIKit.COCOA)
 		draw_string(f,r.end-Vector2(rw+22,34),reward,HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color("ff8fb3"))
+
+
+## One day on the seven-day check-in board: a little ticket with the day
+## number, the reward and, once signed, a cocoa stamp. Day 7 is the big
+## golden gift card.
+class CheckinDay extends Control:
+	var day = 1
+	var reward: Dictionary = {}
+	var status = "future"   # past / today / future
+	var big = false
+	var t = 0.0
+	var stamp = 0.0         # 0..1 stamp animation
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _process(delta: float) -> void:
+		t += delta
+		if status == "today" or big: queue_redraw()
+	func sign_now() -> void:
+		status = "past"
+		var tw = create_tween()
+		tw.tween_property(self,"stamp",1.0,0.32).from(0.0).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_method(func(_v): queue_redraw(),0.0,1.0,0.32)
+	func _draw() -> void:
+		var r = Rect2(Vector2.ZERO,size)
+		var today = status == "today"
+		var face = Color("fffaf0")
+		var lip = Color("e7cfa8")
+		if big:
+			face = Color("fff1c9")
+			lip = Color("e2a948")
+		if today:
+			face = Color("fff0f2")
+			lip = Color("f08aa0")
+		if status == "past":
+			face = Color("f3ebde")
+			lip = Color("d9c7ab")
+		# Glow behind today's ticket.
+		if today:
+			var g = 0.5+0.5*sin(t*3.2)
+			draw_style_box(UIKit.box(Color(1.0,0.62,0.72,0.20+0.18*g),26),r.grow(8+3*g))
+		if big:
+			var c = size*0.5+Vector2(0,10)
+			for i in range(14):
+				var a = TAU*i/14.0+t*0.35
+				var p = PackedVector2Array([c,c+Vector2(cos(a-0.09),sin(a-0.09))*size.y*0.62,c+Vector2(cos(a+0.09),sin(a+0.09))*size.y*0.62])
+				draw_colored_polygon(p,Color(1.0,0.86,0.45,0.10))
+		UIKit.soft_shadow(self,Rect2(r.position+Vector2(0,4),r.size),22,0.8,5)
+		draw_style_box(UIKit.box(UIKit.COCOA,25),Rect2(r.position-Vector2(3,3),r.size+Vector2(6,11)))
+		draw_style_box(UIKit.box(lip,22),Rect2(r.position+Vector2(0,5),r.size))
+		draw_style_box(UIKit.box(face,22),r)
+		# Inner well that holds the reward.
+		var well = Rect2(10,54,size.x-20,size.y-66)
+		draw_style_box(UIKit.box(Color(1,1,1,0.55) if status != "past" else Color(1,1,1,0.25),16,Color(lip.r,lip.g,lip.b,0.6),2),well)
+		# Header band.
+		var band = UIKit.box(lip.lerp(Color.WHITE,0.12) if not today else Color("f590a0"),20)
+		band.corner_radius_bottom_left = 6
+		band.corner_radius_bottom_right = 6
+		draw_style_box(band,Rect2(6,6,size.x-12,40))
+		var f = UIKit.bold()
+		var head = "第 %d 天" % day
+		var hw = f.get_string_size(head,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+		draw_string_outline(f,Vector2((size.x-hw)*0.5,34),head,HORIZONTAL_ALIGNMENT_LEFT,-1,20,5,UIKit.COCOA)
+		draw_string(f,Vector2((size.x-hw)*0.5,34),head,HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color.WHITE)
+		# Rewards: one icon per kind, stacked.
+		var kinds = []
+		for k in ["stars","coins","xp"]:
+			if int(reward.get(k,0)) > 0: kinds.append(k)
+		var icon = 86.0 if big else (66.0 if kinds.size() == 1 else 50.0)
+		var top = 58.0
+		var area = size.y-top-16
+		var step = area/maxf(1,kinds.size())
+		for i in range(kinds.size()):
+			var k = kinds[i]
+			var cy = top+step*(i+0.5)-10
+			var tex = IconStudio.tex({"stars":"star_still","coins":"coin_still","xp":"heart"}[k])
+			if tex: draw_texture_rect(tex,Rect2(size.x*0.5-icon*0.5,cy-icon*0.5-6,icon,icon),false,Color(1,1,1,0.55) if status == "past" else Color.WHITE)
+			var txt = "×%d" % int(reward[k])
+			var fs = 26 if big else 21
+			var tw = f.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
+			var tp = Vector2((size.x-tw)*0.5,cy+icon*0.5+8)
+			draw_string_outline(f,tp,txt,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,6,UIKit.COCOA)
+			draw_string(f,tp,txt,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color("ffd86b") if k == "coins" else (Color("ffe3ef") if k == "stars" else Color.WHITE))
+		if status == "past" or stamp > 0:
+			var k = stamp if stamp > 0 else 1.0
+			var c = size*0.5+Vector2(0,14)
+			var s = lerpf(1.8,1.0,k)
+			draw_set_transform(c,-0.22,Vector2.ONE*s)
+			var col = Color("c0485c",0.85*k)
+			draw_arc(Vector2.ZERO,38,0,TAU,40,col,5,true)
+			draw_arc(Vector2.ZERO,31,0,TAU,40,col,2,true)
+			var w = "已簽"
+			var ww = f.get_string_size(w,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
+			draw_string(f,Vector2(-ww*0.5,9),w,HORIZONTAL_ALIGNMENT_LEFT,-1,24,col)
+			draw_set_transform(Vector2.ZERO)
+
+
+## Small pill under the day clock that always shows the next main-story goal.
+class QuestTracker extends Control:
+	var chapter = ""
+	var goal = ""
+	var k = 0.0
+	var shown = 0.0
+	var ready_glow = false
+	var t = 0.0
+	signal tapped
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+	func _gui_input(e: InputEvent) -> void:
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			tapped.emit()
+			accept_event()
+	func _process(delta: float) -> void:
+		t += delta
+		var before = shown
+		shown = move_toward(shown,k,delta*1.5)
+		if ready_glow or shown != before: queue_redraw()
+	func _draw() -> void:
+		var r = Rect2(Vector2.ZERO,size)
+		if ready_glow: draw_style_box(UIKit.box(Color(1.0,0.8,0.35,0.25+0.2*sin(t*4.0)),size.y*0.5+6),r.grow(5))
+		UIKit.hud_pill(self,r)
+		var f = UIKit.bold()
+		var tag = Rect2(8,7,56,size.y-14)
+		draw_style_box(UIKit.box(Color("f590a0") if not ready_glow else Color("f5b543"),tag.size.y*0.5,UIKit.COCOA,2),tag)
+		var tw = f.get_string_size("主線",HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+		draw_string(f,Vector2(tag.position.x+(tag.size.x-tw)*0.5,tag.position.y+tag.size.y*0.5+5.5),"主線",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color.WHITE)
+		draw_string(f,Vector2(74,22),chapter,HORIZONTAL_ALIGNMENT_LEFT,size.x-90,13,UIKit.TEXT_MUTED)
+		draw_string(f,Vector2(74,43),goal,HORIZONTAL_ALIGNMENT_LEFT,size.x-90,17,UIKit.TEXT)
+		var bar = Rect2(74,size.y-11,size.x-92,5)
+		draw_style_box(UIKit.box(Color(0.42,0.27,0.18,0.18),3),bar)
+		if shown > 0.01: draw_style_box(UIKit.box(Color("f5b543") if ready_glow else Color("f590a0"),3),Rect2(bar.position,Vector2(maxf(6,bar.size.x*shown),bar.size.y)))

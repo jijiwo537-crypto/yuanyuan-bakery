@@ -8,11 +8,14 @@ var data: Dictionary
 var rng = RandomNumberGenerator.new()
 var offline_reward = 0
 var save_error = ""
+## Chapters, side quests, daily/weekly tasks and check-in (data/quests.json).
+var progress: Progress
 
 func _init() -> void:
 	catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json"))
 	rng.randomize()
 	fresh()
+	progress = Progress.new(self)
 
 func fresh() -> void:
 	data = {"version":1,"coins":280,"stars":6,"xp":0,"served":0,"stock":[],"job":{},"staff":false,"oven":0,"decor":0,"expansion":0,"orders":[0,0,0],"guests":[0,1,2],"collection":{},"equipped":"","menu":{},"draws":0,"pity_epic":0,"pity_legend":0,"pity_prism":0,"history":[],"last_seen":int(Time.get_unix_time_from_system()),"sound":true,"haptics":true,"motion":true,"day_claimed":"","tutorial":false}
@@ -269,6 +272,12 @@ func complete_order(slot: int, manual: bool = true) -> Dictionary:
 	if manual: data.quality = 0
 	earned += tip
 	data.coins += earned
+	if progress:
+		progress.record("serve")
+		progress.record("earn",earned)
+		if tip > 0: progress.record("tip",tip)
+		if manual: progress.record("combo",int(data.combo))
+		if affection_level(guest_id) > heart_before: progress.record("heart")
 	data.xp += 8 + index * 5
 	data.served += 1
 	data.shift_served += 1
@@ -295,6 +304,7 @@ func craft(index: int, quality: int) -> String:
 	data.coins -= 0 if rescue else int(r.cost)
 	data.stock[index] += 1
 	data.quality = mini(9,int(data.quality)+quality)
+	if progress: progress.record("bake")
 	return ""
 
 ## Coins needed today for one, two and three stars.
@@ -348,6 +358,7 @@ func upgrade(kind: String) -> String:
 		data.minis = int(data.minis)+1
 		data.staff = true
 		data.upgrades = int(data.get("upgrades",0))+1
+		if progress: progress.record("upgrade")
 		return ""
 	if kind == "staff" and data.staff: return "小幫手已經到店囉"
 	if kind != "staff" and int(data[kind]) >= 5: return "已達最高等級"
@@ -357,6 +368,7 @@ func upgrade(kind: String) -> String:
 	data.upgrades = int(data.get("upgrades",0))+1
 	if kind == "staff": data.staff = true
 	else: data[kind] += 1
+	if progress: progress.record("upgrade")
 	if kind == "expansion":
 		data.orders.append(0)
 		data.guests.append(pick_guest())
@@ -397,6 +409,7 @@ func draw() -> Dictionary:
 	data.menu[id] = mini(old + 1, MAX_MENU_STARS)
 	if maxed: data.stars += 1
 	data.draws += 1
+	if progress: progress.record("draw")
 	data.pity_epic = 0 if rarity >= 2 else data.pity_epic + 1
 	data.pity_legend = 0 if rarity >= 3 else data.pity_legend + 1
 	data.pity_prism = 0 if rarity >= 4 else data.pity_prism + 1
@@ -547,6 +560,7 @@ func load_game(path: String = "", now: int = -1) -> bool:
 		offline_reward = int(float(elapsed) / 60.0 * (12 + int(data.oven) * 2 + int(data.decor)))
 		data.coins += offline_reward
 	if not data.job.is_empty(): tick(float(elapsed))
+	if progress: progress.ensure()
 	# Persist the claim immediately so relaunching never grants it twice.
 	save_game(path)
 	return true

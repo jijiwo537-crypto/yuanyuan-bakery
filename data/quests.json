@@ -1,0 +1,734 @@
+{
+ "format": "yuanyuan-quests",
+ "version": 1,
+ "main": [
+  {
+   "id": "ch1",
+   "title": "第一章　開張大吉",
+   "story": "小鎮邊的老倉庫終於變成了甜點店。先讓第一批客人吃到圓圓的手藝吧！",
+   "goals": [
+    {
+     "id": "ch1a",
+     "title": "款待客人",
+     "desc": "送出 5 份甜點",
+     "stat": "serve",
+     "count": 5,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch1b",
+     "title": "親手製作",
+     "desc": "製作 3 份甜點",
+     "stat": "bake",
+     "count": 3,
+     "kind": "sum",
+     "reward": {}
+    }
+   ],
+   "reward": {
+    "coins": 150,
+    "stars": 3
+   }
+  },
+  {
+   "id": "ch2",
+   "title": "第二章　口碑傳開",
+   "story": "「森林邊有家甜點店」的消息傳開了。讓大家知道這裡的甜點有多用心。",
+   "goals": [
+    {
+     "id": "ch2a",
+     "title": "完美出爐",
+     "desc": "製作時拿到 5 次 PERFECT",
+     "stat": "perfect",
+     "count": 5,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch2b",
+     "title": "賺到第一桶金",
+     "desc": "營業收入 500 金幣",
+     "stat": "earn",
+     "count": 500,
+     "kind": "sum",
+     "reward": {}
+    }
+   ],
+   "reward": {
+    "coins": 200,
+    "stars": 4
+   }
+  },
+  {
+   "id": "ch3",
+   "title": "第三章　熟客上門",
+   "story": "有些客人開始固定來報到了。好好認識他們吧。",
+   "goals": [
+    {
+     "id": "ch3a",
+     "title": "交朋友",
+     "desc": "讓任何客人的好感度提升 2 次",
+     "stat": "heart",
+     "count": 2,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch3b",
+     "title": "整理桌面",
+     "desc": "收拾 5 張桌子",
+     "stat": "clean",
+     "count": 5,
+     "kind": "sum",
+     "reward": {}
+    }
+   ],
+   "reward": {
+    "coins": 250,
+    "stars": 5
+   }
+  },
+  {
+   "id": "ch4",
+   "title": "第四章　新的味道",
+   "story": "一成不變的菜單會讓人膩。去扭蛋機找找新食譜吧。",
+   "goals": [
+    {
+     "id": "ch4a",
+     "title": "探索食譜",
+     "desc": "轉扭蛋 3 次",
+     "stat": "draw",
+     "count": 3,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch4b",
+     "title": "擴充菜單",
+     "desc": "菜單收集 5 道料理",
+     "stat": "menu",
+     "count": 5,
+     "kind": "max",
+     "reward": {}
+    }
+   ],
+   "reward": {
+    "coins": 300,
+    "stars": 6
+   }
+  },
+  {
+   "id": "ch5",
+   "title": "第五章　忙碌的一天",
+   "story": "客人越來越多了，連續款待才能撐過尖峰。",
+   "goals": [
+    {
+     "id": "ch5a",
+     "title": "手感來了",
+     "desc": "達成 5 連續款待",
+     "stat": "combo",
+     "count": 5,
+     "kind": "max",
+     "reward": {}
+    },
+    {
+     "id": "ch5b",
+     "title": "三星好評",
+     "desc": "單日拿到 3 顆星 1 次",
+     "stat": "stars3",
+     "count": 1,
+     "kind": "sum",
+     "reward": {}
+    }
+   ],
+   "reward": {
+    "coins": 400,
+    "stars": 6
+   }
+  },
+  {
+   "id": "ch6",
+   "title": "第六章　小店改裝",
+   "story": "想讓客人坐得更舒服，該把店裡好好整理一番了。",
+   "goals": [
+    {
+     "id": "ch6a",
+     "title": "用心經營",
+     "desc": "完成 3 次升級",
+     "stat": "upgrade",
+     "count": 3,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch6b",
+     "title": "累積營業",
+     "desc": "完成 3 天營業",
+     "stat": "day",
+     "count": 3,
+     "kind": "sum",
+     "reward": {}
+    }
+   ],
+   "reward": {
+    "coins": 500,
+    "stars": 8
+   }
+  },
+  {
+   "id": "ch7",
+   "title": "第七章　大家的故事",
+   "story": "每位熟客心裡都有一段小故事。聽聽他們想說什麼。",
+   "goals": [
+    {
+     "id": "ch7a",
+     "title": "傾聽",
+     "desc": "完成 2 段客人的特別劇情",
+     "stat": "story",
+     "count": 2,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch7b",
+     "title": "好朋友",
+     "desc": "任一位客人好感度達到 Lv.3",
+     "stat": "heart_level",
+     "count": 3,
+     "kind": "max",
+     "reward": {}
+    }
+   ],
+   "reward": {
+    "coins": 600,
+    "stars": 8
+   }
+  },
+  {
+   "id": "ch8",
+   "title": "第八章　貴賓駕到",
+   "story": "聽說有重要的客人要來。拿出最好的表現吧。",
+   "goals": [
+    {
+     "id": "ch8a",
+     "title": "款待貴賓",
+     "desc": "款待 3 位貴賓",
+     "stat": "vip",
+     "count": 3,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch8b",
+     "title": "今日特餐",
+     "desc": "賣出 5 份今日特餐",
+     "stat": "special",
+     "count": 5,
+     "kind": "sum",
+     "reward": {}
+    }
+   ],
+   "reward": {
+    "coins": 800,
+    "stars": 10
+   }
+  },
+  {
+   "id": "ch9",
+   "title": "第九章　甜點職人",
+   "story": "手藝要精益求精。完美，是一種習慣。",
+   "goals": [
+    {
+     "id": "ch9a",
+     "title": "匠人之手",
+     "desc": "製作時拿到 40 次 PERFECT",
+     "stat": "perfect",
+     "count": 40,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch9b",
+     "title": "連擊大師",
+     "desc": "達成 10 連續款待",
+     "stat": "combo",
+     "count": 10,
+     "kind": "max",
+     "reward": {}
+    }
+   ],
+   "reward": {
+    "coins": 1000,
+    "stars": 12
+   }
+  },
+  {
+   "id": "ch10",
+   "title": "第十章　人氣名店",
+   "story": "店門口開始排起隊來了。這就是人氣名店的感覺嗎？",
+   "goals": [
+    {
+     "id": "ch10a",
+     "title": "人氣小店",
+     "desc": "累計款待 150 位客人",
+     "stat": "serve",
+     "count": 150,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch10b",
+     "title": "營業收入",
+     "desc": "營業收入 5000 金幣",
+     "stat": "earn",
+     "count": 5000,
+     "kind": "sum",
+     "reward": {}
+    }
+   ],
+   "reward": {
+    "coins": 1500,
+    "stars": 14
+   }
+  },
+  {
+   "id": "ch11",
+   "title": "第十一章　星夜的傳說",
+   "story": "老客人說，扭蛋機深處藏著一道只在夜空裡出現的蛋糕。",
+   "goals": [
+    {
+     "id": "ch11a",
+     "title": "豐盛菜單",
+     "desc": "菜單收集 12 道料理",
+     "stat": "menu",
+     "count": 12,
+     "kind": "max",
+     "reward": {}
+    },
+    {
+     "id": "ch11b",
+     "title": "招牌料理",
+     "desc": "任一道料理升到 ★3",
+     "stat": "menu_star",
+     "count": 3,
+     "kind": "max",
+     "reward": {}
+    }
+   ],
+   "reward": {
+    "coins": 2000,
+    "stars": 16
+   }
+  },
+  {
+   "id": "ch12",
+   "title": "終章　森林最溫暖的店",
+   "story": "從老倉庫到小鎮最受歡迎的甜點店，這一路有大家陪著。",
+   "goals": [
+    {
+     "id": "ch12a",
+     "title": "全餐大師",
+     "desc": "菜單收集全部料理",
+     "stat": "menu_all",
+     "count": 1,
+     "kind": "max",
+     "reward": {}
+    },
+    {
+     "id": "ch12b",
+     "title": "大家的好朋友",
+     "desc": "5 位客人好感度都達到 Lv.3",
+     "stat": "friends3",
+     "count": 5,
+     "kind": "max",
+     "reward": {}
+    }
+   ],
+   "reward": {
+    "coins": 5000,
+    "stars": 30
+   }
+  }
+ ],
+ "daily_pool": [
+  {
+   "id": "d_serve",
+   "title": "今日款待",
+   "desc": "款待 8 位客人",
+   "stat": "serve",
+   "count": 8,
+   "kind": "sum",
+   "reward": {
+    "coins": 120
+   }
+  },
+  {
+   "id": "d_perfect",
+   "title": "今日完美",
+   "desc": "拿到 4 次 PERFECT",
+   "stat": "perfect",
+   "count": 4,
+   "kind": "sum",
+   "reward": {
+    "stars": 1
+   }
+  },
+  {
+   "id": "d_combo",
+   "title": "今日連擊",
+   "desc": "達成 4 連續款待",
+   "stat": "combo",
+   "count": 4,
+   "kind": "max",
+   "reward": {
+    "coins": 100
+   }
+  },
+  {
+   "id": "d_earn",
+   "title": "今日收入",
+   "desc": "營業收入 400 金幣",
+   "stat": "earn",
+   "count": 400,
+   "kind": "sum",
+   "reward": {
+    "stars": 1
+   }
+  },
+  {
+   "id": "d_clean",
+   "title": "今日整潔",
+   "desc": "收拾 3 張桌子",
+   "stat": "clean",
+   "count": 3,
+   "kind": "sum",
+   "reward": {
+    "coins": 80
+   }
+  },
+  {
+   "id": "d_bake",
+   "title": "今日烘焙",
+   "desc": "製作 5 份甜點",
+   "stat": "bake",
+   "count": 5,
+   "kind": "sum",
+   "reward": {
+    "coins": 100
+   }
+  },
+  {
+   "id": "d_special",
+   "title": "今日特餐",
+   "desc": "賣出 2 份今日特餐",
+   "stat": "special",
+   "count": 2,
+   "kind": "sum",
+   "reward": {
+    "stars": 1
+   }
+  },
+  {
+   "id": "d_day",
+   "title": "今日營業",
+   "desc": "完成 1 天營業",
+   "stat": "day",
+   "count": 1,
+   "kind": "sum",
+   "reward": {
+    "coins": 150
+   }
+  },
+  {
+   "id": "d_tip",
+   "title": "小費入袋",
+   "desc": "拿到 60 金幣小費",
+   "stat": "tip",
+   "count": 60,
+   "kind": "sum",
+   "reward": {
+    "stars": 1
+   }
+  },
+  {
+   "id": "d_vip",
+   "title": "今日貴賓",
+   "desc": "款待 1 位貴賓",
+   "stat": "vip",
+   "count": 1,
+   "kind": "sum",
+   "reward": {
+    "stars": 2
+   }
+  }
+ ],
+ "daily_count": 3,
+ "weekly_pool": [
+  {
+   "id": "w_serve",
+   "title": "本週款待",
+   "desc": "款待 80 位客人",
+   "stat": "serve",
+   "count": 80,
+   "kind": "sum",
+   "reward": {
+    "coins": 800,
+    "stars": 3
+   }
+  },
+  {
+   "id": "w_perfect",
+   "title": "本週完美",
+   "desc": "拿到 40 次 PERFECT",
+   "stat": "perfect",
+   "count": 40,
+   "kind": "sum",
+   "reward": {
+    "stars": 5
+   }
+  },
+  {
+   "id": "w_combo",
+   "title": "本週連擊",
+   "desc": "達成 10 連續款待",
+   "stat": "combo",
+   "count": 10,
+   "kind": "max",
+   "reward": {
+    "stars": 4
+   }
+  },
+  {
+   "id": "w_earn",
+   "title": "本週收入",
+   "desc": "營業收入 4000 金幣",
+   "stat": "earn",
+   "count": 4000,
+   "kind": "sum",
+   "reward": {
+    "coins": 600,
+    "stars": 3
+   }
+  },
+  {
+   "id": "w_clean",
+   "title": "本週整潔",
+   "desc": "收拾 30 張桌子",
+   "stat": "clean",
+   "count": 30,
+   "kind": "sum",
+   "reward": {
+    "coins": 500
+   }
+  },
+  {
+   "id": "w_bake",
+   "title": "本週烘焙",
+   "desc": "製作 50 份甜點",
+   "stat": "bake",
+   "count": 50,
+   "kind": "sum",
+   "reward": {
+    "coins": 600,
+    "stars": 2
+   }
+  },
+  {
+   "id": "w_draw",
+   "title": "本週扭蛋",
+   "desc": "轉扭蛋 5 次",
+   "stat": "draw",
+   "count": 5,
+   "kind": "sum",
+   "reward": {
+    "stars": 4
+   }
+  },
+  {
+   "id": "w_days",
+   "title": "本週營業",
+   "desc": "完成 7 天營業",
+   "stat": "day",
+   "count": 7,
+   "kind": "sum",
+   "reward": {
+    "coins": 800,
+    "stars": 3
+   }
+  },
+  {
+   "id": "w_stars3",
+   "title": "本週三星",
+   "desc": "單日拿到 3 顆星 3 次",
+   "stat": "stars3",
+   "count": 3,
+   "kind": "sum",
+   "reward": {
+    "stars": 5
+   }
+  },
+  {
+   "id": "w_heart",
+   "title": "本週友誼",
+   "desc": "好感度提升 5 次",
+   "stat": "heart",
+   "count": 5,
+   "kind": "sum",
+   "reward": {
+    "stars": 4
+   }
+  },
+  {
+   "id": "w_special",
+   "title": "本週特餐",
+   "desc": "賣出 15 份今日特餐",
+   "stat": "special",
+   "count": 15,
+   "kind": "sum",
+   "reward": {
+    "coins": 700,
+    "stars": 2
+   }
+  },
+  {
+   "id": "w_vip",
+   "title": "本週貴賓",
+   "desc": "款待 6 位貴賓",
+   "stat": "vip",
+   "count": 6,
+   "kind": "sum",
+   "reward": {
+    "stars": 6
+   }
+  },
+  {
+   "id": "w_story",
+   "title": "本週故事",
+   "desc": "完成 2 段客人的特別劇情",
+   "stat": "story",
+   "count": 2,
+   "kind": "sum",
+   "reward": {
+    "stars": 5
+   }
+  },
+  {
+   "id": "w_tip",
+   "title": "本週小費",
+   "desc": "拿到 600 金幣小費",
+   "stat": "tip",
+   "count": 600,
+   "kind": "sum",
+   "reward": {
+    "coins": 500,
+    "stars": 2
+   }
+  },
+  {
+   "id": "w_checkin",
+   "title": "本週簽到",
+   "desc": "簽到 5 天",
+   "stat": "checkin",
+   "count": 5,
+   "kind": "sum",
+   "reward": {
+    "stars": 5
+   }
+  },
+  {
+   "id": "w_upgrade",
+   "title": "本週升級",
+   "desc": "完成 2 次升級",
+   "stat": "upgrade",
+   "count": 2,
+   "kind": "sum",
+   "reward": {
+    "coins": 700
+   }
+  }
+ ],
+ "weekly_count": 10,
+ "checkin": {
+  "cycles": [
+   [
+    {
+     "coins": 120
+    },
+    {
+     "stars": 2
+    },
+    {
+     "coins": 200
+    },
+    {
+     "stars": 3
+    },
+    {
+     "coins": 300,
+     "stars": 1
+    },
+    {
+     "stars": 4
+    },
+    {
+     "stars": 10,
+     "coins": 500,
+     "big": true
+    }
+   ],
+   [
+    {
+     "stars": 2
+    },
+    {
+     "coins": 150
+    },
+    {
+     "stars": 3
+    },
+    {
+     "coins": 250
+    },
+    {
+     "stars": 4
+    },
+    {
+     "coins": 400,
+     "stars": 2
+    },
+    {
+     "stars": 12,
+     "coins": 300,
+     "big": true
+    }
+   ],
+   [
+    {
+     "coins": 150
+    },
+    {
+     "stars": 2
+    },
+    {
+     "coins": 250,
+     "stars": 1
+    },
+    {
+     "stars": 3
+    },
+    {
+     "coins": 350
+    },
+    {
+     "stars": 5
+    },
+    {
+     "stars": 15,
+     "big": true
+    }
+   ]
+  ],
+  "streak_bonus": "每連續完成一輪 7 天，下一輪的金幣多 10%（最多 +50%）。中斷一天就從第 1 天重新開始。"
+ }
+}
