@@ -108,9 +108,11 @@ const OUTSIDE = Vector3(-7.7,0.12,3.75)
 var door_owner: GuestActor
 var door_queue: Array[GuestActor] = []
 signal guest_arrived(slot: int)
-var next_arrival_msec := 0
+## When the next guest may come through the door, on the world clock `t`
+## (game time, so it follows pauses and time scale like everything else).
+var next_arrival_time := 0.0
 var arrival_timer_armed := false
-const ARRIVAL_GAP_MSEC := 1750
+const ARRIVAL_GAP := 1.75
 
 func in_door_passage(pos: Vector3) -> bool:
 	return pos.x > -8.25 and pos.x < -5.05 and absf(pos.z-ENTRANCE.z) < 0.9
@@ -769,7 +771,7 @@ func close_shop() -> void:
 func open_shop() -> void:
 	closed = false
 	closing_in = INF
-	next_arrival_msec = 0
+	next_arrival_time = 0.0
 	arrival_timer_armed = false
 	# Anything left on the tables overnight has been tidied away.
 	for chair in dirty_plates.duplicate(): clean_plate(chair.index)
@@ -1405,7 +1407,7 @@ func sync(state: BakeryState) -> void:
 			var same = i < previous.size() and int(previous[i]) == int(state.data.guests[i]) and i < people.size()
 			if same and here != null and (here.has_meta("served") or int(state.data.guests[i]) < 0): same = false
 			if same: continue
-			if (created_this_frame >= 1 or Time.get_ticks_msec() < next_arrival_msec) and int(state.data.guests[i]) >= 0:
+			if (created_this_frame >= 1 or t < next_arrival_time) and int(state.data.guests[i]) >= 0:
 				last_guests[i] = -2
 				pending_arrivals = true
 				continue
@@ -1415,7 +1417,7 @@ func sync(state: BakeryState) -> void:
 				else: people.append(null)
 				continue
 			created_this_frame += 1
-			next_arrival_msec = Time.get_ticks_msec()+ARRIVAL_GAP_MSEC
+			next_arrival_time = t+ARRIVAL_GAP
 			var who = state.catalog.characters[int(state.data.guests[i])%state.catalog.characters.size()]
 			var model = character(who.kind,who.color)
 			paint_model(model)
@@ -1437,7 +1439,7 @@ func sync(state: BakeryState) -> void:
 			hit(person,Vector3(0,0.8,0),Vector3(0.9,1.9,0.9),"guest",i)
 		if pending_arrivals and not arrival_timer_armed:
 			arrival_timer_armed = true
-			var wait_seconds = maxf(0.05,float(next_arrival_msec-Time.get_ticks_msec())/1000.0)
+			var wait_seconds = maxf(0.05,next_arrival_time-t)
 			get_tree().create_timer(wait_seconds).timeout.connect(func():
 				arrival_timer_armed = false
 				if is_instance_valid(self) and not closed and process_mode != Node.PROCESS_MODE_DISABLED: sync(state_ref))
@@ -1704,7 +1706,10 @@ var crowd_solver: CrowdSolver
 func crowd_bodies() -> Array:
 	var out: Array = []
 	if is_instance_valid(manager):
-		out.append([manager,0.34,0.22 if not path.is_empty() else 0.45])
+		# Yuanyuan goes where the player sent her: while she walks, everyone
+		# else makes way and she is never pushed back. (A helper standing on
+		# her destination used to hold her off it for good.)
+		out.append([manager,0.34,0.0 if not path.is_empty() else 0.45])
 	for m in minis:
 		if is_instance_valid(m) and m.visible: out.append([m,0.22,1.0])
 	if is_instance_valid(customer_root):
@@ -1742,7 +1747,10 @@ func nudge(actor: Node3D, by: Vector2) -> void:
 	if by.length_squared() < 1e-8: return
 	var from = actor.position
 	var free = not walkable(from)
-	for candidate in [Vector3(by.x,0,by.y),Vector3(by.x,0,0),Vector3(0,0,by.y)]:
+	# Straight away first, then along either axis, then sideways, so someone
+	# backed against furniture still slides clear.
+	var side = Vector3(-by.y,0,by.x)
+	for candidate in [Vector3(by.x,0,by.y),Vector3(by.x,0,0),Vector3(0,0,by.y),side,-side]:
 		var to = from+candidate
 		if free or walkable(to):
 			actor.position = Vector3(to.x,from.y,to.z)

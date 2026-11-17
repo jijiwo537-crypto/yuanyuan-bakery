@@ -15,8 +15,9 @@ func run() -> void:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
 	game.state.data.tutorial = true
 	root.add_child(game)
+	# Game time in milliseconds: the test runs faster than real time.
 	var arrivals: Array[int] = []
-	game.world.guest_arrived.connect(func(_slot: int): arrivals.append(Time.get_ticks_msec()))
+	game.world.guest_arrived.connect(func(_slot: int): arrivals.append(int(game.world.t*1000.0)))
 	await create_timer(0.3).timeout
 	game.allow_reorder = false
 	game.start_day()
@@ -123,6 +124,8 @@ func run() -> void:
 		if game.world.manager.position.distance_to(target) < 0.1: break
 	if game.world.manager.position.distance_to(target) >= 0.1:
 		print("TRAFFIC DIAGNOSTIC from=",traffic_start," target=",target," reached=",game.world.manager.position," route=",game.world.path.size()," action=",game.world.destination_action)
+		for w in game.world.walkers(): print("  walker ",w.name," at ",w.position," seated ",w.get_meta("seated",false))
+		print("  path ",game.world.path," walkable(target) ",game.world.walkable(target)," blocked ",game.world.manager_blocked)
 	check(game.world.manager.position.distance_to(target) < 0.1,"manager passes stationary helpers and reaches the destination")
 	for m in game.world.minis: m.job = {}
 	game.day_time = game.day_length - 24.1
