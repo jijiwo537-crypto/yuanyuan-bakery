@@ -13,6 +13,9 @@ func _initialize() -> void:
 	var s = BakeryState.new()
 	s.save_path = "user://unit_test_only.json"
 	check(s.level() == 1,"initial level")
+	check(s.review_stars(0,4,4,0) == 3,"all attended and satisfied guests guarantee three stars")
+	check(s.review_stars(0,4,3,1) < 3,"missed guest prevents care-based three stars")
+	check(s.day_goals()[2] < 100,"early shift revenue goal stays reachable")
 	check(s.bake(0).is_empty(),"basic bake starts")
 	check(s.data.coins == 278,"ingredients deducted once")
 	check(not s.bake(0).is_empty() and s.data.coins == 278,"double bake refused")

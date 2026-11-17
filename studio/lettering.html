@@ -38,12 +38,16 @@ main{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:16
 .presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .preset{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:6px;cursor:pointer;color:var(--ink);font:inherit;font-size:12px;display:flex;flex-direction:column;gap:4px;align-items:stretch}
 .preset i{display:block;height:28px;border-radius:8px;border:2px solid #4a2f27}
+.preset span{display:block;text-align:center}
 .preset[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
 .stops{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.bar{height:30px;border-radius:10px;border:2px solid #4a2f27}
+.inks{display:flex;flex-wrap:wrap;gap:8px}
+.inks button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--accent) inset;border-color:var(--accent)}
 .stop{display:flex;flex-direction:column;gap:8px;min-width:0}
 .stop .head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
 .stop .hex{margin-left:auto;font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);font-family:ui-monospace,Menlo,monospace}
-.row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.row{display:grid;grid-template-columns:4.5em minmax(0,1fr) 44px;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
 .row output{font-variant-numeric:tabular-nums;text-align:right}
 input[type=range]{width:100%;height:26px;-webkit-appearance:none;appearance:none;background:transparent}
 input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:var(--track,var(--chip));border:1px solid var(--line)}
@@ -64,9 +68,9 @@ ol.how{margin:0;padding-left:20px;font-size:13px;color:var(--muted);display:flex
 <header>
   <div>
     <h1>圓圓文字配色室</h1>
-    <p class="sub">每一種獎勵字的漸層都在這裡調。預覽用的是遊戲的描邊與字重，背景是店裡的地板。</p>
+    <p class="sub">每一種獎勵字的顏色都在這裡調。字的顏色會從第一個字到最後一個字沿著一段色相變化，跟遊戲裡的 PERFECT 一樣；預覽照著遊戲的畫法：白邊、深色描邊、字的側面、陰影和上半部的光澤。</p>
   </div>
-  <div class="ref" title="PERFECT 的顏色"><span class="sw" style="background:#f8c85e"></span><span><b>PERFECT</b> #F8C85E · 飽和度 62% · 明度 97%</span></div>
+  <div class="ref" title="PERFECT 的顏色"><i class="sw" style="background:linear-gradient(90deg,#ffb24a,#a6ff5c,#5cf2ff,#7a6bff,#ff5ce1)"></i><span><b>PERFECT</b> 鮮豔度 82% · 亮度 100%</span></div>
 </header>
 <main>
   <nav class="list" id="list" aria-label="文字"></nav>
@@ -79,15 +83,19 @@ ol.how{margin:0;padding-left:20px;font-size:13px;color:var(--muted);display:flex
     <div class="card">
       <div class="actions" style="justify-content:space-between">
         <h2>自訂</h2>
-        <label class="lock"><input type="checkbox" id="lock" checked> 飽和度與明度鎖定為 PERFECT</label>
+        <label class="lock"><input type="checkbox" id="lock" checked> 鮮豔度與亮度鎖定為 PERFECT</label>
       </div>
+      <div class="bar" id="bar" aria-hidden="true"></div>
       <div class="stops">
-        <div class="stop" id="stop-top"></div>
-        <div class="stop" id="stop-bottom"></div>
+        <div class="stop" id="hues"></div>
+        <div class="stop" id="tones"></div>
+      </div>
+      <div class="stop">
+        <div class="head"><span>描邊與側面</span></div>
+        <div class="inks" id="inks"></div>
       </div>
       <div class="actions">
-        <button class="btn small" id="swap">上下對調</button>
-        <button class="btn small" id="solid">變成單色（用上方色）</button>
+        <button class="btn small" id="flip">顏色方向反過來</button>
         <button class="btn small" id="reset-one">還原這個字</button>
         <button class="btn small" id="all">把這組顏色套用到全部</button>
         <button class="btn small" id="reset-all">全部還原</button>
@@ -97,7 +105,7 @@ ol.how{margin:0;padding-left:20px;font-size:13px;color:var(--muted);display:flex
       <h2>放進遊戲</h2>
       <ol class="how">
         <li>按「複製配色碼」。</li>
-        <li>在遊戲右上角「設定」按「貼上文字配色碼」，立刻生效。</li>
+        <li>在遊戲右上角「設定」按「貼上文字配色碼」，立刻生效；「還原文字配色」可以回到預設。</li>
         <li>要變成正式預設，直接告訴 Claude「配色好了」，它會從這裡讀取並寫進遊戲。</li>
       </ol>
       <div class="actions"><button class="btn primary" id="copy">複製配色碼</button><span class="status" id="status" role="status"></span></div>
@@ -106,154 +114,205 @@ ol.how{margin:0;padding-left:20px;font-size:13px;color:var(--muted);display:flex
   </section>
 </main>
 <script>
-const DATA = {"presets":{"perfect":{"name":"PERFECT 金","top":"f8c85e","bottom":"f8c85e"},"honey":{"name":"蜂蜜金","top":"f8de5e","bottom":"f8b55e"},"lemon":{"name":"檸檬","top":"f8f35e","bottom":"f8cf5e"},"caramel":{"name":"焦糖橘","top":"f8b55e","bottom":"f8915e"},"peach":{"name":"蜜桃","top":"f8975e","bottom":"f86d5e"},"strawberry":{"name":"草莓","top":"f85e73","bottom":"f85e9c"},"sakura":{"name":"櫻花","top":"f85e97","bottom":"f85eca"},"berry":{"name":"莓果紫","top":"f85ecf","bottom":"e45ef8"},"grape":{"name":"葡萄","top":"b55ef8","bottom":"875ef8"},"soda":{"name":"汽水藍","top":"5ecaf8","bottom":"5ea1f8"},"sky":{"name":"晴空","top":"5ee9f8","bottom":"5ec5f8"},"mint":{"name":"薄荷","top":"5ef8ab","bottom":"5ef8d4"},"matcha":{"name":"抹茶","top":"9cf85e","bottom":"caf85e"},"sunset":{"name":"夕陽","top":"f8cf5e","bottom":"f85e6d"},"aurora":{"name":"極光","top":"5ef8de","bottom":"975ef8"}},"texts":{"coin":{"label":"金幣獲得","sample":"+128","top":"f8de5e","bottom":"f8b55e"},"star":{"label":"甜星獲得","sample":"+3","top":"f85e73","bottom":"f85e9c"},"exp":{"label":"經驗值","sample":"+12 EXP","top":"5ecaf8","bottom":"5ea1f8"},"heart":{"label":"愛心","sample":"+2","top":"f85e73","bottom":"f85e9c"},"love":{"label":"好感度提升","sample":"好感度 Lv.3","top":"f85e97","bottom":"f85eca"},"next":{"label":"下一份","sample":"下一份！","top":"f8de5e","bottom":"f8b55e"},"serving":{"label":"小圓圓送餐中","sample":"小圓圓送餐中","top":"f85e97","bottom":"f85eca"},"reorder":{"label":"再點一份","sample":"吃完還想再點！","top":"f85e97","bottom":"f85eca"},"dish_perfect":{"label":"完美出爐","sample":"完美出爐！","top":"f8de5e","bottom":"f8b55e"},"dish_good":{"label":"好吃","sample":"好吃！","top":"f8b55e","bottom":"f8915e"},"dish_done":{"label":"完成","sample":"完成！","top":"5ef8ab","bottom":"5ef8d4"},"upgrade":{"label":"升級","sample":"UPGRADE!","top":"f8de5e","bottom":"f8b55e"},"level":{"label":"升等","sample":"LEVEL UP!","top":"f8de5e","bottom":"f8b55e"},"grade_perfect":{"label":"評分 PERFECT","sample":"PERFECT!","top":"f8c85e","bottom":"f8c85e"},"grade_great":{"label":"評分 GREAT","sample":"GREAT","top":"f85e73","bottom":"f85e9c"},"grade_good":{"label":"評分 GOOD","sample":"GOOD","top":"5ef8ab","bottom":"5ef8d4"},"grade_ok":{"label":"評分 OK","sample":"OK","top":"5ecaf8","bottom":"5ea1f8"},"grade_miss":{"label":"評分 MISS","sample":"MISS","top":"d2c6ba","bottom":"b3a497"},"open":{"label":"開店","sample":"開店囉！","top":"f85e73","bottom":"f85e9c"},"close":{"label":"打烊","sample":"打烊囉","top":"b55ef8","bottom":"875ef8"}}}
-;
-const PERFECT_S = .621, PERFECT_V = .973, INK = "#4a2f27";
+const DATA = {"styles":{"candy":{"spectrum":0.94,"gloss":0.2,"outline":0.085,"lip":0.055,"halo":0.025,"drop":0.11,"track":0.012},"prism":{"spectrum":0.88,"gloss":0.34,"outline":0.1,"lip":0.09,"halo":0.055,"drop":0.15,"track":0.02},"ceremony":{"spectrum":0.53,"gloss":0.28,"outline":0.095,"lip":0.07,"halo":0.055,"drop":0.12,"track":0.024}},"presets":{"perfect":{"name":"PERFECT 彩虹","start":19.8,"span":295.2},"honey":{"name":"蜂蜜金","start":20,"span":50},"lemon":{"name":"檸檬","start":40,"span":40},"caramel":{"name":"焦糖","start":4,"span":50},"peach":{"name":"蜜桃","start":350,"span":45},"strawberry":{"name":"草莓","start":313,"span":97},"sakura":{"name":"櫻花","start":300,"span":70},"berry":{"name":"莓果","start":270,"span":80},"grape":{"name":"葡萄","start":241,"span":58},"soda":{"name":"汽水","start":191,"span":90},"ocean":{"name":"海洋","start":170,"span":70},"mint":{"name":"薄荷","start":115,"span":104},"matcha":{"name":"抹茶","start":70,"span":70},"sunset":{"name":"夕陽","start":330,"span":80},"aurora":{"name":"極光","start":150,"span":150},"candy":{"name":"糖果","start":300,"span":180}},"texts":{"coin":{"label":"金幣","sample":"+128","style":"candy","start":19.8,"span":50.4,"ink":"6b3a10","lip":"d9790b","sat":0.82,"val":1.0,"tint":["fff0a6","ffb52e"],"icon":"coin"},"star":{"label":"甜星","sample":"+3","style":"candy","start":309.6,"span":108.0,"ink":"713657","lip":"df75ae","sat":0.82,"val":1.0,"tint":["fff2bd","f7bc69"],"icon":"star"},"heart":{"label":"愛心","sample":"+2","style":"candy","start":313.2,"span":97.2,"ink":"7a2145","lip":"d6417a","sat":0.82,"val":1.0,"tint":["ffd0df","ff729f"],"icon":"heart"},"exp":{"label":"經驗值","sample":"+12 EXP","style":"candy","start":190.8,"span":90.0,"ink":"143f75","lip":"2a86d9","sat":0.82,"val":1.0,"tint":["c9f1ff","58bdff"]},"next":{"label":"下一份","sample":"下一份！","style":"candy","start":19.8,"span":50.4,"ink":"6b3a10","lip":"d9790b","sat":0.82,"val":1.0,"tint":["fff0a6","ffb52e"]},"serving":{"label":"小圓圓送餐中","sample":"小圓圓送餐中","style":"candy","start":151.2,"span":86.4,"ink":"375473","lip":"75a6d8","sat":0.82,"val":1.0,"tint":["eafcf8","9adfdf"]},"love":{"label":"好感度提升","sample":"好感度 Lv.3","style":"candy","start":313.2,"span":97.2,"ink":"7a2145","lip":"d6417a","sat":0.82,"val":1.0,"tint":["ffd0df","ff729f"]},"reorder":{"label":"再點一份","sample":"吃完還想再點！","style":"candy","start":313.2,"span":97.2,"ink":"7a2145","lip":"d6417a","sat":0.82,"val":1.0,"tint":["ffd0df","ff729f"]},"upgrade":{"label":"升級","sample":"UPGRADE!","style":"candy","start":19.8,"span":50.4,"ink":"6b3a10","lip":"d9790b","sat":0.82,"val":1.0,"tint":["fff0a6","ffb52e"]},"level":{"label":"升等","sample":"LEVEL UP!","style":"candy","start":19.8,"span":50.4,"ink":"6b3a10","lip":"d9790b","sat":0.82,"val":1.0,"tint":["fff0a6","ffb52e"]},"dish_perfect":{"label":"完美出爐","sample":"完美出爐！","style":"candy","start":19.8,"span":50.4,"ink":"6b3a10","lip":"d9790b","sat":0.82,"val":1.0,"tint":["fff0a6","ffb52e"]},"dish_good":{"label":"好吃","sample":"好吃！","style":"candy","start":3.6,"span":61.2,"ink":"6e2e0c","lip":"d15a14","sat":0.82,"val":1.0,"tint":["ffd9a0","ff8f3a"]},"dish_done":{"label":"完成","sample":"完成！","style":"candy","start":115.2,"span":104.4,"ink":"12533e","lip":"27a878","sat":0.82,"val":1.0,"tint":["d2fbe6","58dba6"]},"grade_perfect":{"label":"評分 PERFECT","sample":"PERFECT!","style":"prism","start":19.8,"span":295.2,"ink":"6b3a10","lip":"d9790b","sat":0.82,"val":1.0,"tint":["fff0a6","ffb52e"]},"grade_great":{"label":"評分 GREAT","sample":"GREAT","style":"candy","start":313.2,"span":97.2,"ink":"7a2145","lip":"d6417a","sat":0.82,"val":1.0,"tint":["ffd0df","ff729f"]},"grade_good":{"label":"評分 GOOD","sample":"GOOD","style":"candy","start":115.2,"span":104.4,"ink":"12533e","lip":"27a878","sat":0.82,"val":1.0,"tint":["d2fbe6","58dba6"]},"grade_ok":{"label":"評分 OK","sample":"OK","style":"candy","start":190.8,"span":90.0,"ink":"143f75","lip":"2a86d9","sat":0.82,"val":1.0,"tint":["c9f1ff","58bdff"]},"grade_miss":{"label":"評分 MISS","sample":"MISS","style":"candy","start":27.0,"span":16.2,"ink":"4a3e36","lip":"9c8d7f","sat":0.82,"val":1.0,"tint":["f4efe9","c9bcae"]},"open":{"label":"開店","sample":"開店囉！","style":"ceremony","start":313.2,"span":97.2,"ink":"4a2f27","lip":"d6417a","sat":0.82,"val":1.0,"tint":["ffd0df","ff729f"]},"close":{"label":"打烊","sample":"打烊囉","style":"ceremony","start":241.2,"span":57.6,"ink":"4a2f27","lip":"6d57d8","sat":0.82,"val":1.0,"tint":["ece6ff","a993ff"]}}};
+const PERFECT = {sat:.82, val:1};
 const KINDS = Object.keys(DATA.texts);
-let colors = {};          // kind -> [top, bottom] hex without '#'
+const FIELDS = ["start","span","sat","val","ink","lip"];
+let conf = {};            // kind -> {start, span, sat, val, ink, lip}
 let current = KINDS[0];
 let db = null, saveTimer = null, anim = 0;
 
+// ---- colour helpers (same formulas as the game's lettering shader)
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const fract=x=>x-Math.floor(x);
 function hex2rgb(h){h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16)/255)}
-function rgb2hex(r,g,b){return [r,g,b].map(x=>Math.round(Math.max(0,Math.min(1,x))*255).toString(16).padStart(2,'0')).join('')}
-function rgb2hsv([r,g,b]){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return [h,mx?d/mx:0,mx]}
-function hsv2hex(h,s,v){const f=n=>{const k=(n+h/60)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1))};return rgb2hex(f(5),f(3),f(1))}
-function defaults(){const o={};for(const k of KINDS)o[k]=[DATA.texts[k].top,DATA.texts[k].bottom];return o}
+function rgb2hex(c){return c.map(x=>Math.round(clamp(x,0,1)*255).toString(16).padStart(2,'0')).join('')}
+function hsv(h,s,v){const f=n=>{const k=(n+h*6)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1))};return [f(5),f(3),f(1)]}
+function hue2rgb(h){return [0,.667,.333].map(o=>clamp(Math.abs(fract(h+o)*6-3)-1,0,1))}
+const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+const css=c=>'rgb('+c.map(x=>Math.round(clamp(x,0,1)*255)).join(',')+')';
+function defaults(k){const t=DATA.texts[k];return {start:t.start,span:t.span,sat:t.sat,val:t.val,ink:t.ink,lip:t.lip}}
+function recoloured(k){const d=DATA.texts[k],c=conf[k];return ['start','span','sat','val'].some(f=>Math.abs(c[f]-d[f])>1e-6)}
+// Face colour of a letter at position r across the word, k down the letter.
+function face(k,r,y,style){
+  const c=conf[k], st=DATA.styles[style];
+  let top,mid;
+  if(recoloured(k)){const mh=fract((c.start+c.span*.5)/360);top=hsv(mh,.35*c.sat/.82,c.val);mid=hsv(mh,c.sat,c.val)}
+  else{top=hex2rgb(DATA.texts[k].tint[0]);mid=hex2rgb(DATA.texts[k].tint[1])}
+  let col=mix(top,mid,smooth(0,.54,y)); col=mix(col,mid,smooth(.43,1,y));
+  const h=fract(c.start/360+r*c.span/360+y*.055);
+  const rb=hue2rgb(h).map(x=>(x*c.sat+1-c.sat)*c.val);
+  col=mix(col,rb,st.spectrum);
+  col=mix(col,[1,1,1],st.gloss*(1-smooth(.40,.50,y)));
+  return col;
+}
 
-function drawWord(ctx, text, cx, cy, px, top, bottom, scale=1){
-  ctx.save(); ctx.translate(cx,cy); ctx.scale(scale,scale);
-  ctx.font = `900 ${px}px "Noto Sans TC"`; ctx.textAlign="center"; ctx.textBaseline="alphabetic";
-  const base = px*0.35;
-  ctx.lineJoin="round"; ctx.miterLimit=2; ctx.lineWidth = px*0.22; ctx.strokeStyle = INK;
-  ctx.strokeText(text,0,base);
-  const g = ctx.createLinearGradient(0,base-px*0.72,0,base+px*0.04);
-  g.addColorStop(0.08,'#'+top); g.addColorStop(0.95,'#'+bottom);
-  ctx.fillStyle=g; ctx.fillText(text,0,base);
+// ---- drawing a word the way PopText draws it
+function icon(ctx,kind,x,y,s){
+  ctx.save();ctx.translate(x,y);ctx.lineJoin='round';ctx.lineWidth=s*.09;ctx.strokeStyle='#4a2f27';
+  if(kind==='coin'){ctx.fillStyle='#ffc93c';ctx.beginPath();ctx.arc(0,0,s*.42,0,7);ctx.fill();ctx.stroke();ctx.fillStyle='#ffe48a';ctx.beginPath();ctx.arc(0,0,s*.3,0,7);ctx.fill();ctx.fillStyle='#e8a01f';ctx.font=`900 ${s*.42}px "Noto Sans TC"`;ctx.textAlign='center';ctx.fillText('$',0,s*.15)}
+  else if(kind==='heart'){ctx.fillStyle='#ff6f8e';ctx.beginPath();ctx.moveTo(0,s*.36);ctx.bezierCurveTo(-s*.55,0,-s*.38,-s*.42,0,-s*.16);ctx.bezierCurveTo(s*.38,-s*.42,s*.55,0,0,s*.36);ctx.fill();ctx.stroke()}
+  else{ctx.fillStyle='#ff8fb5';ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?s*.2:s*.44;ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}ctx.closePath();ctx.fill();ctx.stroke()}
   ctx.restore();
 }
-function sample(k){return DATA.texts[k].sample.replace('！','!')}
-// Largest size (up to `max`) at which the word, outline included, fits `width`.
-function fit(ctx,text,width,max){ctx.font=`900 100px "Noto Sans TC"`;const w=ctx.measureText(text).width/100+0.22;return Math.min(max,width/w)}
+function drawWord(ctx,k,cx,cy,px,scale=1){
+  const t=DATA.texts[k], st=DATA.styles[t.style], c=conf[k];
+  const text=t.sample.replace('！','!');
+  ctx.save();ctx.translate(cx,cy);ctx.scale(scale,scale);
+  ctx.font=`900 ${px}px "Noto Sans TC"`;ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.lineJoin='round';
+  const ws=[...text].map(ch=>(ch===' '?px*.24:ctx.measureText(ch).width)+px*st.track);
+  const iconW=t.icon?px*1.12:0;
+  const width=ws.reduce((a,b)=>a+b,0)+iconW;
+  const base=px*.35, ol=Math.max(3,Math.round(px*st.outline*3)), halo=Math.max(3,Math.round(px*st.halo*3));
+  const lip=px*st.lip, drop=px*st.drop;
+  let x=-width/2; const letters=[...text].map((ch,i)=>{const g={ch,x:x+ws[i]/2};x+=ws[i];return g});
+  const pass=(fn)=>letters.forEach((g,i)=>{if(g.ch!==' ')fn(g,i)});
+  const outline=(g,dx,dy,size,color)=>{ctx.lineWidth=size/3;ctx.strokeStyle=color;ctx.strokeText(g.ch,g.x+dx,base+dy)};
+  pass(g=>outline(g,drop,drop*1.1,ol,'#'+c.ink));
+  pass(g=>outline(g,0,0,ol+halo,'#fff'));
+  pass(g=>{outline(g,0,lip,ol,'#'+c.ink);outline(g,0,0,ol,'#'+c.ink)});
+  ctx.fillStyle='#'+c.lip; pass(g=>ctx.fillText(g.ch,g.x,base+lip));
+  pass(g=>{
+    const r=(g.x+width/2)/width, y0=base-px*.72, y1=base+px*.04;
+    const gr=ctx.createLinearGradient(0,y0,0,y1);
+    for(const y of [0,.1,.2,.3,.38,.42,.46,.5,.56,.66,.78,.9,1]) gr.addColorStop(y,css(face(k,r,y,t.style)));
+    ctx.fillStyle=gr;ctx.fillText(g.ch,g.x,base);
+  });
+  if(t.icon) icon(ctx,t.icon,x+iconW/2+px*.04,-px*.02,px*1.1);
+  ctx.restore();
+}
+function fit(ctx,k,width,max){
+  const t=DATA.texts[k];ctx.font=`900 100px "Noto Sans TC"`;
+  const w=ctx.measureText(t.sample.replace('！','!')).width/100+(t.icon?1.2:0)+0.35;
+  return Math.min(max,width/w);
+}
 function renderBig(t=1){
-  const c=document.getElementById('big'), ctx=c.getContext('2d');
-  ctx.clearRect(0,0,c.width,c.height);
-  const [top,bottom]=colors[current];
-  const s=sample(current), px=fit(ctx,s,c.width*0.8,150);
-  const k=Math.min(1,t), pop=1+0.8*Math.max(0,1-k*1.67);
-  drawWord(ctx,s,c.width/2,c.height/2,px,top,bottom,pop);
+  const cv=document.getElementById('big'),ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);
+  const pop=1+0.6*Math.max(0,1-Math.min(1,t)*1.6);
+  drawWord(ctx,current,cv.width/2,cv.height/2,fit(ctx,current,cv.width*.78,150),pop);
 }
 function renderThumb(k){
-  const c=document.querySelector(`[data-kind="${k}"] canvas`); if(!c) return;
-  const ctx=c.getContext('2d'); ctx.clearRect(0,0,c.width,c.height);
-  const s=sample(k), px=fit(ctx,s,c.width*0.9,56);
-  drawWord(ctx,s,c.width/2,c.height/2,px,colors[k][0],colors[k][1]);
+  const cv=document.querySelector(`[data-kind="${k}"] canvas`);if(!cv)return;
+  const ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);
+  drawWord(ctx,k,cv.width/2,cv.height/2,fit(ctx,k,cv.width*.9,54));
 }
+function gradientCss(start,span,sat,val){
+  const stops=[];for(let i=0;i<=12;i++){const h=fract((start+span*i/12)/360);stops.push(css(hue2rgb(h).map(x=>(x*sat+1-sat)*val)))}
+  return 'linear-gradient(90deg,'+stops.join(',')+')';
+}
+
+// ---- UI
 function buildList(){
-  const list=document.getElementById('list'); list.innerHTML='';
+  const list=document.getElementById('list');list.innerHTML='';
   for(const k of KINDS){
-    const b=document.createElement('button'); b.className='item'; b.dataset.kind=k; b.type='button';
-    b.innerHTML=`<canvas width="240" height="88"></canvas><span class="lab"></span>`;
-    b.querySelector('.lab').textContent=DATA.texts[k].label;
-    const sm=document.createElement('small'); sm.textContent=DATA.texts[k].sample; b.querySelector('.lab').appendChild(sm);
-    b.addEventListener('click',()=>select(k)); list.appendChild(b);
+    const b=document.createElement('button');b.className='item';b.dataset.kind=k;b.type='button';
+    b.innerHTML='<canvas width="240" height="88"></canvas><span class="lab"></span>';
+    const lab=b.querySelector('.lab');lab.textContent=DATA.texts[k].label;
+    const sm=document.createElement('small');sm.textContent=DATA.texts[k].sample;lab.appendChild(sm);
+    b.addEventListener('click',()=>select(k));list.appendChild(b);
   }
 }
 function buildPresets(){
-  const box=document.getElementById('presets'); box.innerHTML='';
+  const box=document.getElementById('presets');box.innerHTML='';
   for(const [id,p] of Object.entries(DATA.presets)){
-    const b=document.createElement('button'); b.className='preset'; b.type='button'; b.dataset.id=id;
-    const i=document.createElement('i'); i.style.background=`linear-gradient(#${p.top},#${p.bottom})`;
-    b.append(i, document.createTextNode(p.name));
-    b.addEventListener('click',()=>{colors[current]=[p.top,p.bottom];changed()});
+    const b=document.createElement('button');b.className='preset';b.type='button';b.dataset.id=id;
+    const i=document.createElement('i');i.style.background=gradientCss(p.start,p.span,PERFECT.sat,PERFECT.val);
+    const n=document.createElement('span');n.textContent=p.name;b.append(i,n);
+    b.addEventListener('click',()=>{const c=conf[current];c.start=p.start;c.span=p.span;c.sat=PERFECT.sat;c.val=PERFECT.val;if(autoInk)setAutoInk(c);changed()});
     box.appendChild(b);
   }
 }
-function slider(id,label,max,val,track,disabled,on){
-  const row=document.createElement('div'); row.className='row';
-  row.innerHTML=`<span></span><input type="range" min="0" max="${max}" step="1"><output></output>`;
+function slider(id,label,min,max,step,val,unit,track,disabled,on){
+  const row=document.createElement('div');row.className='row';
+  row.innerHTML='<span></span><input type="range"><output></output>';
   row.firstChild.textContent=label;
-  const inp=row.querySelector('input'), out=row.querySelector('output');
-  inp.id=id; inp.value=Math.round(val); inp.disabled=disabled; inp.style.setProperty('--track',track);
-  out.textContent=Math.round(val)+(max===360?'°':'%');
-  inp.addEventListener('input',()=>{out.textContent=inp.value+(max===360?'°':'%');on(+inp.value)});
+  const inp=row.querySelector('input'),out=row.querySelector('output');
+  Object.assign(inp,{id,min,max,step,disabled});inp.value=val;inp.style.setProperty('--track',track);
+  const show=v=>out.textContent=Math.round(v)+unit;show(val);
+  inp.addEventListener('input',()=>{show(+inp.value);on(+inp.value)});
   return row;
 }
-function buildStop(which){
-  const idx = which==='top'?0:1, el=document.getElementById('stop-'+which);
-  const lock=document.getElementById('lock').checked;
-  let [h,s,v]=rgb2hsv(hex2rgb(colors[current][idx]));
-  el.innerHTML='';
-  const head=document.createElement('div'); head.className='head';
-  head.innerHTML=`<span class="sw"></span><span>${which==='top'?'上方顏色':'下方顏色'}</span><span class="hex"></span>`;
-  head.querySelector('.sw').style.background='#'+colors[current][idx];
-  head.querySelector('.hex').textContent='#'+colors[current][idx].toUpperCase();
-  el.appendChild(head);
-  const set=()=>{colors[current][idx]=hsv2hex(h,s,v);head.querySelector('.sw').style.background='#'+colors[current][idx];head.querySelector('.hex').textContent='#'+colors[current][idx].toUpperCase();changed(false)};
-  const hues='linear-gradient(90deg,'+[0,60,120,180,240,300,360].map(x=>'#'+hsv2hex(x,lock?PERFECT_S:s,lock?PERFECT_V:v)).join(',')+')';
-  el.appendChild(slider(which+'-h','色相',360,h,hues,false,x=>{h=x;if(lock){s=PERFECT_S;v=PERFECT_V}set()}));
-  el.appendChild(slider(which+'-s','飽和度',100,(lock?PERFECT_S:s)*100,`linear-gradient(90deg,#${hsv2hex(h,0,v)},#${hsv2hex(h,1,v)})`,lock,x=>{s=x/100;set()}));
-  el.appendChild(slider(which+'-v','明度',100,(lock?PERFECT_V:v)*100,`linear-gradient(90deg,#000,#${hsv2hex(h,s,1)})`,lock,x=>{v=x/100;set()}));
+let autoInk=false;
+function setAutoInk(c){const mh=fract((c.start+c.span*.5)/360);c.ink=rgb2hex(hsv(mh,.82,.4));c.lip=rgb2hex(hsv(mh,.9,.85))}
+function buildControls(){
+  const c=conf[current],lock=document.getElementById('lock').checked;
+  const hues=document.getElementById('hues'),tones=document.getElementById('tones');
+  hues.innerHTML='<div class="head"><span>色相</span></div>';tones.innerHTML='<div class="head"><span>鮮豔度與亮度</span></div>';
+  const wheel=gradientCss(0,360,c.sat,c.val);
+  hues.appendChild(slider('h-start','第一個字',0,360,1,((c.start%360)+360)%360,'°',wheel,false,v=>{c.start=v;after()}));
+  hues.appendChild(slider('h-span','色相變化',-360,360,1,c.span,'°',`linear-gradient(90deg,${css(hsv(0,0,.8))},${css(hsv(0,0,.95))})`,false,v=>{c.span=v;after()}));
+  tones.appendChild(slider('t-sat','鮮豔度',0,100,1,c.sat*100,'%',`linear-gradient(90deg,#fff,${css(hsv(fract(c.start/360),1,1))})`,lock,v=>{c.sat=v/100;after()}));
+  tones.appendChild(slider('t-val','亮度',40,100,1,c.val*100,'%',`linear-gradient(90deg,#666,#fff)`,lock,v=>{c.val=v/100;after()}));
+  function after(){if(autoInk)setAutoInk(c);document.getElementById('bar').style.background=gradientCss(c.start,c.span,c.sat,c.val);markPreset();markInk();renderBig();renderThumb(current);persist()}
+  document.getElementById('bar').style.background=gradientCss(c.start,c.span,c.sat,c.val);
+  const inks=document.getElementById('inks');inks.innerHTML='';
+  const d=DATA.texts[current];
+  const opts=[['原本的描邊',()=>{c.ink=d.ink;c.lip=d.lip;autoInk=false}],['跟著顏色',()=>{autoInk=true;setAutoInk(c)}],['可可色',()=>{c.ink='4a2f27';c.lip=rgb2hex(mix(hex2rgb(d.lip),hex2rgb('4a2f27'),.25));autoInk=false}]];
+  for(const [name,fn] of opts){const b=document.createElement('button');b.className='btn small';b.type='button';b.textContent=name;b.dataset.ink=name;b.addEventListener('click',()=>{fn();changed()});inks.appendChild(b)}
+  markInk();
 }
-function select(k){
-  current=k;
-  document.querySelectorAll('.item').forEach(b=>b.setAttribute('aria-current',b.dataset.kind===k));
-  buildStop('top'); buildStop('bottom'); markPreset(); renderBig(); play();
+function markInk(){
+  const c=conf[current],d=DATA.texts[current];
+  document.querySelectorAll('#inks button').forEach(b=>{
+    const on=b.dataset.ink==='原本的描邊'?(!autoInk&&c.ink===d.ink&&c.lip===d.lip):b.dataset.ink==='跟著顏色'?autoInk:(!autoInk&&c.ink==='4a2f27');
+    b.setAttribute('aria-pressed',on)});
 }
 function markPreset(){
-  const [t,b]=colors[current];
-  document.querySelectorAll('.preset').forEach(p=>{const d=DATA.presets[p.dataset.id];p.setAttribute('aria-pressed',d.top===t&&d.bottom===b)});
+  const c=conf[current];
+  document.querySelectorAll('.preset').forEach(p=>{const d=DATA.presets[p.dataset.id];p.setAttribute('aria-pressed',d.start===c.start&&d.span===c.span&&Math.abs(c.sat-PERFECT.sat)<1e-6&&Math.abs(c.val-PERFECT.val)<1e-6)});
 }
-function code(){return 'YYLT1:'+btoa(unescape(encodeURIComponent(JSON.stringify(colors))))}
-function changed(rebuild=true){
-  if(rebuild){buildStop('top');buildStop('bottom')}
-  markPreset(); renderBig(); renderThumb(current);
+function select(k){
+  current=k;autoInk=false;
+  document.querySelectorAll('.item').forEach(b=>b.setAttribute('aria-current',b.dataset.kind===k));
+  buildControls();markPreset();play();
+}
+// Only what differs from the game's defaults goes into the code.
+function diff(){const out={};for(const k of KINDS){const d=defaults(k),c=conf[k],o={};for(const f of FIELDS)if(c[f]!==d[f])o[f]=c[f];if(Object.keys(o).length)out[k]=o}return out}
+function code(){return 'YYLT2:'+btoa(unescape(encodeURIComponent(JSON.stringify(diff()))))}
+function persist(){
   document.getElementById('code').value=code();
-  try{localStorage.setItem('yy-lettering',JSON.stringify(colors))}catch(e){}
-  clearTimeout(saveTimer); saveTimer=setTimeout(save,700);
+  try{localStorage.setItem('yy-lettering-2',JSON.stringify(diff()))}catch(e){}
+  clearTimeout(saveTimer);saveTimer=setTimeout(save,700);
 }
+function changed(){buildControls();markPreset();renderBig();renderThumb(current);persist()}
 async function save(){
   const st=document.getElementById('status');
   if(!db){st.textContent='已記在這台裝置。';return}
-  try{await db.doc('lettering/current').set({colors,updated:Date.now()});st.textContent='已儲存，Claude 可以讀到這份配色。'}
+  try{await db.doc('lettering/current').set({version:2,colors:diff(),updated:Date.now()});st.textContent='已儲存，Claude 可以讀到這份配色。'}
   catch(e){st.textContent='已記在這台裝置（雲端儲存沒有權限）。'}
 }
 function play(){
-  cancelAnimationFrame(anim); const t0=performance.now();
-  const step=now=>{const t=(now-t0)/1000*6;renderBig(t);if(t<1)anim=requestAnimationFrame(step)};
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches) renderBig(); else anim=requestAnimationFrame(step);
+  cancelAnimationFrame(anim);const t0=performance.now();
+  const step=now=>{const t=(now-t0)/1000*4;renderBig(t);if(t<1)anim=requestAnimationFrame(step)};
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)renderBig();else anim=requestAnimationFrame(step);
 }
 document.getElementById('play').addEventListener('click',play);
-document.getElementById('lock').addEventListener('change',()=>{
-  if(document.getElementById('lock').checked){colors[current]=colors[current].map(x=>{const [h]=rgb2hsv(hex2rgb(x));return hsv2hex(h,PERFECT_S,PERFECT_V)});changed()}
-  else{buildStop('top');buildStop('bottom')}
-});
-document.getElementById('swap').addEventListener('click',()=>{colors[current]=[colors[current][1],colors[current][0]];changed()});
-document.getElementById('solid').addEventListener('click',()=>{colors[current]=[colors[current][0],colors[current][0]];changed()});
-document.getElementById('reset-one').addEventListener('click',()=>{colors[current]=[DATA.texts[current].top,DATA.texts[current].bottom];changed()});
-document.getElementById('all').addEventListener('click',()=>{const c=colors[current];for(const k of KINDS)colors[k]=[c[0],c[1]];KINDS.forEach(renderThumb);changed()});
-document.getElementById('reset-all').addEventListener('click',()=>{colors=defaults();KINDS.forEach(renderThumb);changed()});
+document.getElementById('lock').addEventListener('change',()=>{const c=conf[current];if(document.getElementById('lock').checked){c.sat=PERFECT.sat;c.val=PERFECT.val}changed()});
+document.getElementById('flip').addEventListener('click',()=>{const c=conf[current];c.start=((c.start+c.span)%360+360)%360;c.span=-c.span;changed()});
+document.getElementById('reset-one').addEventListener('click',()=>{conf[current]=defaults(current);autoInk=false;changed()});
+document.getElementById('all').addEventListener('click',()=>{const c=conf[current];for(const k of KINDS){conf[k]={...conf[k],start:c.start,span:c.span,sat:c.sat,val:c.val};if(autoInk)setAutoInk(conf[k])}KINDS.forEach(renderThumb);changed()});
+document.getElementById('reset-all').addEventListener('click',()=>{for(const k of KINDS)conf[k]=defaults(k);autoInk=false;KINDS.forEach(renderThumb);changed()});
 document.getElementById('copy').addEventListener('click',async()=>{
-  const st=document.getElementById('status'), ta=document.getElementById('code');
+  const st=document.getElementById('status'),ta=document.getElementById('code');
   try{await navigator.clipboard.writeText(ta.value);st.textContent='已複製。到遊戲設定按「貼上文字配色碼」。'}
   catch(e){ta.focus();ta.select();st.textContent='請長按下方文字框全選並複製。'}
 });
-
 function start(saved){
-  colors=defaults();
-  for(const k of KINDS) if(saved&&saved[k]&&saved[k].length===2) colors[k]=[saved[k][0],saved[k][1]];
-  buildList(); buildPresets(); KINDS.forEach(renderThumb); select(current);
+  for(const k of KINDS){conf[k]=defaults(k);if(saved&&saved[k])for(const f of FIELDS)if(saved[k][f]!==undefined)conf[k][f]=saved[k][f]}
+  buildList();buildPresets();KINDS.forEach(renderThumb);select(current);
   document.getElementById('code').value=code();
 }
-let local=null; try{local=JSON.parse(localStorage.getItem('yy-lettering')||'null')}catch(e){}
+let local=null;try{local=JSON.parse(localStorage.getItem('yy-lettering-2')||'null')}catch(e){}
 start(local);
-document.fonts.load('900 40px "Noto Sans TC"','完美出爐PERFECT').then(()=>{KINDS.forEach(renderThumb);renderBig()});
+document.fonts.load('900 40px "Noto Sans TC"','完美出爐PERFECT吃還想再點好感度送餐中開店囉打烊').then(()=>{KINDS.forEach(renderThumb);renderBig()});
 (async()=>{
   try{
-    db = window.claude ? await window.claude.use('db') : null;
-    if(!db) return;
-    const snap = await db.doc('lettering/current').get();
-    const saved = snap && (snap.data ? snap.data() : snap);
-    if(saved && saved.colors){ start(saved.colors); document.getElementById('status').textContent='已載入上次儲存的配色。'; }
-  }catch(e){ db=null }
+    db=window.claude?await window.claude.use('db'):null;
+    if(!db)return;
+    const snap=await db.doc('lettering/current').get();
+    const saved=snap&&snap.exists?snap.data():null;
+    if(saved&&saved.version===2&&saved.colors){start(saved.colors);document.getElementById('status').textContent='已載入上次儲存的配色。'}
+  }catch(e){db=null}
 })();
 </script>

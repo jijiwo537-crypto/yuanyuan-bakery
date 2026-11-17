@@ -81,17 +81,19 @@ static func palette_for(color: Color) -> String:
 	if h > 0.3 and h <= 0.45: return "mint"
 	return "gold"
 
-## `kind` names the word's colours in data/lettering.json.
-func float_text(pos: Vector2, text: String, color: Color = Color("f8c85e"), size_px: int = 30, kind: String = "") -> PopText:
-	var p = PopText.spawn(self,pos,text,maxi(40,int(size_px*1.25)),kind if kind != "" else palette_for(color),null,0.0,1.5)
+## `kind` names the word in data/lettering.json, which sets its colours.
+func float_text(pos: Vector2, text: String, color: Color = Color("f8c85e"), size_px: int = 30, palette: String = "", kind: String = "") -> PopText:
+	var p = PopText.spawn(self,pos,text,maxi(40,int(size_px*1.25)),palette if not palette.is_empty() else palette_for(color),null,0.0,1.5,"",kind)
 	p.rise = 50.0
 	return p
 
 ## A number that pops in letter by letter, its digits rolling like a slot
 ## machine before locking, with the currency icon bouncing in after it.
-func number_pop(pos: Vector2, amount: int, color: Color, icon: String = "", size_px: int = 40, prefix: String = "+", suffix: String = "", kind: String = "") -> PopText:
+func number_pop(pos: Vector2, amount: int, color: Color, icon: String = "", size_px: int = 40, prefix: String = "+", suffix: String = "") -> PopText:
 	var tex = IconStudio.tex(icon) if icon != "" else null
-	var p = PopText.spawn(self,pos,"%s%d%s" % [prefix,amount,suffix],maxi(46,int(size_px*1.28)),kind if kind != "" else palette_for(color),tex,0.0 if reduced_motion else 0.4,1.6)
+	var identity = "exp" if suffix.contains("EXP") else ("star" if icon.begins_with("star") else ("pink" if icon.begins_with("heart") else ("gold" if icon.begins_with("coin") else palette_for(color))))
+	var kind = {"exp":"exp","star":"star","pink":"heart","gold":"coin"}.get(identity,"")
+	var p = PopText.spawn(self,pos,"%s%d%s" % [prefix,amount,suffix],maxi(46,int(size_px*1.28)),identity,tex,0.0 if reduced_motion else 0.4,1.6,"",kind)
 	p.rise = 60.0
 	return p
 
@@ -126,7 +128,7 @@ func fountain(icon: String, from: Vector2, to: Vector2, count: int, arrive: Call
 ## A finished dish bursts out of its station: halo, rays and a grade badge.
 func dish_pop(texture: Texture2D, pos: Vector2, caption: String, stars: int, color: Color) -> void:
 	dishes.append({"tex":texture,"pos":pos,"t":0.0,"life":1.9,"caption":caption,"stars":stars,"color":color})
-	var cap = PopText.spawn(self,pos+Vector2(0,52),caption,70 if stars >= 3 else 58,["dish_done","dish_good","dish_perfect"][clampi(stars-1,0,2)],null,0.0,1.8)
+	var cap = PopText.spawn(self,pos+Vector2(0,52),caption,70 if stars >= 3 else 58,["mint","orange","gold"][clampi(stars-1,0,2)],null,0.0,1.8,"",["dish_done","dish_good","dish_perfect"][clampi(stars-1,0,2)])
 	cap.stagger = 0.06
 	cap.rise = 10.0
 	rays(pos,Color(1,0.86,0.5),230,1.4)
@@ -145,7 +147,7 @@ func xp_gain(from: Vector2, amount: int, level: int, k_from: float, k_to: float,
 	var target: Vector2 = xp_bar.pos+Vector2(96,24)
 	var n = clampi(amount/2,3,8)
 	var landed = [0]
-	number_pop(from+Vector2(0,-30),amount,XP_BLUE,"",34,"+"," EXP","exp")
+	number_pop(from+Vector2(0,-30),amount,XP_BLUE,"",34,"+"," EXP")
 	for i in range(n):
 		var a = randf()*TAU
 		pickups.append({"icon":"xp","pos":from,"vel":Vector2(cos(a),sin(a))*randf_range(160,330)-Vector2(0,120),"floor":INF,

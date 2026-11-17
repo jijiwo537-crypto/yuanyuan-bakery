@@ -5,7 +5,14 @@ shader_type canvas_item;
 //   r = where the letter sits across the word (0..1), g = flash,
 //   b = 1 for plain white geometry (glints), a = opacity.
 uniform vec4 top_color : source_color = vec4(1.0);
+uniform vec4 mid_color : source_color = vec4(1.0);
 uniform vec4 bottom_color : source_color = vec4(1.0,0.9,0.6,1.0);
+uniform float spectrum = 0.0;
+uniform float hue_start = 0.0;
+uniform float hue_span = 0.82;
+// How vivid and how bright the hue colours are (PERFECT: 0.82 and 1.0).
+uniform float spectrum_sat = 0.82;
+uniform float spectrum_val = 1.0;
 uniform float top_y = 0.0;
 uniform float bottom_y = 40.0;
 uniform float gloss = 0.0;
@@ -21,7 +28,11 @@ void vertex(){
 void fragment(){
     float coverage = texture(TEXTURE,UV).a;
     float k = clamp((local.y-top_y)/max(1.0,bottom_y-top_y),0.0,1.0);
-    vec3 c = mix(top_color.rgb,bottom_color.rgb,smoothstep(0.08,0.95,k));
+    vec3 c = mix(top_color.rgb,mid_color.rgb,smoothstep(0.0,0.54,k));
+    c = mix(c,bottom_color.rgb,smoothstep(0.43,1.0,k));
+    float hue = fract(hue_start + info.r*hue_span + k*0.055);
+    vec3 rainbow = clamp(abs(fract(hue + vec3(0.0,0.667,0.333))*6.0-3.0)-1.0,0.0,1.0);
+    c = mix(c,(rainbow*spectrum_sat+vec3(1.0-spectrum_sat))*spectrum_val,spectrum);
     // Gloss: the upper part catches the light, ending in a soft curved edge.
     c = mix(c, vec3(1.0), gloss*(1.0-smoothstep(0.40,0.50,k)));
     float x = info.r*word_width+local.x+(local.y-top_y)*0.4;

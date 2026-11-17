@@ -3,10 +3,9 @@ extends Control
 ## Reward numbers and announcements ("+128", "+12 EXP", "完美出爐！") and the
 ## baking grades ("PERFECT!").
 ##
-## One look, the game's own: a colour inside a thick cocoa ink line, in the
-## bold face of the HUD, the same ink as the 3D shop. Each kind of word has
-## its own top-to-bottom gradient (Lettering, data/lettering.json); no glow,
-## nothing behind the letters. A word lands big and snaps to size,
+## One look, the game's own: a flat colour inside a thick cocoa ink line, in
+## the bold face of the HUD, the same ink as the 3D shop. No gradient, no
+## glow, nothing behind the letters. A word lands big and snaps to size,
 ## digits roll and lock left to right, then it drifts up and fades.
 ##
 ## Everything is one canvas item drawn in passes (outlines, then faces), so a
@@ -31,12 +30,15 @@ const STYLES = {
 	# The house look: one flat colour inside a thick cocoa ink line, in the same
 	# bold face as the HUD and the same ink as the 3D shop. No gradient, no depth.
 	"ink":{"font":"house","face":"solid","ink":"cocoa","outline":0.11,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"none","drop":0.0,"bounce":0.0,"track":0.0,"tilt":0.0,"plain":true},
+	"candy":{"font":"house","face":"tint","ink":"deep","outline":0.085,"lip":0.055,"halo":0.025,"gloss":0.2,"shadow":"none","drop":0.11,"bounce":0.65,"track":0.012,"tilt":0.025,"plain":false,"spectrum":0.94},
+	"prism":{"font":"house","face":"tint","ink":"deep","outline":0.1,"lip":0.09,"halo":0.055,"gloss":0.34,"shadow":"none","drop":0.15,"bounce":1.0,"track":0.02,"tilt":0.045,"plain":false,"spectrum":0.88},
+	"ceremony":{"font":"house","face":"tint","ink":"cocoa","outline":0.095,"lip":0.07,"halo":0.055,"gloss":0.28,"shadow":"none","drop":0.12,"bounce":0.85,"track":0.024,"tilt":0.02,"plain":false,"spectrum":0.53},
 }
 ## Godot's outline size is roughly three times the width that ends up visible.
 const STROKE = 3.0
 ## Flat fills for the house look, taken from the game's own colour chips.
 const SOLID = {"gold":Color("f8c85e"),"orange":Color("f9a65a"),"exp":Color("9fd3ea"),"pink":Color("f590a0"),"mint":Color("7ccfaf"),"cream":Color("fff7e8"),"night":Color("b9a8f0"),"grey":Color("c9b8a8")}
-static var style = "ink"
+static var style = "candy"
 
 static func set_style(name: String) -> void:
 	style = name if STYLES.has(name) else "ink"
@@ -51,6 +53,17 @@ const PALETTES = {
 	"cream":[Color("ffffff"),Color("ffe7bd"),Color("d3a97d"),Color("4a2f27")],
 	"night":[Color("ece6ff"),Color("a993ff"),Color("6d57d8"),Color("271c57")],
 	"grey":[Color("f4efe9"),Color("c9bcae"),Color("9c8d7f"),Color("4a3e36")],
+	"star":[Color("fff2bd"),Color("f7bc69"),Color("df75ae"),Color("713657")],
+	"busy":[Color("eafcf8"),Color("9adfdf"),Color("75a6d8"),Color("375473")],
+}
+## The lively grade and reward fills sweep through a bounded set of hues.
+## Only a prism grade traverses the whole wheel.
+const HUE_RANGES = {
+	"gold":Vector2(0.055,0.14), "orange":Vector2(0.01,0.17),
+	"exp":Vector2(0.53,0.25), "pink":Vector2(0.87,0.27),
+	"mint":Vector2(0.32,0.29), "cream":Vector2(0.08,0.09),
+	"night":Vector2(0.67,0.16), "grey":Vector2(0.075,0.045),
+	"star":Vector2(0.86,0.30), "busy":Vector2(0.42,0.24),
 }
 const TIERS = [26,32,40,48,58,70,84,104,118]
 
@@ -82,6 +95,12 @@ var font: Font
 var baseline = 0.0
 var icon_x = 0.0
 var word_scale = 1.0
+var last_sweep = INF
+## Which word this is in data/lettering.json ("coin", "grade_perfect" …);
+## its colours there replace the palette's.
+var kind = ""
+var ink_color: Color = Color(0,0,0,0)
+var lip_color: Color = Color(0,0,0,0)
 
 static func stroke(size_px: int, visible: float) -> int:
 	return maxi(3,int(round(size_px*visible*STROKE)))
@@ -92,10 +111,9 @@ static func tier(size_px: int) -> int:
 		if absi(s-size_px) < absi(best-size_px): best = s
 	return best
 
-## `colors` is a word kind from data/lettering.json ("coin", "grade_perfect" …)
-## or, for older callers, a palette name.
-static func spawn(parent: Node, at: Vector2, label: String, size_px: int, colors: String = "gold", icon_tex: Texture2D = null, digits_roll: float = 0.0, duration: float = 1.6, look_name: String = "") -> PopText:
+static func spawn(parent: Node, at: Vector2, label: String, size_px: int, colors: String = "gold", icon_tex: Texture2D = null, digits_roll: float = 0.0, duration: float = 1.6, look_name: String = "", word_kind: String = "") -> PopText:
 	var p = PopText.new()
+	p.kind = word_kind
 	p.look_name = look_name if STYLES.has(look_name) else style
 	p.text = label.replace("！","!").replace("？","?")
 	p.px = tier(size_px)
@@ -153,10 +171,8 @@ func build() -> void:
 			top = Color.WHITE
 			bottom = Color("fff6ea")
 		"solid":
-			# A word kind from data/lettering.json gets its own gradient.
-			var pair = Lettering.colors(palette)
-			top = pair[0] if not pair.is_empty() else SOLID.get(palette,SOLID.gold)
-			bottom = pair[1] if not pair.is_empty() else top
+			top = SOLID.get(palette,SOLID.gold)
+			bottom = top
 		"flat":
 			top = cols[0].lerp(cols[1],0.3)
 			bottom = top
@@ -164,7 +180,25 @@ func build() -> void:
 			top = cols[3].lerp(cols[2],0.12)
 			bottom = cols[3]
 	face_material.set_shader_parameter("top_color",top)
+	face_material.set_shader_parameter("mid_color",cols[1])
 	face_material.set_shader_parameter("bottom_color",bottom)
+	face_material.set_shader_parameter("spectrum",float(look.get("spectrum",0.0)))
+	var hue: Vector2 = Vector2(0.055,0.82) if look_name == "prism" else HUE_RANGES.get(palette,Vector2(0.10,0.075))
+	var lk = Lettering.look(kind)
+	if not lk.is_empty():
+		hue = Vector2(lk.start,lk.span)
+		face_material.set_shader_parameter("spectrum_sat",lk.sat)
+		face_material.set_shader_parameter("spectrum_val",lk.val)
+		ink_color = lk.ink
+		lip_color = lk.lip
+		if lk.custom:
+			# A recoloured word also takes its soft undertone from its own hues.
+			var mid_hue = fposmod(lk.start+lk.span*0.5,1.0)
+			face_material.set_shader_parameter("top_color",Color.from_hsv(mid_hue,0.35*lk.sat/0.82,lk.val))
+			face_material.set_shader_parameter("mid_color",Color.from_hsv(mid_hue,lk.sat,lk.val))
+			face_material.set_shader_parameter("bottom_color",Color.from_hsv(mid_hue,lk.sat,lk.val))
+	face_material.set_shader_parameter("hue_start",hue.x)
+	face_material.set_shader_parameter("hue_span",hue.y)
 	face_material.set_shader_parameter("top_y",baseline-px*0.72)
 	face_material.set_shader_parameter("bottom_y",baseline+px*0.04)
 	face_material.set_shader_parameter("gloss",look.gloss)
@@ -177,6 +211,7 @@ func build() -> void:
 	add_child(face_layer)
 
 func ink() -> Color:
+	if ink_color.a > 0.0: return ink_color
 	match look.ink:
 		"cocoa": return UIKit.COCOA
 		"cream": return Color("fff8ea")
@@ -188,7 +223,10 @@ func _process(delta: float) -> void:
 	var land_all = n*stagger+0.22
 	var sweep_t = clampf((t-land_all)/0.5,0,1)
 	var plain: bool = look.get("plain",false)
-	face_material.set_shader_parameter("sweep",lerpf(-px,width+px,sweep_t) if t > land_all and sweep_t < 1.0 and not plain else -100000.0)
+	var current_sweep = lerpf(-px,width+px,sweep_t) if t > land_all and sweep_t < 1.0 and not plain else -100000.0
+	if absf(current_sweep-last_sweep) > 0.01:
+		face_material.set_shader_parameter("sweep",current_sweep)
+		last_sweep = current_sweep
 	for i in range(n):
 		var g = glyphs[i]
 		var k = clampf((t-i*(0.0 if plain else stagger))/(0.1 if plain else 0.26),0,1)
@@ -244,7 +282,7 @@ func _draw() -> void:
 	var lip = Vector2(0,px*look.lip)
 	var halo = stroke(px,look.halo) if look.halo > 0.0 else 0
 	var dark = ink()
-	var deep: Color = cols[3]
+	var deep: Color = ink_color if ink_color.a > 0.0 else cols[3]
 	match look.shadow:
 		"contact":
 			for g in glyphs:
@@ -265,16 +303,13 @@ func _draw() -> void:
 	if look.drop > 0.0:
 		for g in glyphs:
 			if g.a <= 0.0 or g.char == " ": continue
-			# Stacked copies make one solid block shadow down and to the right.
-			for step in range(1,5):
-				put(g,Vector2(px*look.drop,px*look.drop*1.1)*step/4.0)
-				draw_string(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,Color(deep,g.a))
+			put(g,Vector2(px*look.drop,px*look.drop*1.1))
+			draw_string_outline(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ol,Color(deep,g.a))
 	if halo > 0:
 		for g in glyphs:
 			if g.a <= 0.0 or g.char == " ": continue
-			for o in [Vector2.ZERO,lip]:
-				put(g,o)
-				draw_string_outline(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ol+halo,Color(1,1,1,g.a))
+			put(g)
+			draw_string_outline(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ol+halo,Color(1,1,1,g.a))
 	for g in glyphs:
 		if g.a <= 0.0 or g.char == " " or look.outline <= 0.0: continue
 		for o in ([lip,Vector2.ZERO] if look.lip > 0.0 else [Vector2.ZERO]):
@@ -282,6 +317,7 @@ func _draw() -> void:
 			draw_string_outline(font,Vector2(-g.w*0.5,baseline),g.show,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ol,Color(dark,g.a))
 	if look.lip > 0.0:
 		var side: Color = cols[2] if look.ink != "cocoa" else cols[2].lerp(UIKit.COCOA,0.25)
+		if lip_color.a > 0.0: side = lip_color
 		for g in glyphs:
 			if g.a <= 0.0 or g.char == " ": continue
 			put(g,lip)

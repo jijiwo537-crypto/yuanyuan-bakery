@@ -143,13 +143,15 @@ func shot_still() -> void:
 	await capture("still")
 	print("render ",game.viewport.size," scale ",game.render_scale," window ",DisplayServer.window_get_size())
 
-## Every reward word in its own colours (data/lettering.json).
+## Every reward word in its own colours (data/lettering.json), as the game
+## draws them; compared against the lettering studio's preview.
 func shot_words() -> void:
 	var fx = game.fx
 	var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/lettering.json"))
 	var i = 0
 	for k in d.texts:
-		var w = PopText.spawn(fx,Vector2(230+(i%4)*380,150+(i/4)*150),d.texts[k].sample,58,k,null,0.0,4.0)
+		var t = d.texts[k]
+		var w = PopText.spawn(fx,Vector2(230+(i%4)*380,150+(i/4)*150),t.sample,58,"gold",null,0.0,4.0,t.style,k)
 		w.rise = 0.0
 		i += 1
 	await wait(40)

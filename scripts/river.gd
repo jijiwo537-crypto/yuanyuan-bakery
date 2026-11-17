@@ -30,6 +30,7 @@ func build(w: BakeryWorld) -> void:
 	build_banks()
 	build_lilies()
 	build_bridge()
+	world.batch_static_meshes(self)
 	for i in range(10): floaters.append(make_floater(randf()))
 
 func frame_at(offset: float) -> Array:

@@ -109,3 +109,10 @@ SHOTS=styles,mini,xp,kitchen godot --path . --fixed-fps 60 --script res://tests/
 在開發簽署版的 App 資料容器 `Documents/measure_next_launch` 放入空檔，再啟動遊戲，會進入獨立測試存檔。遊戲先預熱六秒、安排兩次出餐，連續取樣約 36 秒。切到背景會重新開始計時。結果寫在同一容器的 `Documents/frame_sample.json`，記錄平均幀率、幀時間百分位、解析度與實際出餐數。測量結束後回到玩家存檔。
 
 飯糰與萊得的側面可以在[客人造型室](https://yuanyuan-guest-sculpt.abai.chatgpt.site)使用推移、膨脹、縮小與平滑筆刷修改，下載 GLTF 後用 tools/import_model.gd 匯入。
+
+## 文字配色
+
+獎勵字（+金幣、+EXP、完美出爐、PERFECT…）每一種的顏色寫在 `data/lettering.json`：`start` 是第一個字的色相、`span` 是到最後一個字轉了幾度，`sat`／`val` 是鮮豔度與亮度（PERFECT 為 0.82／1.0），`ink`／`lip` 是描邊與字的側面。
+[圓圓文字配色室](https://claude.ai/artifact/BqL4qEFnDeLs5aCHNNt8Ug)（原始檔 `studio/lettering.html`）可以逐字調整並預覽，按「複製配色碼」後在遊戲設定按「貼上文字配色碼」即可套用（存在 `user://lettering.json`）；「還原文字配色」回到預設。
+
+飯糰的身體由 `tools/round_riceball.gd` 改得更圓、頭頂更圓潤；它直接修改 `assets/models/guest_riceball.glb`，重跑 `tools/build_named_guests.py` 之後要再執行一次。

@@ -1,210 +1,421 @@
 {
  "format": "yuanyuan-lettering",
- "version": 1,
- "note": "Reward lettering colours. Edit with the lettering studio (link in README), or paste its code in the game's settings.",
- "perfect_hsv": [
-  41.2,
-  0.621,
-  0.973
- ],
- "ink": "4a2f27",
+ "version": 2,
+ "note": "Colours of every reward word. start/span: the hue (degrees) of the first letter and how far it turns by the last; sat/val: how vivid and bright (PERFECT is 0.82/1.0); ink/lip: outline and letter-side colours. Edit in studio/lettering.html. tint: the soft undertone under the hues (used until start/span/sat/val are changed). icon: the word is shown with that icon after it.",
+ "styles": {
+  "candy": {
+   "spectrum": 0.94,
+   "gloss": 0.2,
+   "outline": 0.085,
+   "lip": 0.055,
+   "halo": 0.025,
+   "drop": 0.11,
+   "track": 0.012
+  },
+  "prism": {
+   "spectrum": 0.88,
+   "gloss": 0.34,
+   "outline": 0.1,
+   "lip": 0.09,
+   "halo": 0.055,
+   "drop": 0.15,
+   "track": 0.02
+  },
+  "ceremony": {
+   "spectrum": 0.53,
+   "gloss": 0.28,
+   "outline": 0.095,
+   "lip": 0.07,
+   "halo": 0.055,
+   "drop": 0.12,
+   "track": 0.024
+  }
+ },
  "presets": {
   "perfect": {
-   "name": "PERFECT 金",
-   "top": "f8c85e",
-   "bottom": "f8c85e"
+   "name": "PERFECT 彩虹",
+   "start": 19.8,
+   "span": 295.2
   },
   "honey": {
    "name": "蜂蜜金",
-   "top": "f8de5e",
-   "bottom": "f8b55e"
+   "start": 20,
+   "span": 50
   },
   "lemon": {
    "name": "檸檬",
-   "top": "f8f35e",
-   "bottom": "f8cf5e"
+   "start": 40,
+   "span": 40
   },
   "caramel": {
-   "name": "焦糖橘",
-   "top": "f8b55e",
-   "bottom": "f8915e"
+   "name": "焦糖",
+   "start": 4,
+   "span": 50
   },
   "peach": {
    "name": "蜜桃",
-   "top": "f8975e",
-   "bottom": "f86d5e"
+   "start": 350,
+   "span": 45
   },
   "strawberry": {
    "name": "草莓",
-   "top": "f85e73",
-   "bottom": "f85e9c"
+   "start": 313,
+   "span": 97
   },
   "sakura": {
    "name": "櫻花",
-   "top": "f85e97",
-   "bottom": "f85eca"
+   "start": 300,
+   "span": 70
   },
   "berry": {
-   "name": "莓果紫",
-   "top": "f85ecf",
-   "bottom": "e45ef8"
+   "name": "莓果",
+   "start": 270,
+   "span": 80
   },
   "grape": {
    "name": "葡萄",
-   "top": "b55ef8",
-   "bottom": "875ef8"
+   "start": 241,
+   "span": 58
   },
   "soda": {
-   "name": "汽水藍",
-   "top": "5ecaf8",
-   "bottom": "5ea1f8"
+   "name": "汽水",
+   "start": 191,
+   "span": 90
   },
-  "sky": {
-   "name": "晴空",
-   "top": "5ee9f8",
-   "bottom": "5ec5f8"
+  "ocean": {
+   "name": "海洋",
+   "start": 170,
+   "span": 70
   },
   "mint": {
    "name": "薄荷",
-   "top": "5ef8ab",
-   "bottom": "5ef8d4"
+   "start": 115,
+   "span": 104
   },
   "matcha": {
    "name": "抹茶",
-   "top": "9cf85e",
-   "bottom": "caf85e"
+   "start": 70,
+   "span": 70
   },
   "sunset": {
    "name": "夕陽",
-   "top": "f8cf5e",
-   "bottom": "f85e6d"
+   "start": 330,
+   "span": 80
   },
   "aurora": {
    "name": "極光",
-   "top": "5ef8de",
-   "bottom": "975ef8"
+   "start": 150,
+   "span": 150
+  },
+  "candy": {
+   "name": "糖果",
+   "start": 300,
+   "span": 180
   }
  },
  "texts": {
   "coin": {
-   "label": "金幣獲得",
+   "label": "金幣",
    "sample": "+128",
-   "top": "f8de5e",
-   "bottom": "f8b55e"
+   "style": "candy",
+   "start": 19.8,
+   "span": 50.4,
+   "ink": "6b3a10",
+   "lip": "d9790b",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "fff0a6",
+    "ffb52e"
+   ],
+   "icon": "coin"
   },
   "star": {
-   "label": "甜星獲得",
+   "label": "甜星",
    "sample": "+3",
-   "top": "f85e73",
-   "bottom": "f85e9c"
-  },
-  "exp": {
-   "label": "經驗值",
-   "sample": "+12 EXP",
-   "top": "5ecaf8",
-   "bottom": "5ea1f8"
+   "style": "candy",
+   "start": 309.6,
+   "span": 108.0,
+   "ink": "713657",
+   "lip": "df75ae",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "fff2bd",
+    "f7bc69"
+   ],
+   "icon": "star"
   },
   "heart": {
    "label": "愛心",
    "sample": "+2",
-   "top": "f85e73",
-   "bottom": "f85e9c"
+   "style": "candy",
+   "start": 313.2,
+   "span": 97.2,
+   "ink": "7a2145",
+   "lip": "d6417a",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "ffd0df",
+    "ff729f"
+   ],
+   "icon": "heart"
   },
-  "love": {
-   "label": "好感度提升",
-   "sample": "好感度 Lv.3",
-   "top": "f85e97",
-   "bottom": "f85eca"
+  "exp": {
+   "label": "經驗值",
+   "sample": "+12 EXP",
+   "style": "candy",
+   "start": 190.8,
+   "span": 90.0,
+   "ink": "143f75",
+   "lip": "2a86d9",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "c9f1ff",
+    "58bdff"
+   ]
   },
   "next": {
    "label": "下一份",
    "sample": "下一份！",
-   "top": "f8de5e",
-   "bottom": "f8b55e"
+   "style": "candy",
+   "start": 19.8,
+   "span": 50.4,
+   "ink": "6b3a10",
+   "lip": "d9790b",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "fff0a6",
+    "ffb52e"
+   ]
   },
   "serving": {
    "label": "小圓圓送餐中",
    "sample": "小圓圓送餐中",
-   "top": "f85e97",
-   "bottom": "f85eca"
+   "style": "candy",
+   "start": 151.2,
+   "span": 86.4,
+   "ink": "375473",
+   "lip": "75a6d8",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "eafcf8",
+    "9adfdf"
+   ]
+  },
+  "love": {
+   "label": "好感度提升",
+   "sample": "好感度 Lv.3",
+   "style": "candy",
+   "start": 313.2,
+   "span": 97.2,
+   "ink": "7a2145",
+   "lip": "d6417a",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "ffd0df",
+    "ff729f"
+   ]
   },
   "reorder": {
    "label": "再點一份",
    "sample": "吃完還想再點！",
-   "top": "f85e97",
-   "bottom": "f85eca"
-  },
-  "dish_perfect": {
-   "label": "完美出爐",
-   "sample": "完美出爐！",
-   "top": "f8de5e",
-   "bottom": "f8b55e"
-  },
-  "dish_good": {
-   "label": "好吃",
-   "sample": "好吃！",
-   "top": "f8b55e",
-   "bottom": "f8915e"
-  },
-  "dish_done": {
-   "label": "完成",
-   "sample": "完成！",
-   "top": "5ef8ab",
-   "bottom": "5ef8d4"
+   "style": "candy",
+   "start": 313.2,
+   "span": 97.2,
+   "ink": "7a2145",
+   "lip": "d6417a",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "ffd0df",
+    "ff729f"
+   ]
   },
   "upgrade": {
    "label": "升級",
    "sample": "UPGRADE!",
-   "top": "f8de5e",
-   "bottom": "f8b55e"
+   "style": "candy",
+   "start": 19.8,
+   "span": 50.4,
+   "ink": "6b3a10",
+   "lip": "d9790b",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "fff0a6",
+    "ffb52e"
+   ]
   },
   "level": {
    "label": "升等",
    "sample": "LEVEL UP!",
-   "top": "f8de5e",
-   "bottom": "f8b55e"
+   "style": "candy",
+   "start": 19.8,
+   "span": 50.4,
+   "ink": "6b3a10",
+   "lip": "d9790b",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "fff0a6",
+    "ffb52e"
+   ]
+  },
+  "dish_perfect": {
+   "label": "完美出爐",
+   "sample": "完美出爐！",
+   "style": "candy",
+   "start": 19.8,
+   "span": 50.4,
+   "ink": "6b3a10",
+   "lip": "d9790b",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "fff0a6",
+    "ffb52e"
+   ]
+  },
+  "dish_good": {
+   "label": "好吃",
+   "sample": "好吃！",
+   "style": "candy",
+   "start": 3.6,
+   "span": 61.2,
+   "ink": "6e2e0c",
+   "lip": "d15a14",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "ffd9a0",
+    "ff8f3a"
+   ]
+  },
+  "dish_done": {
+   "label": "完成",
+   "sample": "完成！",
+   "style": "candy",
+   "start": 115.2,
+   "span": 104.4,
+   "ink": "12533e",
+   "lip": "27a878",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "d2fbe6",
+    "58dba6"
+   ]
   },
   "grade_perfect": {
    "label": "評分 PERFECT",
    "sample": "PERFECT!",
-   "top": "f8c85e",
-   "bottom": "f8c85e"
+   "style": "prism",
+   "start": 19.8,
+   "span": 295.2,
+   "ink": "6b3a10",
+   "lip": "d9790b",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "fff0a6",
+    "ffb52e"
+   ]
   },
   "grade_great": {
    "label": "評分 GREAT",
    "sample": "GREAT",
-   "top": "f85e73",
-   "bottom": "f85e9c"
+   "style": "candy",
+   "start": 313.2,
+   "span": 97.2,
+   "ink": "7a2145",
+   "lip": "d6417a",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "ffd0df",
+    "ff729f"
+   ]
   },
   "grade_good": {
    "label": "評分 GOOD",
    "sample": "GOOD",
-   "top": "5ef8ab",
-   "bottom": "5ef8d4"
+   "style": "candy",
+   "start": 115.2,
+   "span": 104.4,
+   "ink": "12533e",
+   "lip": "27a878",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "d2fbe6",
+    "58dba6"
+   ]
   },
   "grade_ok": {
    "label": "評分 OK",
    "sample": "OK",
-   "top": "5ecaf8",
-   "bottom": "5ea1f8"
+   "style": "candy",
+   "start": 190.8,
+   "span": 90.0,
+   "ink": "143f75",
+   "lip": "2a86d9",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "c9f1ff",
+    "58bdff"
+   ]
   },
   "grade_miss": {
    "label": "評分 MISS",
    "sample": "MISS",
-   "top": "d2c6ba",
-   "bottom": "b3a497"
+   "style": "candy",
+   "start": 27.0,
+   "span": 16.2,
+   "ink": "4a3e36",
+   "lip": "9c8d7f",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "f4efe9",
+    "c9bcae"
+   ]
   },
   "open": {
    "label": "開店",
    "sample": "開店囉！",
-   "top": "f85e73",
-   "bottom": "f85e9c"
+   "style": "ceremony",
+   "start": 313.2,
+   "span": 97.2,
+   "ink": "4a2f27",
+   "lip": "d6417a",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "ffd0df",
+    "ff729f"
+   ]
   },
   "close": {
    "label": "打烊",
    "sample": "打烊囉",
-   "top": "b55ef8",
-   "bottom": "875ef8"
+   "style": "ceremony",
+   "start": 241.2,
+   "span": 57.6,
+   "ink": "4a2f27",
+   "lip": "6d57d8",
+   "sat": 0.82,
+   "val": 1.0,
+   "tint": [
+    "ece6ff",
+    "a993ff"
+   ]
   }
  }
 }

@@ -10,6 +10,7 @@ var verdict = ""
 var verdict_t = 0.0
 var verdict_perfect = false
 var t = 0.0
+var word: PopText
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -22,6 +23,9 @@ func _gui_input(event: InputEvent) -> void:
 		verdict_perfect = perfect
 		verdict = "PERFECT!" if perfect else "GOOD"
 		verdict_t = 1.0
+		if is_instance_valid(word): word.queue_free()
+		word = PopText.spawn(self,Vector2(size.x*0.5,size.y*0.25),verdict,84 if perfect else 54,"gold" if perfect else "mint",null,0.0,0.85,"prism" if perfect else "candy","grade_perfect" if perfect else "grade_good")
+		word.rise = 22.0
 		if perfect: hits += 1
 		UIKit.punch(self,0.06 if perfect else 0.03,0.3)
 		mixed.emit(perfect)
@@ -74,14 +78,3 @@ func _draw() -> void:
 	for i in range(mini(hits,5)):
 		var hp = Vector2(size.x-30-i*18,26)
 		UIKit.inked_polygon(self,UIKit.star_points(hp,8,3.6),Color("f8c85e"),2.0)
-	if verdict_t > 0:
-		var k = clampf(1.0-verdict_t,0,1)
-		var scale_k = 1.0+0.6*(1.0-minf(1.0,k*5.0))
-		var col = Color("f8c85e") if verdict_perfect else Color("bfe6d3")
-		var fs = 30 if verdict_perfect else 22
-		col.a = minf(1.0,verdict_t*2.0)
-		var size_v = f.get_string_size(verdict,HORIZONTAL_ALIGNMENT_LEFT,-1,fs)
-		draw_set_transform(c+Vector2(0,-radius-18-k*16),-0.06,Vector2.ONE*scale_k)
-		draw_string_outline(f,Vector2(-size_v.x*0.5,fs*0.35),verdict,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,8,Color(UIKit.COCOA,col.a))
-		draw_string(f,Vector2(-size_v.x*0.5,fs*0.35),verdict,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,col)
-		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)

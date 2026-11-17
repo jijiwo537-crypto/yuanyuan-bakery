@@ -1,15 +1,20 @@
 class_name Lettering
 extends RefCounted
-## Colours of every reward word: a gradient from `top` to `bottom` inside the
-## cocoa ink outline. Defaults live in data/lettering.json; the lettering
-## studio (a web page) edits them and hands back a code that the settings
+## Colours of every reward word. Each letter takes a hue along a range across
+## the word (`start` for the first letter, turning by `span` degrees by the
+## last), at a set vividness (`sat`) and brightness (`val`); `ink` is the
+## outline and drop shadow, `lip` the visible side under the letters.
+## Defaults live in data/lettering.json; the lettering studio
+## (studio/lettering.html) edits them and hands back a code that the settings
 ## sheet pastes into user://lettering.json, which overrides the defaults.
 ##
-## Code format: "YYLT1:" followed by base64 of {"kind":["top","bottom"], …}.
+## Code format: "YYLT2:" + base64 of {"kind":{"start":…,"span":…,"sat":…,
+## "val":…,"ink":"rrggbb","lip":"rrggbb"}, …}; any field may be left out.
 
 const DEFAULTS = "res://data/lettering.json"
 const OVERRIDE = "user://lettering.json"
-const PREFIX = "YYLT1:"
+const PREFIX = "YYLT2:"
+const FIELDS = ["start","span","sat","val","ink","lip"]
 static var _data: Dictionary = {}
 static var _custom: Dictionary = {}
 
@@ -20,27 +25,33 @@ static func load_all() -> void:
 		var saved = JSON.parse_string(FileAccess.get_file_as_string(OVERRIDE))
 		if saved is Dictionary: _custom = clean(saved)
 
-## [top, bottom] for a kind of word; empty when the kind is unknown.
-static func colors(kind: String) -> Array:
+## The colours of one kind of word, or an empty dictionary if unknown:
+## {start, span (turns, 0..1 per full circle), sat, val, ink: Color, lip: Color}.
+static func look(kind: String) -> Dictionary:
 	if _data.is_empty(): load_all()
 	var texts: Dictionary = _data.get("texts",{})
-	if not texts.has(kind): return []
-	var pair = _custom.get(kind,[texts[kind].top,texts[kind].bottom])
-	return [Color(pair[0]),Color(pair[1])]
+	if kind.is_empty() or not texts.has(kind): return {}
+	var d: Dictionary = texts[kind].duplicate()
+	d.merge(_custom.get(kind,{}),true)
+	var own: Dictionary = _custom.get(kind,{})
+	return {"custom":own.has("start") or own.has("span") or own.has("sat") or own.has("val"),"start":float(d.start)/360.0,"span":float(d.span)/360.0,"sat":float(d.sat),"val":float(d.val),"ink":Color(str(d.ink)),"lip":Color(str(d.lip))}
 
-static func kinds() -> Array:
-	if _data.is_empty(): load_all()
-	return _data.get("texts",{}).keys()
-
-## Keeps only known kinds with two valid colours.
+## Keeps only known kinds and well-formed fields.
 static func clean(raw: Dictionary) -> Dictionary:
+	if _data.is_empty(): _data = JSON.parse_string(FileAccess.get_file_as_string(DEFAULTS))
 	var out = {}
 	var texts: Dictionary = _data.get("texts",{})
 	for k in raw:
-		var v = raw[k]
-		if not texts.has(k) or not v is Array or v.size() < 2: continue
-		if not Color.html_is_valid(str(v[0])) or not Color.html_is_valid(str(v[1])): continue
-		out[k] = [str(v[0]).trim_prefix("#"),str(v[1]).trim_prefix("#")]
+		if not texts.has(k) or not raw[k] is Dictionary: continue
+		var v: Dictionary = raw[k]
+		var keep = {}
+		for f in FIELDS:
+			if not v.has(f): continue
+			if f in ["ink","lip"]:
+				if Color.html_is_valid(str(v[f])): keep[f] = str(v[f]).trim_prefix("#")
+			elif typeof(v[f]) in [TYPE_FLOAT,TYPE_INT]:
+				keep[f] = clampf(float(v[f]),-720.0,720.0) if f in ["start","span"] else clampf(float(v[f]),0.0,1.0)
+		if not keep.is_empty(): out[k] = keep
 	return out
 
 ## Reads a code from the studio. Returns how many words it recoloured, or -1.
