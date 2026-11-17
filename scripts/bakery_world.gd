@@ -597,7 +597,7 @@ func _ready() -> void:
 	sun.directional_shadow_split_1 = 0.68
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 24
+	sun.directional_shadow_max_distance = 33
 	sun.shadow_bias = 0.06
 	add_child(sun)
 	var fill = DirectionalLight3D.new()

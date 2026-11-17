@@ -246,14 +246,25 @@ class OpenSign extends Control:
 ## skew; higher streaks add chromatic split, speed lines, flames, and from ten
 ## on the whole thing becomes a living rainbow.
 class ComboBanner extends Control:
+	## Combo counter at the top of the screen: a medallion whose rim is the
+	## time left to keep the streak, the number in the reward lettering, and a
+	## small plaque with the streak's title. A new hit punches the medallion,
+	## sends one ring out and a few sparks; the colour climbs with the streak.
 	var combo = 0
 	var remaining = 0.0
 	var window = 22.0
 	var shown = 0.0
 	var t = 0.0
 	var pop = 0.0
-	var flames: Array = []
+	var ring = 1.0
+	var sparks: Array = []
+	var number: PopText
+	var number_value = -1
 	const TITLES = [[2,"NICE"],[4,"GREAT"],[7,"EXCELLENT"],[10,"AMAZING"],[15,"LEGENDARY"],[20,"GODLIKE"]]
+	## Rim and title colour by streak: honey, strawberry, lilac, then a slow
+	## sweep through the hues at PERFECT's vividness from ten hits on.
+	const TIER_COLORS = [Color("f8c85e"),Color("f8c85e"),Color("f590a0"),Color("b39dfa")]
+	const TIER_PALETTES = ["gold","gold","pink","night"]
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func set_combo(v: int, left: float, total: float = 22.0) -> void:
@@ -263,95 +274,89 @@ class ComboBanner extends Control:
 	func hit(v: int) -> void:
 		combo = v
 		pop = 1.0
+		ring = 0.0
+		var c = medal_center()
+		for i in range(7):
+			var a = TAU*i/7.0+randf_range(-0.2,0.2)
+			sparks.append({"p":c,"v":Vector2(cos(a),sin(a))*randf_range(160,240),"life":0.45,"s":randf_range(7,11)})
 	func title() -> String:
 		var out = ""
 		for tt in TITLES:
 			if combo >= tt[0]: out = tt[1]
 		return out
+	func tier() -> int:
+		return 0 if combo < 4 else (2 if combo < 7 else (3 if combo < 10 else 4))
+	func color() -> Color:
+		if tier() < 4: return TIER_COLORS[tier()]
+		return Color.from_hsv(fposmod(0.1+t*0.12,1.0),0.62,0.97)
+	func medal_center() -> Vector2:
+		return Vector2(size.x*0.5-92,size.y*0.46)
 	func _process(delta: float) -> void:
 		t += delta
-		shown = move_toward(shown,1.0 if combo >= 2 else 0.0,delta*4.0)
-		pop = maxf(0,pop-delta*2.6)
-		if combo >= 6 and flames.size() < 36 and randf() < delta*mini(45,10+combo*2):
-			flames.append({"p":Vector2(randf_range(-150,150),randf_range(10,30)),"life":0.7,"s":randf_range(8,16)})
-		for f in flames:
-			f.life -= delta
-			f.p.y -= delta*90
-			f.p.x += sin(t*9+f.s)*delta*20
-		flames = flames.filter(func(f): return f.life > 0)
-		queue_redraw()
-	func rainbow(i: int) -> Color:
-		return Color.from_hsv(fposmod(t*(0.6+minf(combo,30)*0.025)+i*0.13,1.0),0.48,0.96).lerp(Color("fff2d7"),0.18)
+		shown = move_toward(shown,1.0 if combo >= 2 else 0.0,delta*5.0)
+		pop = maxf(0,pop-delta*3.2)
+		ring = minf(1.0,ring+delta*2.4)
+		for sp in sparks:
+			sp.life -= delta
+			sp.p += sp.v*delta
+			sp.v *= 1.0-delta*5.0
+		sparks = sparks.filter(func(sp): return sp.life > 0)
+		# The number is reward lettering; a new value lands as a new word.
+		var want = combo if combo >= 2 else -1
+		if want != number_value:
+			number_value = want
+			if is_instance_valid(number): number.queue_free()
+			if want >= 2:
+				number = PopText.spawn(self,medal_center(),str(want),58 if want < 10 else (48 if want < 100 else 40),TIER_PALETTES[tier()] if tier() < 4 else "gold",null,0.0,1.0,"candy" if tier() < 4 else "prism")
+				number.mode = "hold"
+				number.rise = 0.0
+				number.wave = 0.0
+		if is_instance_valid(number):
+			number.visible = shown > 0.02
+			number.modulate.a = shown
+			number.scale = Vector2.ONE*(shown*(1.0+0.22*pop*pop))
+			number.position = medal_center()+Vector2(0,2)
+		if shown > 0.0 or not sparks.is_empty(): queue_redraw()
 	func _draw() -> void:
-		if shown <= 0.01: return
-		var c = Vector2(size.x*0.5,size.y*0.42)
-		var tier = clampi(combo/4,0,4)
-		var punch = pop*pop
-		var s = shown*(1.0+(0.5+0.12*tier)*punch)
-		var skew = -0.12*punch
-		var shake = Vector2(sin(t*70)*punch*(2+tier*2),cos(t*63)*punch*(2+tier*2))
-		var f = UIKit.bold()
-		if combo >= 7:
-			var pulse = 0.12+0.08*sin(t*(3.0+tier))
-			draw_circle(c,72+tier*14,Color(rainbow(0),pulse*shown))
-			for i in range(8+tier*3):
-				var angle = TAU*i/(8+tier*3)+t*(0.3+tier*0.12)
-				var radius = 85+tier*15+sin(t*5+i)*8
-				var point = c+Vector2(cos(angle),sin(angle)*0.5)*radius
-				draw_colored_polygon(UIKit.star_points(point,3+tier,1.5,4),Color(rainbow(i),shown*0.8))
-		# Speed lines radiate on big hits.
-		if tier >= 1 and punch > 0.05:
-			for i in range(14+tier*4):
-				var a = TAU*i/(14+tier*4)+t
-				var r0 = 70+40*(1.0-punch)
-				var r1 = r0+40+tier*20
-				draw_line(c+Vector2(cos(a),sin(a)*0.5)*r0,c+Vector2(cos(a),sin(a)*0.5)*r1,Color(1,1,1,punch*0.7),3,true)
-		for fl in flames:
-			var k = fl.life/0.7
-			var col = Color(1,0.55+0.4*k,0.2,k*0.8) if combo < 10 else Color.from_hsv(fposmod(fl.s*0.1+t,1.0),0.48,0.96,k*0.8)
-			draw_colored_polygon(UIKit.heart_points(c+fl.p,fl.s*2*k),col)
-		draw_set_transform(c+shake,sin(t*2.0)*0.03,Vector2(s,s))
-		var num = str(combo)
-		var nfs = 54+tier*8
-		var nw = f.get_string_size(num,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs).x
-		var x = -nw*0.5-20
-		var heat = clampf((combo-1)/9.0,0,1)
-		var fill = Color("ffe08a").lerp(Color("ff7a9a"),heat)
-		# Chromatic split behind the digits from tier 2.
-		if tier >= 2:
-			draw_string(f,Vector2(x-5,18),num,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs,Color(0.3,0.9,1.0,0.7))
-			draw_string(f,Vector2(x+5,22),num,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs,Color(1.0,0.3,0.6,0.7))
-		var cx = x
-		for i in range(num.length()):
-			var ch = num[i]
-			var cw = f.get_string_size(ch,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs).x
-			var wave = sin(t*8.0+i*1.3)*(4.0 if combo >= 10 else 0.0)
-			var col = rainbow(i) if combo >= 10 else fill
-			var pos = Vector2(cx+skew*30,20+wave)
-			draw_string_outline(f,pos,ch,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs,14,UIKit.COCOA)
-			draw_string(f,pos,ch,HORIZONTAL_ALIGNMENT_LEFT,-1,nfs,col)
-			cx += cw
-		var hits = "HITS"
-		draw_string_outline(f,Vector2(cx+6,18),hits,HORIZONTAL_ALIGNMENT_LEFT,-1,22,8,UIKit.COCOA)
-		draw_string(f,Vector2(cx+6,18),hits,HORIZONTAL_ALIGNMENT_LEFT,-1,22,UIKit.WHITE)
-		var ttl = title()
-		if not ttl.is_empty():
-			var tfs = 22+tier*3
-			var tw = f.get_string_size(ttl,HORIZONTAL_ALIGNMENT_LEFT,-1,tfs).x
-			var tx = -tw*0.5
-			for i in range(ttl.length()):
-				var ch = ttl[i]
-				var col = rainbow(i) if combo >= 10 else Color("fff4d0")
-				var p = Vector2(tx,-nfs*0.62+sin(t*10+i)*(3.0 if combo >= 7 else 0.0))
-				draw_string_outline(f,p,ch,HORIZONTAL_ALIGNMENT_LEFT,-1,tfs,8,UIKit.COCOA)
-				draw_string(f,p,ch,HORIZONTAL_ALIGNMENT_LEFT,-1,tfs,col)
-				tx += f.get_string_size(ch,HORIZONTAL_ALIGNMENT_LEFT,-1,tfs).x
-		var bar = Rect2(Vector2(-110,34),Vector2(220,9))
-		draw_style_box(UIKit.box(UIKit.COCOA,6),bar.grow(2.5))
-		draw_style_box(UIKit.box(Color("eadcc3"),4.5),bar)
+		if shown <= 0.01 and sparks.is_empty(): return
+		var c = medal_center()
+		var col = color()
+		var e = ShopCeremony.out_back(shown,1.6)
+		var punch = 1.0+0.18*pop*pop
+		var r = 44.0
+		# Plaque behind the medallion: COMBO and the streak's title.
+		var plaque = Rect2(c+Vector2(16,-27),Vector2(186*e,54))
+		if plaque.size.x > 30.0:
+			UIKit.hud_pill(self,plaque)
+			var f = UIKit.bold()
+			var x = c.x+r+12
+			var a = clampf((shown-0.6)/0.4,0,1)
+			draw_string(f,Vector2(x,plaque.position.y+21),"COMBO",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color(UIKit.TEXT_MUTED,a))
+			var ttl = title()
+			if not ttl.is_empty():
+				var fs = 24 if ttl.length() < 8 else 20
+				draw_string_outline(f,Vector2(x,plaque.position.y+46),ttl,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,6,Color(UIKit.COCOA,a))
+				draw_string(f,Vector2(x,plaque.position.y+46),ttl,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color(col.lightened(0.1),a))
+		# Medallion: cream face, cocoa rim, the time left as a coloured arc.
+		draw_set_transform(c,0,Vector2.ONE*e*punch)
+		draw_circle(Vector2(0,5),r+5,Color(0.16,0.09,0.05,0.25),true,-1,true)
+		draw_circle(Vector2.ZERO,r+4,UIKit.COCOA,true,-1,true)
+		draw_circle(Vector2.ZERO,r,UIKit.CREAM,true,-1,true)
+		draw_arc(Vector2.ZERO,r-6,0,TAU,64,Color("efdcbc"),7,true)
 		var k = clampf(remaining/maxf(window,0.1),0,1)
-		if k > 0: draw_style_box(UIKit.box(rainbow(0) if combo >= 10 else fill,4.5),Rect2(bar.position,Vector2(bar.size.x*k,bar.size.y)))
+		if k > 0.0: draw_arc(Vector2.ZERO,r-6,-PI*0.5,-PI*0.5+TAU*k,64,col,7,true)
+		draw_arc(Vector2.ZERO,r-14,PI*1.05,PI*1.6,16,Color(1,1,1,0.8),3,true)
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+		# One ring out on every hit.
+		if ring < 1.0:
+			var q = ShopCeremony.out_cubic(ring)
+			draw_arc(c,r+8+q*46,0,TAU,64,Color(col,(1.0-ring)*0.9),maxf(1.0,7.0*(1.0-ring)),true)
+		for sp in sparks:
+			var kk = sp.life/0.45
+			var ss = sp.s*kk
+			if ss < 1.0: continue
+			draw_colored_polygon(UIKit.star_points(sp.p,ss+2,(ss+2)*0.3,4,0.0),Color(UIKit.COCOA,kk*0.8))
+			draw_colored_polygon(UIKit.star_points(sp.p,ss,ss*0.28,4,0.0),Color(col.lightened(0.35),kk))
 
 
 ## Day timer: day number, seconds left, and a sun that travels a track

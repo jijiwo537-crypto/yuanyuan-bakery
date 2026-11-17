@@ -12,7 +12,6 @@ var ceremony_stress := false
 var gacha_stress := false
 var phase_intervals := {"service":[],"rewards":[],"gacha":[],"ceremony":[]}
 var second_intervals := {}
-var quality_by_second := {}
 var monitor_samples := {"process_ms":[],"physics_ms":[],"draw_calls":[]}
 var active_window := true
 
@@ -43,10 +42,6 @@ func _process(_delta: float) -> void:
 		var second_key := int(elapsed)
 		if not second_intervals.has(second_key): second_intervals[second_key] = []
 		second_intervals[second_key].append(ms)
-		# Record the quality tier alongside frame time to reveal whether a stall
-		# persists after the 3D render target has stepped down.
-		if not quality_by_second.has(second_key): quality_by_second[second_key] = []
-		quality_by_second[second_key].append(game.quality_step)
 		monitor_samples.process_ms.append(float(Performance.get_monitor(Performance.TIME_PROCESS))*1000.0)
 		monitor_samples.physics_ms.append(float(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS))*1000.0)
 		monitor_samples.draw_calls.append(float(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
@@ -87,7 +82,7 @@ func _process(_delta: float) -> void:
 	for sec in second_intervals:
 		var values: Array = second_intervals[sec]
 		values.sort()
-		second_report[str(sec)] = {"frames":values.size(),"p95_ms":values[int(values.size()*0.95)],"quality":quality_by_second[sec].back()}
+		second_report[str(sec)] = {"frames":values.size(),"p95_ms":values[int(values.size()*0.95)]}
 	for key in phase_intervals:
 		var values: Array = phase_intervals[key]
 		if values.is_empty(): continue

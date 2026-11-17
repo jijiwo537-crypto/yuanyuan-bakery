@@ -47,6 +47,10 @@ var preview = false
 var final_tier = 0
 var tier = 0
 var taps_left = 3
+## One star under the capsule per tap; each keeps the colour of the tier the
+## capsule reached with that tap, so every tap visibly moves one step on.
+var tap_tiers: Array = []
+var tap_pop = 0.0
 var phase = "idle"
 var t = 0.0
 var pt = 0.0
@@ -402,6 +406,7 @@ func play(prize_item: Dictionary, is_preview: bool) -> void:
 	final_tier = clampi(int(item.rarity),0,4)
 	tier = 0
 	taps_left = 3
+	tap_tiers = []
 	phase = "coin" if motion else "drop"
 	pt = 0.0
 	ticks_done = 0
@@ -450,6 +455,8 @@ func tap() -> void:
 		elif randf() < 0.55: up = 1
 		up = mini(maxi(up,1 if remaining > taps_left else 0),remaining)
 	charge = 1.0
+	tap_tiers.append(tier+up)
+	tap_pop = 1.0
 	if up > 0: upgrade(up)
 	else:
 		banner = "…"
@@ -513,6 +520,7 @@ func _process(delta: float) -> void:
 	shake = move_toward(shake,0.0,delta*0.6)
 	flash = maxf(0,flash-delta*2.5)
 	banner_t = maxf(0,banner_t-delta)
+	tap_pop = maxf(0.0,tap_pop-delta*4.0)
 	pillar = maxf(0,pillar-delta*1.3)
 	charge = maxf(0,charge-delta*2.0)
 	blackout = move_toward(blackout,1.0 if phase == "kakutei" and pt < 1.2 else 0.0,delta*3.0)
@@ -690,18 +698,25 @@ func draw_overlay() -> void:
 		o.draw_string_outline(f,Vector2(-hs.x*0.5,0),hint,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,11,UIKit.COCOA)
 		o.draw_string(f,Vector2(-hs.x*0.5,0),hint,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,UIKit.WHITE)
 		o.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-		# Tier ladder: five gems light up as the capsule climbs.
-		var bar = Rect2(800-200,716,400,8)
-		o.draw_style_box(UIKit.box(Color(0,0,0,0.35),6),bar.grow(6))
-		o.draw_style_box(UIKit.box(TIER_COLORS[tier] if tier < 4 else rainbow(0),4),Rect2(bar.position,Vector2(bar.size.x*tier/4.0,bar.size.y)))
-		for i in range(5):
-			var pc = Vector2(800+(i-2)*100,720)
-			var lit = i <= tier
-			var col = TIER_COLORS[i] if i < 4 else rainbow(0)
+		# One star per tap: the next one lights up with every tap.
+		var total = taps_left+tap_tiers.size()
+		var x0 = 800-(total-1)*60
+		for i in range(total-1):
+			var lit_line = i < tap_tiers.size()-1
+			var a0 = Vector2(x0+i*120+30,720)
+			o.draw_line(a0,a0+Vector2(60,0),Color(0,0,0,0.35),10,true)
+			if lit_line: o.draw_line(a0,a0+Vector2(60,0),TIER_COLORS[tap_tiers[i+1]] if tap_tiers[i+1] < 4 else rainbow(i),6,true)
+		for i in range(total):
+			var pc = Vector2(x0+i*120,720)
+			var lit = i < tap_tiers.size()
+			var col = Color(0.32,0.26,0.38)
+			if lit: col = TIER_COLORS[tap_tiers[i]] if tap_tiers[i] < 4 else rainbow(i)
+			var newest = lit and i == tap_tiers.size()-1
+			var s = 1.0+(0.5*tap_pop if newest else 0.0)
 			if lit:
-				for g in range(3): o.draw_circle(pc,30+g*8+4*sin(t*6+i),Color(col,0.12))
-			var gem = UIKit.star_points(pc,22 if lit else 16,10 if lit else 8,4,PI*0.25 if not lit else t*0.8)
-			UIKit.inked_polygon(o,gem,col if lit else Color(0.32,0.26,0.38),3)
+				for g in range(3): o.draw_circle(pc,(32+g*9+4*sin(t*6+i))*s,Color(col,0.12))
+			var gem = UIKit.star_points(pc,(26 if lit else 20)*s,(12 if lit else 9)*s,5,-PI*0.5+(t*0.8 if newest else 0.0))
+			UIKit.inked_polygon(o,gem,col,3)
 		if phase == "tap":
 			# A finger-tap ripple on the capsule invites the touch.
 			var ripple = fposmod(t*1.2,1.0)

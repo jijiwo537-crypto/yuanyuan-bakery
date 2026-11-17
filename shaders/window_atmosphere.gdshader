@@ -39,7 +39,19 @@ void fragment(){
     vec2 uv=SCREEN_UV; float depth=texture(scene_depth,uv).r;
     vec2 dx=vec2(stroke_pixels/VIEWPORT_SIZE.x,0.);
     vec2 dy=vec2(0.,stroke_pixels/VIEWPORT_SIZE.y);
-    float contour=max(max(cut(uv,dx,depth),cut(uv,dy,depth)),.75*max(cut(uv,(dx+dy)*.73,depth),cut(uv,(dx-dy)*.73,depth)));
+    // Ink lines come from the depth buffer after multisampling has resolved,
+    // so found once per pixel they would step like any one-sample edge. Find
+    // them at four rotated sub-pixel points and average: the ink gets real
+    // coverage along its edge, like a 4x supersampled line.
+    float contour=0.;
+    vec2 px=1./VIEWPORT_SIZE;
+    for(int i=0;i<4;i++){
+        vec2 o=(i==0?vec2(.125,-.375):(i==1?vec2(-.375,-.125):(i==2?vec2(.375,.125):vec2(-.125,.375))))*px;
+        vec2 u=uv+o; float c=texture(scene_depth,u).r;
+        contour+=max(max(cut(u,dx,c),cut(u,dy,c)),.75*max(cut(u,(dx+dy)*.73,c),cut(u,(dx-dy)*.73,c)));
+    }
+    // Full-strength ink across the line, soft only at its very edge.
+    contour=clamp(contour*.25*1.6,0.,1.);
     float haze=0.;
     if(sunlight_enabled && sun_strength>.001 && depth>.00001){
         vec4 h=INV_PROJECTION_MATRIX*vec4(uv*2.-1.,depth,1.);
@@ -64,7 +76,7 @@ void fragment(){
         haze+=window_light(surface,clock)*.23;
     }
     haze=clamp(haze*sun_strength,0.,.54);
-    float line=contour*.86;
+    float line=contour;
     float opacity=line+haze*(1.-line);
     ALBEDO=mix(sun_tint,ink.rgb,line/max(opacity,.0001));
     ALPHA=opacity;

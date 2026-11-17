@@ -171,3 +171,43 @@ func shot_serve() -> void:
 		await wait(f-(0 if f == 10 else (10 if f == 30 else 30)))
 		await capture("serve_%d" % f)
 	await wait(120)
+
+func shot_combo() -> void:
+	var b = game.combo_banner
+	game.day_running = true
+	for n in [3,8,12]:
+		game.state.data.combo = n
+		game.state.data.combo_remaining = 15.0
+		b.hit(n)
+		await wait(8)
+		await capture("combo_%d_hit" % n)
+		await wait(40)
+		await capture("combo_%d" % n)
+	game.day_running = false
+	game.state.data.combo = 0
+	await wait(20)
+
+func shot_daystart() -> void:
+	game.show_day_start()
+	await wait(40)
+	await capture("daystart")
+	game.close_sheet()
+	await wait(5)
+
+func shot_gacha() -> void:
+	game.state.data.stars = 20
+	game.show_gacha()
+	await wait(20)
+	game.draw_prize()
+	var g = game.gacha
+	for i in range(400):
+		await wait(1)
+		if g.phase == "tap" and g.pt > 0.4: break
+	await capture("gacha_tap0")
+	for n in range(3):
+		g.tap()
+		await wait(30)
+		await capture("gacha_tap%d" % (n+1))
+	game.reveal_locked = false
+	game.close_sheet()
+	await wait(5)

@@ -121,49 +121,8 @@ func _ready() -> void:
 		benchmark.start(self)
 
 const OVERSCAN = 6.0
-## Largest 3D picture (an iPad Pro would otherwise render 5.6 million pixels).
-const MAX_RENDER_PIXELS = 4000000.0
-## Fractions of native resolution, stepped down only under sustained load.
-const QUALITY_STEPS = [1.0,0.88,0.78,0.72]
-var quality_step = 0
-var quality_time = 0.0
-var quality_frames = 0
-var quality_rest = 2.0
-var slow_samples = 0
-var steady_samples = 0
-
-## Keeps the frame rate first: if two seconds in a row average under 90% of
-## the target, the 3D resolution drops one step. Single long frames (loading,
-## returning from the background) are ignored.
-func watch_frame_rate(delta: float) -> void:
-	if quality_rest > 0.0:
-		quality_rest -= delta
-		quality_time = 0.0
-		quality_frames = 0
-		slow_samples = 0
-		return
-	if delta > 0.1: return
-	quality_time += delta
-	quality_frames += 1
-	if quality_time < 1.0: return
-	var fps = quality_frames/quality_time
-	quality_time = 0.0
-	quality_frames = 0
-	var target = float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
-	var refresh = DisplayServer.screen_get_refresh_rate()
-	if refresh > 1.0: target = minf(target,refresh)
-	slow_samples = slow_samples+1 if fps < target*0.95 else 0
-	steady_samples = steady_samples+1 if fps >= target*0.985 else 0
-	if slow_samples >= 2 and quality_step < QUALITY_STEPS.size()-1:
-		quality_step += 1
-		quality_rest = 1.5
-		steady_samples = 0
-		fit_playfield()
-	elif steady_samples >= 10 and quality_step > 0:
-		quality_step -= 1
-		quality_rest = 4.0
-		steady_samples = 0
-		fit_playfield()
+## Largest 3D picture; every iPhone renders at its full native resolution.
+const MAX_RENDER_PIXELS = 6000000.0
 
 func fit_playfield() -> void:
 	var extent = get_viewport().get_visible_rect().size
@@ -171,24 +130,14 @@ func fit_playfield() -> void:
 	ui.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	ui.position = game_margin
 	ui.size = Vector2(1600,900)
-	# The shop is rendered at the screen's own pixel density (one render pixel
-	# per screen pixel), not at the 900-line layout size and stretched.
-	# `quality_step` only lowers it if the device cannot hold its frame rate.
+	# The shop is always rendered at the screen's own pixel density (one render
+	# pixel per screen pixel) with full lighting: sun shadows, window light
+	# and glow are never traded away for frame rate.
 	var canvas = extent+Vector2(OVERSCAN,OVERSCAN)*2
 	var native = maxf(1.0,float(DisplayServer.window_get_size().y)/extent.y)
-	native = minf(native,sqrt(MAX_RENDER_PIXELS/(canvas.x*canvas.y)))
-	render_scale = maxf(0.72,native*QUALITY_STEPS[quality_step])
+	render_scale = minf(native,sqrt(MAX_RENDER_PIXELS/(canvas.x*canvas.y)))
 	var pixels = Vector2i((canvas*render_scale).round())
 	if viewport.size != pixels: viewport.size = pixels
-	if OS.get_name() == "iOS" and is_instance_valid(world) and is_instance_valid(world.sun):
-		# Under sustained load, render one soft shadow cascade and keep the
-		# hand-painted colour grade. This removes an entire geometry pass while
-		# retaining the sunlight and contact shadows in the restaurant.
-		world.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if quality_step >= 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		world.sun.directional_shadow_max_distance = 20.0 if quality_step >= 1 else 24.0
-		world.sun.shadow_enabled = quality_step < 3
-		if is_instance_valid(world.atmosphere): world.atmosphere.set_shader_parameter("sunlight_enabled",quality_step < 3)
-		world.env.glow_enabled = quality_step == 0
 	scene_rect.position = -game_margin-Vector2(OVERSCAN,OVERSCAN)
 	scene_rect.size = extent+Vector2(OVERSCAN,OVERSCAN)*2
 	# Keep the corner HUD inside the device's safe area (notch / Dynamic Island
@@ -636,7 +585,6 @@ func request_order(slot: int) -> void:
 	for m in world.minis:
 		if int(m.job.get("slot",-1)) == slot:
 			if m.job.get("stage","") == "to_guest":
-				fx.float_text(pin_at,"小圓圓送餐中",Color("9adfdf"),24,"busy","serving")
 				return
 			release_claim(m)
 	if slot < pins.size():
@@ -1480,7 +1428,6 @@ func _process(delta: float) -> void:
 	var freeze_backdrop = modal.visible or minigame.visible
 	var update_mode = SubViewport.UPDATE_DISABLED if freeze_backdrop else SubViewport.UPDATE_ALWAYS
 	if viewport.render_target_update_mode != update_mode: viewport.render_target_update_mode = update_mode
-	if not freeze_backdrop: watch_frame_rate(delta)
 	if not is_instance_valid(world): return
 	var world_mode = Node.PROCESS_MODE_DISABLED if freeze_backdrop else Node.PROCESS_MODE_INHERIT
 	if world.process_mode != world_mode:
@@ -1638,20 +1585,9 @@ func show_day_start() -> void:
 	day_clock.left = day_length
 	day_clock.holiday = holiday
 	var weekday = ["週一","週二","週三","週四","週五","週六","週日"][(int(state.data.day)-1)%7]
-	var p = new_sheet("第 %d 天 · %s" % [int(state.data.day),weekday],("假日營業 3 分鐘，客人特別多！" if holiday else "營業 2 分鐘。")+"今天是%s。" % WEATHER_NAMES[today_weather],520,600,true)
-	var goals = state.day_goals(day_length)
-	for i in range(3):
-		var c = card(p,Rect2(40+i*180,110,160,170))
-		var stars = HUD.Pips.new()
-		stars.total = i+1
-		stars.count = i+1
-		stars.position = Vector2(80-(i+1)*12,18)
-		stars.size = Vector2(150,34)
-		c.add_child(stars)
-		chip(c,Rect2(22,74,116,34),"%d" % goals[i],"coin")
-		label(c,["及格","很棒","完美"][i],Rect2(0,118,160,36),19,MUTED,HORIZONTAL_ALIGNMENT_CENTER,0,true)
-		if state.data.motion: UIKit.pop_in(c,0.1+i*0.08,0.6)
-	var go = button(p,"開店！",Rect2(130,330,340,90),start_day,"strawberry",34)
+	# Just the day, the weather and one button: the star goals stay out of the way.
+	var p = new_sheet("第 %d 天 · %s" % [int(state.data.day),weekday],("假日營業 3 分鐘，客人特別多！" if holiday else "營業 2 分鐘。")+"今天是%s。" % WEATHER_NAMES[today_weather],300,600,true)
+	var go = button(p,"開店！",Rect2(130,128,340,90),start_day,"strawberry",34)
 	go.breathe = state.data.motion
 
 func start_day() -> void:
