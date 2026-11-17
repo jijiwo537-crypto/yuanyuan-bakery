@@ -119,7 +119,7 @@ function renderEvent(i){
     el('div',{class:'grid'},el('label',{},'標題',el('input',{type:'text',value:e.title,on:{input:x=>{e.title=x.target.value;changed();buildNav()}}})),el('label',{},'主角',g),num('好感度 Lv. 達到',e.trigger,'heart'),num('第幾天之後',e.trigger,'day'),num('觸發機率 (0~1)',e.trigger,'chance',.1),el('label',{},'先完成這段劇情',after))));
   box.append(el('div',{class:'card'},el('h2',{text:'開場對話'}),el('p',{class:'hint',text:'客人頭上出現「！」，玩家點下去就會播放。可以加入選項。'}),stepsEditor(e.scene,true)));
   e.request=e.request||{recipe:0};const rs=el('select',{on:{change:x=>{e.request.recipe=+x.target.value;changed()}}});RECIPES.forEach((r,k)=>{const o=el('option',{value:k,text:r});if(k===e.request.recipe)o.selected=true;rs.append(o)});
-  box.append(el('div',{class:'card'},el('h2',{text:'特別請求'}),el('p',{class:'hint',text:'對話結束後客人會點這道甜點（如果還沒在菜單上，會換成菜單上的料理）。送達後播放結尾。'}),el('div',{class:'grid'},el('label',{},'甜點',rs),el('label',{},'請求說明',el('input',{type:'text',value:e.request.note||'',on:{input:x=>{e.request.note=x.target.value;changed()}}}))),));
+  box.append(el('div',{class:'card'},el('h2',{text:'特別請求'}),el('p',{class:'hint',text:'對話結束後客人會點這道甜點（還沒在菜單上的話，圓圓會直接學會）。送達後播放結尾。'}),el('div',{class:'grid'},el('label',{},'甜點',rs),el('label',{},'請求說明',el('input',{type:'text',value:e.request.note||'',on:{input:x=>{e.request.note=x.target.value;changed()}}}))),));
   box.append(el('div',{class:'card'},el('h2',{text:'結尾對話'}),stepsEditor(e.ending,false)));
   box.append(el('div',{class:'card'},el('h2',{text:'獎勵'}),el('div',{class:'grid'},num('金幣',e.reward,'coins'),num('甜星',e.reward,'stars'))));
 }

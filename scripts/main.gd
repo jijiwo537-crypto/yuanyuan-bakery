@@ -2598,6 +2598,10 @@ func play_story(slot: int) -> void:
 		if int(result.heart) > 0: state.data.affection[gid] = int(state.data.affection.get(gid,0))+int(result.heart)
 		var recipe = story.request_recipe(e)
 		if recipe >= 0 and guest_id_at(slot) == gid:
+			if not state.owns(recipe):
+				state.data.menu[str(state.recipe(recipe).id)] = 1
+				fx.dish_pop(recipe_icons[recipe],Vector2(800,380),"NEW!",3,Color(state.recipe(recipe).color).lerp(GOLD,0.4))
+				toast("圓圓學會了新甜點：%s！" % state.recipe(recipe).name)
 			state.data.orders[slot] = recipe
 			if slot < state.data.patience.size(): state.data.patience[slot] = 100.0
 			story.request = {"slot":slot,"event":id,"recipe":recipe}

@@ -88,15 +88,12 @@ func new_day() -> void:
 	request = {}
 	shown_today = 0
 
-## The dish the scene asks for, falling back to one on the menu.
+## The dish the scene asks for. A guest's favourite that is not on the menu
+## yet is learned on the spot (the story teaches Yuanyuan the recipe).
 func request_recipe(e: Dictionary) -> int:
 	var r: Dictionary = e.get("request",{})
 	if r.is_empty(): return -1
-	var choices = [int(r.recipe)]+Array(r.get("fallback",[]))
-	for c in choices:
-		if state.owns(int(c)): return int(c)
-	var menu = state.unlocked_recipes()
-	return int(menu[0]) if not menu.is_empty() else 0
+	return clampi(int(r.recipe),0,state.catalog.recipes.size()-1)
 
 func finish(id: String) -> Dictionary:
 	var e = event(id)
