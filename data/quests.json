@@ -125,11 +125,11 @@
    "goals": [
     {
      "id": "ch5a",
-     "title": "手感來了",
-     "desc": "達成 5 連續款待",
-     "stat": "combo",
-     "count": 5,
-     "kind": "max",
+     "title": "手藝精進",
+     "desc": "拿到 3 次 PERFECT",
+     "stat": "perfect",
+     "count": 3,
+     "kind": "sum",
      "reward": {}
     },
     {
@@ -250,11 +250,11 @@
     },
     {
      "id": "ch9b",
-     "title": "連擊大師",
-     "desc": "達成 10 連續款待",
-     "stat": "combo",
-     "count": 10,
-     "kind": "max",
+     "title": "手藝精進",
+     "desc": "拿到 5 次 PERFECT",
+     "stat": "perfect",
+     "count": 5,
+     "kind": "sum",
      "reward": {}
     }
    ],
@@ -375,17 +375,6 @@
    }
   },
   {
-   "id": "d_combo",
-   "title": "今日連擊",
-   "desc": "達成 4 連續款待",
-   "stat": "combo",
-   "count": 4,
-   "kind": "max",
-   "reward": {
-    "coins": 100
-   }
-  },
-  {
    "id": "d_earn",
    "title": "今日收入",
    "desc": "營業收入 400 金幣",
@@ -486,17 +475,6 @@
    "kind": "sum",
    "reward": {
     "stars": 5
-   }
-  },
-  {
-   "id": "w_combo",
-   "title": "本週連擊",
-   "desc": "達成 10 連續款待",
-   "stat": "combo",
-   "count": 10,
-   "kind": "max",
-   "reward": {
-    "stars": 4
    }
   },
   {

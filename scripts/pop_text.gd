@@ -30,9 +30,9 @@ const STYLES = {
 	# The house look: one flat colour inside a thick cocoa ink line, in the same
 	# bold face as the HUD and the same ink as the 3D shop. No gradient, no depth.
 	"ink":{"font":"house","face":"solid","ink":"cocoa","outline":0.11,"lip":0.0,"halo":0.0,"gloss":0.0,"shadow":"none","drop":0.0,"bounce":0.0,"track":0.0,"tilt":0.0,"plain":true},
-	"candy":{"font":"house","face":"tint","ink":"deep","outline":0.085,"lip":0.055,"halo":0.025,"gloss":0.2,"shadow":"none","drop":0.11,"bounce":0.65,"track":0.012,"tilt":0.025,"plain":false,"spectrum":0.94},
-	"prism":{"font":"house","face":"tint","ink":"deep","outline":0.1,"lip":0.09,"halo":0.055,"gloss":0.34,"shadow":"none","drop":0.15,"bounce":1.0,"track":0.02,"tilt":0.045,"plain":false,"spectrum":0.88},
-	"ceremony":{"font":"house","face":"tint","ink":"cocoa","outline":0.095,"lip":0.07,"halo":0.055,"gloss":0.28,"shadow":"none","drop":0.12,"bounce":0.85,"track":0.024,"tilt":0.02,"plain":false,"spectrum":0.53},
+	"candy":{"font":"house","face":"tint","ink":"deep","outline":0.075,"lip":0.05,"halo":0.022,"gloss":0.2,"shadow":"none","drop":0.1,"bounce":0.65,"track":0.075,"tilt":0.025,"plain":false,"spectrum":0.94},
+	"prism":{"font":"house","face":"tint","ink":"deep","outline":0.085,"lip":0.08,"halo":0.045,"gloss":0.34,"shadow":"none","drop":0.14,"bounce":1.0,"track":0.1,"tilt":0.045,"plain":false,"spectrum":0.88},
+	"ceremony":{"font":"house","face":"tint","ink":"cocoa","outline":0.085,"lip":0.065,"halo":0.045,"gloss":0.28,"shadow":"none","drop":0.11,"bounce":0.85,"track":0.09,"tilt":0.02,"plain":false,"spectrum":0.53},
 }
 ## Godot's outline size is roughly three times the width that ends up visible.
 const STROKE = 3.0

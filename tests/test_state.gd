@@ -34,7 +34,7 @@ func _initialize() -> void:
 	check(s.bake(0).is_empty() and s.data.coins == 0,"free rescue prevents soft lock")
 	s.tick(20)
 	s.data.coins = 10000
-	check(s.upgrade("staff").is_empty() and s.data.staff,"hire staff")
+	check(s.data.staff and int(s.data.minis) == 1 and not s.upgrade("minis").is_empty(),"the employee is there from the start")
 	var before = s.data.coins
 	check(not s.upgrade("staff").is_empty() and s.data.coins == before,"staff not hired twice")
 	for i in range(5): check(s.upgrade("oven").is_empty(),"oven upgrade %d" % i)
@@ -115,7 +115,7 @@ func _initialize() -> void:
 	s.pickup(0)
 	s.data.quality = 6
 	delivered = s.deliver(1)
-	check(delivered.tip == int((1.5+6)*BakeryState.ECONOMY) and s.data.combo == 2,"timed service combo and mixing quality tip")
+	check(delivered.tip == int(6*BakeryState.ECONOMY),"mixing quality tip")
 	s.tick_service(23)
 	check(s.data.combo == 0,"combo expires after inactivity")
 	s.data.patience[0] = 0.1

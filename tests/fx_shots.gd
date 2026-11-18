@@ -359,3 +359,20 @@ func shot_box() -> void:
 	await capture("box_open")
 	await wait(160)
 	await capture("box_result")
+
+func shot_tutorial() -> void:
+	game.start_tutorial()
+	var tour: Tutorial = null
+	for c in game.ui.get_children():
+		if c is Tutorial: tour = c
+	await wait(60)
+	await capture("tut_1")
+	tour.next_step()
+	await wait(60)
+	await capture("tut_2")
+	game.start_day()
+	for i in range(900):
+		await process_frame
+		if tour.at >= 3: break
+	await wait(40)
+	await capture("tut_pin")

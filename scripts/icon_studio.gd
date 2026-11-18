@@ -7,28 +7,38 @@ extends SubViewport
 const CELL = 192
 const EXTRAS = ["coin","star","gift","heart","coin_still","star_still"]
 const COLS = 8
-## Recipe ids first (one cell per recipe), then the HUD icons.
-static var NAMES: Array = []
-static var recipe_count = 0
+## Two studios share one registry: the dish icons render once and stay put
+## (re-rendering a big atlas every other frame made frame times uneven), and
+## the six HUD icons keep turning in a small atlas of their own.
+static var RECIPE_IDS: Array = []
+static var registry := {}
 static var instance: IconStudio
+var NAMES: Array = []
 var spinners: Array[Node3D] = []
 var textures := {}
 var t = 0.0
 var moving = true
+var still_frames = 0
 
 static func tex(name: String) -> Texture2D:
-	if instance == null: return null
-	return instance.textures.get(name)
+	return registry.get(name)
 
 static func recipe(index: int) -> Texture2D:
-	return tex(NAMES[clampi(index,0,recipe_count-1)])
+	return tex(RECIPE_IDS[clampi(index,0,RECIPE_IDS.size()-1)])
 
-func build(world: BakeryWorld) -> void:
-	instance = self
+## kind "recipes": every dish, rendered once. kind "hud": the turning icons.
+func build(world: BakeryWorld, kind: String = "hud") -> void:
+	if kind == "hud": instance = self
 	NAMES = []
-	for r in JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json")).recipes: NAMES.append(str(r.id))
-	recipe_count = NAMES.size()
-	NAMES.append_array(EXTRAS)
+	if kind == "recipes":
+		RECIPE_IDS = []
+		for r in JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json")).recipes: RECIPE_IDS.append(str(r.id))
+		NAMES = RECIPE_IDS.duplicate()
+		moving = false
+		still_frames = 3
+	else:
+		NAMES = EXTRAS.duplicate()
+	var recipe_count = NAMES.size() if kind == "recipes" else 0
 	var rows = int(ceil(float(NAMES.size())/COLS))
 	size = Vector2i(CELL*COLS,CELL*rows)
 	transparent_bg = true
@@ -84,6 +94,7 @@ func build(world: BakeryWorld) -> void:
 		atlas.atlas = get_texture()
 		atlas.region = Rect2((i%COLS)*CELL,(i/COLS)*CELL,CELL,CELL)
 		textures[NAMES[i]] = atlas
+		registry[NAMES[i]] = atlas
 	# Each icon turns as one piece: draw its parts per material in one go
 	# (a coin alone was over forty boxes), rendered thirty times a second.
 	for spin in spinners: world.batch_static_meshes(spin)
@@ -133,7 +144,8 @@ func make_star(world: BakeryWorld, spin: Node3D) -> void:
 	var m = ShaderMaterial.new()
 	m.shader = preload("res://shaders/diamond.gdshader")
 	gem.material_override = m
-	gem.rotation = Vector3(0.42,0,0)
+	# Mostly side-on, so the crown, girdle and pointed pavilion all read.
+	gem.rotation = Vector3(0.06,0.3,0.0)
 	gem.position.y = 0.04
 	gem.scale = Vector3.ONE*0.92
 	spin.add_child(gem)
@@ -260,6 +272,10 @@ func gloss(hex: String) -> ShaderMaterial:
 var redraw_wait = 0.0
 
 func _process(delta: float) -> void:
+	# The still atlas renders a few frames after it is built, then never again.
+	if still_frames > 0:
+		still_frames -= 1
+		render_target_update_mode = SubViewport.UPDATE_ONCE
 	if not moving: return
 	t += delta
 	redraw_wait -= delta

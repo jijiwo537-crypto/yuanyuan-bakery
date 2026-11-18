@@ -75,7 +75,7 @@ var cam_goal_pos = Vector3(0,1.9,10.2)
 var cam_goal_look = Vector3(0,1.62,0)
 var ticks_done = 0
 const CHUTE = Vector3(0,1.07,0)
-const LAND = Vector3(0,0.95,2.2)
+const LAND = Vector3(0,1.0,2.3)
 
 func setup(owner_main: Node, w: BakeryWorld, fb: BakeryFeedback, moving: bool) -> void:
 	main = owner_main
@@ -233,69 +233,93 @@ func build_stage() -> void:
 	build_machine()
 	build_capsule()
 
+## The lucky oven: a vintage rose-enamel oven with gold trim, a round glass
+## window, three dials, a little clock and a chimney. Tier colours glow in the
+## window; the door swings down and a tray slides out with the prize.
+var door: Node3D
+var tray: Node3D
+var window_glass: MeshInstance3D
+var steam: Array = []
+var dials: Array = []
+const OVEN_FRONT = 0.66
+
 func build_machine() -> void:
 	var gold = toon("f6c453",1.0)
-	var porcelain = toon("fbf5ec")
-	var rose = toon("f3a3b6")
-	var mint = toon("a9dcc8")
+	var enamel = toon("f39aae")
+	var enamel_dark = toon("d9718a")
 	var cream = toon("fff3dc")
-	# A round dais with a ring of fairy lights.
-	mesh(machine,cyl(1.42,1.5,0.14,64),Vector3(0,0.07,0),toon("7a5a8c"))
-	mesh(machine,torus(1.38,1.47),Vector3(0,0.145,0),gold)
-	for i in range(20):
-		var a = TAU*i/20.0
-		bulbs.append(mesh(machine,sphere(0.045,false,12),Vector3(cos(a)*1.3,0.18,sin(a)*1.3),toon("fff1c9",0.0,0.6)))
-	# Porcelain cake stand: foot, fluted column, wide plate with a scalloped rim.
-	mesh(machine,cyl(0.42,0.55,0.12,48),Vector3(0,0.2,0),porcelain)
-	mesh(machine,torus(0.5,0.56),Vector3(0,0.15,0),gold)
-	mesh(machine,cyl(0.16,0.3,0.32,48),Vector3(0,0.42,0),porcelain)
-	for i in range(12):
-		var a = TAU*i/12.0
-		var flute = mesh(machine,cyl(0.03,0.045,0.3,10),Vector3(cos(a)*0.2,0.42,sin(a)*0.2),porcelain)
-		flute.rotation = Vector3(sin(a)*0.18,0,-cos(a)*0.18)
-	mesh(machine,sphere(0.17,false,24),Vector3(0,0.62,0),porcelain)
-	mesh(machine,cyl(1.0,0.86,0.1,64),Vector3(0,0.78,0),porcelain)
-	mesh(machine,torus(0.95,1.03),Vector3(0,0.83,0),gold)
-	for i in range(28):
-		var a = TAU*i/28.0
-		mesh(machine,sphere(0.07,false,12),Vector3(cos(a)*1.0,0.79,sin(a)*1.0),cream)
-	# A doily under the box.
-	var doily = mesh(machine,cyl(0.78,0.78,0.012,48),Vector3(0,0.84,0),toon("fffaf2"))
-	for i in range(24):
-		var a = TAU*i/24.0
-		mesh(machine,sphere(0.07,false,10),Vector3(cos(a)*0.78,0.845,sin(a)*0.78),toon("fffaf2")).scale = Vector3(1,0.15,1)
-	# Macarons drifting inside the cloche (they swirl while it charges).
-	var cols = ["f7b6c8","bfe6d3","fde3a8","c9b6f0","f9c8a6"]
-	var rng = RandomNumberGenerator.new()
-	rng.seed = 2611
-	for i in range(10):
-		var a = TAU*i/10.0+rng.randf()*0.3
-		var p = Vector3(cos(a)*rng.randf_range(0.62,0.74),rng.randf_range(1.15,2.15),sin(a)*rng.randf_range(0.62,0.74))
-		var mac = Node3D.new()
-		mac.position = p
-		var col = cols[i%cols.size()]
-		var top = mesh(mac,sphere(0.1,false,16),Vector3(0,0.035,0),toon(col))
-		top.scale = Vector3(1,0.45,1)
-		var bot = mesh(mac,sphere(0.1,false,16),Vector3(0,-0.035,0),toon(col))
-		bot.scale = Vector3(1,0.45,1)
-		mesh(mac,cyl(0.085,0.085,0.035,16),Vector3.ZERO,cream)
-		mac.scale = Vector3.ONE*0.9
-		machine.add_child(mac)
-		dome_caps.append(mac)
-		cap_rest.append(p)
-	# The glass cloche: lifts off in three steps when the diamond goes in.
-	crank = Node3D.new()
-	machine.add_child(crank)
-	var dome = ShaderMaterial.new()
-	dome.shader = preload("res://shaders/glass_dome.gdshader")
-	dome.render_priority = 1
-	var bell = mesh(crank,sphere(0.92,true,48),Vector3(0,0.86,0),dome)
-	bell.scale = Vector3(1,1.55,1)
-	mesh(crank,torus(0.9,0.96),Vector3(0,0.88,0),gold)
-	mesh(crank,cyl(0.06,0.09,0.12,24),Vector3(0,2.3,0),gold)
-	mesh(crank,sphere(0.11,false,20),Vector3(0,2.42,0),gold)
-	mesh(crank,sphere(0.05,false,12),Vector3(-0.03,2.48,0.07),toon("ffffff",0.0,0.5))
-	# The diamond that pays for a box (it drops through the cloche's knob).
+	var ink = toon("3a2420")
+	# Round dais with chasing lights.
+	mesh(machine,cyl(1.62,1.7,0.14,64),Vector3(0,0.07,0),toon("7a5a8c"))
+	mesh(machine,torus(1.58,1.67),Vector3(0,0.145,0),gold)
+	for i in range(22):
+		var a = TAU*i/22.0
+		bulbs.append(mesh(machine,sphere(0.045,false,12),Vector3(cos(a)*1.5,0.18,sin(a)*1.5),toon("fff1c9",0.0,0.6)))
+	# Gold feet.
+	for x in [-0.72,0.72]:
+		for z in [-0.42,0.42]:
+			mesh(machine,cyl(0.07,0.05,0.22,16),Vector3(x,0.25,z),gold)
+	# Body: a soft, rounded enamel cabinet with a cream belt.
+	mesh(machine,rounded_block(1.78,1.5,1.22,0.28,0.12),Vector3(0,0.34,0),enamel)
+	mesh(machine,rounded_block(1.82,0.12,1.26,0.3,0.04),Vector3(0,1.36,0),cream)
+	# Control panel on top: three dials and a clock face.
+	mesh(machine,rounded_block(1.5,0.34,0.5,0.14,0.05),Vector3(0,1.46,-0.25),enamel_dark)
+	for i in range(3):
+		var d = Node3D.new()
+		d.position = Vector3(-0.5+i*0.5,1.67,0.02)
+		d.rotation.x = -0.5
+		machine.add_child(d)
+		var knob = mesh(d,cyl(0.1,0.12,0.08,32),Vector3.ZERO,cream)
+		mesh(d,torus(0.1,0.13),Vector3(0,-0.02,0),gold)
+		var mark = BoxMesh.new()
+		mark.size = Vector3(0.025,0.02,0.09)
+		mesh(d,mark,Vector3(0,0.05,0.04),toon("f36f9f"))
+		dials.append(d)
+	crank = dials[1]
+	# Chimney with a little cap; steam puffs rise from it.
+	mesh(machine,cyl(0.11,0.13,0.5,24),Vector3(0.62,1.9,-0.38),gold)
+	mesh(machine,cyl(0.17,0.12,0.08,24),Vector3(0.62,2.17,-0.38),gold)
+	for i in range(7):
+		var puff = mesh(machine,sphere(0.13,false,16),Vector3(0.62,2.3,-0.38),toon("ffffff",0.0,0.25))
+		puff.visible = false
+		steam.append(puff)
+	# The door hinges at its bottom edge and swings down towards the camera.
+	door = Node3D.new()
+	door.position = Vector3(0,0.42,OVEN_FRONT)
+	machine.add_child(door)
+	var panel = mesh(door,rounded_block(1.42,0.06,0.86,0.2,0.02),Vector3(0,0.46,0.0),cream)
+	panel.rotation.x = PI*0.5
+	panel.position = Vector3(0,0.46,0.02)
+	mesh(door,torus(0.36,0.44),Vector3(0,0.5,0.06),gold).rotation.x = PI*0.5
+	window_glass = mesh(door,cyl(0.37,0.37,0.04,48),Vector3(0,0.5,0.05),toon("f4f1ea"))
+	window_glass.rotation.x = PI*0.5
+	cap_mat = toon("ffb36b",0.0,0.4)
+	cap_mat.set_shader_parameter("glow_color",TIER_COLORS[0])
+	window_glass.material_override = cap_mat
+	mesh(door,sphere(0.06,false,12),Vector3(-0.15,0.66,0.09),toon("ffffff",0.0,0.5)).scale = Vector3(1.6,0.6,0.4)
+	# Handle bar across the top of the door.
+	var bar = mesh(door,cyl(0.03,0.03,1.0,16),Vector3(0,0.98,0.14),gold)
+	bar.rotation.z = PI*0.5
+	for x in [-0.45,0.45]: mesh(door,cyl(0.025,0.025,0.12,12),Vector3(x,0.98,0.08),gold).rotation.x = PI*0.5
+	# The dark mouth of the oven behind the door, and the baking tray.
+	var mouth = mesh(machine,rounded_block(1.36,0.05,0.8,0.18,0.02),Vector3(0,0.88,OVEN_FRONT-0.04),ink)
+	mouth.rotation.x = PI*0.5
+	tray = Node3D.new()
+	tray.position = Vector3(0,0.6,0.1)
+	machine.add_child(tray)
+	mesh(tray,rounded_block(1.0,0.05,0.7,0.06,0.015),Vector3.ZERO,toon("d9dde0",1.0))
+	# Little hearts on the sides.
+	for side in [-1,1]:
+		var heart = Node3D.new()
+		heart.position = Vector3(side*0.9,1.0,0.0)
+		heart.rotation.y = side*PI*0.5
+		machine.add_child(heart)
+		mesh(heart,sphere(0.1,false,16),Vector3(-0.065,0.04,0),cream)
+		mesh(heart,sphere(0.1,false,16),Vector3(0.065,0.04,0),cream)
+		var tip = mesh(heart,cyl(0.0,0.14,0.19,16),Vector3(0,-0.08,0),cream)
+		tip.rotation.z = PI
+		heart.scale = Vector3(1,1,0.35)
+	# The diamond that pays for a bake.
 	coin = Node3D.new()
 	var gem = MeshInstance3D.new()
 	gem.mesh = IconStudio.brilliant_mesh()
@@ -307,46 +331,13 @@ func build_machine() -> void:
 	coin.visible = false
 	machine.add_child(coin)
 
-## The surprise box: a lid and a base, each wrapped in satin ribbon, with a
-## big bow on top. The box paper takes the tier colour as taps raise it.
+## The prize has no capsule of its own now; a hidden stand-in keeps the
+## shared flow simple. The beam rises from the oven mouth.
 func build_capsule() -> void:
 	capsule = Node3D.new()
 	capsule.visible = false
 	stage.add_child(capsule)
-	cap_mat = toon("f4f1ea")
-	cap_mat.set_shader_parameter("glow_color",TIER_COLORS[0])
-	var ribbon = toon("f6c453",1.0)
-	# Everything sits in one inner node so the box can be sized as a whole.
-	var inner = Node3D.new()
-	inner.scale = Vector3.ONE*0.72
-	capsule.add_child(inner)
-	var base = Node3D.new()
-	inner.add_child(base)
-	mesh(base,rounded_block(0.58,0.4,0.58,0.06,0.02),Vector3(0,-0.3,0),cap_mat)
-	for r in [Vector3(0.1,0.41,0.6),Vector3(0.6,0.41,0.1)]:
-		var b = BoxMesh.new()
-		b.size = r
-		mesh(base,b,Vector3(0,-0.1,0),ribbon)
-	var lid = Node3D.new()
-	inner.add_child(lid)
-	mesh(lid,rounded_block(0.64,0.14,0.64,0.07,0.025),Vector3(0,0.08,0),cap_mat)
-	for r in [Vector3(0.1,0.15,0.66),Vector3(0.66,0.15,0.1)]:
-		var b = BoxMesh.new()
-		b.size = r
-		mesh(lid,b,Vector3(0,0.15,0),ribbon)
-	# The bow: two loops, two tails and a knot.
-	for side in [-1,1]:
-		var loop = mesh(lid,torus(0.07,0.13),Vector3(side*0.12,0.3,0),ribbon)
-		loop.rotation = Vector3(PI*0.5,0,side*0.5)
-		loop.scale = Vector3(1,1,0.55)
-		var tail = BoxMesh.new()
-		tail.size = Vector3(0.07,0.02,0.24)
-		var t2 = mesh(lid,tail,Vector3(side*0.08,0.23,0.14),ribbon)
-		t2.rotation = Vector3(0.5,side*0.5,0)
-	mesh(lid,sphere(0.06,false,16),Vector3(0,0.29,0),ribbon)
-	var shine = mesh(lid,sphere(0.06,false,12),Vector3(-0.18,0.17,0.2),toon("ffffff",0.0,0.4))
-	shine.scale = Vector3(1.4,0.3,0.6)
-	cap_halves = [lid,base]
+	cap_halves = [door,tray]
 	prize_beam = MeshInstance3D.new()
 	prize_beam.mesh = cyl(0.55,0.75,4.0,32)
 	var beam = ShaderMaterial.new()
@@ -384,7 +375,7 @@ func prize_model(parent: Node3D, it: Dictionary) -> void:
 				gm.shader = preload("res://shaders/diamond.gdshader")
 				g.material_override = gm
 				g.position = [Vector3(0,0.5,0),Vector3(-0.42,0.22,0.1),Vector3(0.42,0.22,0.1)][k]
-				g.rotation = Vector3(0.45,k*0.9,0)
+				g.rotation = Vector3(0.08,k*0.9,0)
 				g.scale = Vector3.ONE*(1.0 if k == 0 else 0.7)
 				holder.add_child(g)
 		"xp":
@@ -412,7 +403,7 @@ func prize_model(parent: Node3D, it: Dictionary) -> void:
 		hi = hi.max(a.end)
 	if lo.x < INF:
 		var size = hi-lo
-		var k = 0.82/maxf(maxf(size.x,size.y),size.z)
+		var k = 0.72/maxf(maxf(size.x,size.y),size.z)
 		holder.scale = Vector3.ONE*k
 		holder.position = -Vector3((lo.x+hi.x)*0.5,lo.y,(lo.z+hi.z)*0.5)*k
 
@@ -428,22 +419,16 @@ func play(prize_item: Dictionary, is_preview: bool) -> void:
 	pt = 0.0
 	ticks_done = 0
 	charge = 0.0
-	for h in cap_halves:
-		h.position = Vector3.ZERO
-		h.rotation = Vector3.ZERO
-		h.scale = Vector3.ONE
-	# The box stays on the stand while the cloche lifts, then hops out.
-	capsule.scale = Vector3.ONE*0.55
-	capsule.position = CHUTE
-	capsule.rotation = Vector3.ZERO
-	capsule.visible = true
+	door.rotation = Vector3.ZERO
+	tray.position = Vector3(0,0.6,0.1)
+	for d in dials: d.rotation.y = 0.0
+	capsule.visible = false
 	prize_beam.visible = false
 	if is_instance_valid(prize): prize.queue_free()
 	machine.visible = true
 	machine.scale = Vector3.ONE
 	machine.position = Vector3.ZERO
-	crank.position = Vector3.ZERO
-	crank.rotation = Vector3.ZERO
+
 	set_capsule_tier(0)
 	cam_goal_pos = Vector3(0.2,1.2,5.0)
 	cam_goal_look = Vector3(0.0,0.82,0.6)
@@ -562,8 +547,9 @@ func _process(delta: float) -> void:
 	cam.look_at(cam_look)
 	position = Vector2(randf_range(-1,1),randf_range(-1,1))*shake*40.0
 	if tier == 4: cap_mat.set_shader_parameter("pigment",Color("2c3488").lerp(Color("5b55c8"),0.5+0.5*sin(t*1.6)))
+	elif tier == 0: cap_mat.set_shader_parameter("pigment",Color("ffb36b"))
 	cap_mat.set_shader_parameter("glow",0.15*tier+0.6*charge+0.25*sin(t*6.0)*float(tier > 0))
-	spot.light_energy = lerpf(spot.light_energy,0.5+0.5*tier if capsule.visible else 0.0,delta*4)
+	spot.light_energy = lerpf(spot.light_energy,0.5+0.5*tier if phase in ["tap","ready","kakutei","open"] else 0.0,delta*4)
 	var power = 0.45+0.22*tier+(0.7 if phase in ["open","done"] else 0.0)+charge*0.4
 	back_mat.set_shader_parameter("power",power*(0.88+0.12*sin(t*6.0)))
 	back_mat.set_shader_parameter("pillar",pillar+(0.6 if phase in ["open","done"] else 0.0))
@@ -574,92 +560,71 @@ func _process(delta: float) -> void:
 		var on = 0.5+0.5*sin(t*rate-i*0.9)
 		(bulbs[i].material_override as ShaderMaterial).set_shader_parameter("glow",0.15+on*(0.9 if phase != "idle" else 0.55))
 	stir = move_toward(stir,1.0 if phase in ["coin","crank"] else 0.0,delta*3.0)
-	for i in range(dome_caps.size()):
-		var c: Node3D = dome_caps[i]
-		var rest: Vector3 = cap_rest[i]
-		var a = t*(2.2+i%3)*stir+i
-		var swirl = Vector3(cos(a),0,sin(a))*0.08*stir
-		var bob = sin(t*(1.4+0.2*(i%4))+i)*0.012
-		c.position = rest+swirl+Vector3(0,bob+absf(sin(t*14.0+i))*0.06*stir,0)
-		c.rotation += Vector3(0.6,1.0,0.3)*delta*(0.2+stir*5.0)
+	# Steam from the chimney: more and faster as the oven heats up.
+	var heat = 0.25+0.2*tier+0.5*charge+(0.8 if phase in ["open"] else 0.0)
+	for i in range(steam.size()):
+		var puff: MeshInstance3D = steam[i]
+		var life = fposmod(t*(0.35+0.25*heat)+i/float(steam.size()),1.0)
+		puff.visible = phase != "idle" or life < 0.6
+		puff.position = Vector3(0.62+sin(life*5.0+i)*0.12*life,2.25+life*1.1,-0.38)
+		puff.scale = Vector3.ONE*(0.4+life*1.4)*(0.6+0.4*heat)
+		puff.transparency = clampf(life*1.1,0.0,1.0)
 	machine.rotation.y = lerpf(machine.rotation.y,sin(t*0.5)*0.12 if phase == "idle" else 0.0,delta*3.0)
 	match phase:
 		"idle":
-			# A box waits on the stand under the glass.
-			capsule.visible = true
-			capsule.position = CHUTE
-			capsule.scale = Vector3.ONE*0.55
-			capsule.rotation = Vector3(0,t*0.3,0)
-			cam_goal_pos = Vector3(sin(t*0.25)*0.35,1.9,10.2)
-			cam_goal_look = Vector3(0,1.62,0)
+			cam_goal_pos = Vector3(sin(t*0.25)*0.35,1.9,9.6)
+			cam_goal_look = Vector3(0,1.25,0)
 		"coin":
-			# The coin arcs in from the side and drops into the slot.
+			# The diamond arcs in and drops down the chimney.
 			coin.visible = true
-			var k = clampf(pt/0.55,0,1)
-			var from = Vector3(1.1,2.6,1.4)
-			var to = Vector3(0,2.45,0)
-			coin.position = from.lerp(to,k)+Vector3(0,sin(k*PI)*0.35,0)
-			coin.rotation = Vector3(0.4,k*TAU*2.0,0)
-			coin.scale = Vector3.ONE*(1.0-0.5*maxf(0,k-0.8)/0.2)
-			if pt > 0.55:
+			var k = clampf(pt/0.6,0,1)
+			var from = Vector3(1.6,2.9,1.4)
+			var to = Vector3(0.62,2.25,-0.38)
+			coin.position = from.lerp(to,k)+Vector3(0,sin(k*PI)*0.45,0)
+			coin.rotation = Vector3(0.1,k*TAU*2.0,0)
+			coin.scale = Vector3.ONE*(1.0-0.6*maxf(0,k-0.75)/0.25)
+			if pt > 0.6:
 				coin.visible = false
 				if feedback: feedback.sound("coin",-5.0,-4.0)
 				phase = "crank"
 				pt = 0.0
 		"crank":
-			# Three heavy ratchet clicks; the machine squashes on each.
-			var tick = int(pt/0.32)
-			var sub = fposmod(pt,0.32)/0.32
-			var turn = tick+ShopCeremony.out_back(clampf(sub/0.6,0,1),2.0)
-			crank.position.y = turn*0.45
-			crank.rotation.y = turn*0.25
+			# The three dials click round one after another; the oven lights up.
+			var tick = int(pt/0.3)
+			var sub = fposmod(pt,0.3)/0.3
+			for i in range(dials.size()):
+				var turned = 1.0 if i < tick else (ShopCeremony.out_back(clampf(sub/0.6,0,1),2.0) if i == tick else 0.0)
+				dials[i].rotation.y = -turned*PI*0.75
 			var thump = maxf(0,1.0-sub*4.0)
-			machine.scale = Vector3(1.0+0.025*thump,1.0-0.035*thump,1.0+0.025*thump)
+			machine.scale = Vector3(1.0+0.02*thump,1.0-0.03*thump,1.0+0.02*thump)
 			if tick > ticks_done and tick <= 3:
 				ticks_done = tick
 				if feedback:
 					feedback.sound("crank_tick",ticks_done*2.0)
 					feedback.buzz(0.5,18)
 				shake = maxf(shake,0.05)
-			if pt > 1.0:
+			cam_goal_pos = Vector3(0,1.6,7.4)
+			cam_goal_look = Vector3(0,1.1,0.3)
+			if pt > 0.95:
 				phase = "drop"
 				pt = 0.0
 				machine.scale = Vector3.ONE
-				crank.position.y = 1.35
-				capsule.visible = true
 				if feedback: feedback.play("capsule_drop")
 		"drop":
-			# Out of the chute, a big arc towards the camera, two bounces.
-			capsule.visible = true
-			var k = clampf(pt/0.62,0,1)
-			capsule.position = CHUTE.lerp(LAND,k)+Vector3(0,sin(k*PI)*1.25,0)
-			capsule.rotation = Vector3(k*8.0,k*3.0,k*1.5)
-			capsule.scale = Vector3.ONE*lerpf(0.55,1.0,ShopCeremony.out_cubic(k))
-			cam_goal_pos = Vector3(0,1.5,7.0)
-			cam_goal_look = Vector3(0,1.05,1.0)
-			machine.position.z = lerpf(machine.position.z,-2.2,delta*3.0)
-			machine.position.y = lerpf(machine.position.y,-0.25,delta*3.0)
-			if pt > 0.62:
-				var b = pt-0.62
-				capsule.position = LAND+Vector3(0,absf(sin(b*11.0))*0.3*exp(-b*5.5),0)
-				var sq = exp(-b*7.0)*absf(cos(b*11.0))
-				capsule.scale = Vector3(1.0+0.12*sq,1.0-0.15*sq,1.0+0.12*sq)
-				if pt > 1.25:
-					phase = "tap"
-					pt = 0.0
-					capsule.scale = Vector3.ONE
+			# The oven warms: the camera settles on the window.
+			cam_goal_pos = Vector3(0,1.25,5.6)
+			cam_goal_look = Vector3(0,0.95,0.6)
+			if pt > 0.5:
+				phase = "tap"
+				pt = 0.0
 		"tap","ready","kakutei":
 			idle_tap += delta
-			# Anticipation: the capsule trembles harder the more it is charged.
-			var wob = shake*0.25+0.01*tier
-			var squash = 1.0+0.12*charge*sin(t*40.0)
-			capsule.rotation = capsule.rotation.lerp(Vector3(0.25,t*(0.8+0.5*tier),sin(t*3)*0.1),delta*6)
-			capsule.position = LAND+Vector3(randf_range(-wob,wob),sin(t*4.0)*0.04+randf_range(-wob,wob),0)
-			capsule.scale = Vector3(squash,2.0-squash,squash)
-			cam_goal_pos = Vector3(0,1.25,5.4)
-			cam_goal_look = Vector3(0,1.0,1.4)
-			machine.position.z = lerpf(machine.position.z,-2.6,delta*2.0)
-			machine.position.y = lerpf(machine.position.y,-0.35,delta*2.0)
+			# Anticipation: the oven rattles harder the hotter it gets.
+			var wob = (shake*0.2+0.006*tier)
+			machine.position = Vector3(randf_range(-wob,wob),randf_range(0,wob),0)
+			machine.rotation.z = sin(t*30.0)*0.004*charge
+			cam_goal_pos = Vector3(0,1.25,5.6)
+			cam_goal_look = Vector3(0,0.95,0.6)
 			if phase == "tap" and idle_tap > 2.2: tap()
 			if phase == "ready" and pt > 2.4: open_capsule()
 			if phase == "kakutei":
@@ -674,26 +639,22 @@ func _process(delta: float) -> void:
 					if feedback: feedback.buzz(0.9,40)
 				if pt > 2.6: phase = "ready"; pt = 2.0
 		"open":
-			var k = clampf(pt/0.6,0,1)
-			# The bow bursts, the lid pops off spinning, the box falls away.
-			cap_halves[0].position = Vector3(-k*0.7,ShopCeremony.out_cubic(k)*1.6,-k*0.4)
-			cap_halves[0].rotation = Vector3(-k*1.2,k*4.0,k*0.8)
-			cap_halves[1].position = Vector3(0,-k*k*1.4,0)
-			cap_halves[1].scale = Vector3.ONE*(1.0-0.4*k)
-			if k >= 1.0: capsule.visible = false
-			machine.position.y = lerpf(machine.position.y,-6.0,delta*3.0)
-			if machine.position.y < -3.0: machine.visible = false
-			var e = clampf((pt-0.15)/0.7,0,1)
+			# The door swings down, the tray slides out, the prize rises.
+			machine.position = machine.position.lerp(Vector3.ZERO,delta*8.0)
+			var k = clampf(pt/0.45,0,1)
+			door.rotation.x = ShopCeremony.out_back(k,1.6)*1.55
+			var s2 = clampf((pt-0.15)/0.4,0,1)
+			tray.position = Vector3(0,0.6,0.1).lerp(Vector3(0,0.66,1.05),ShopCeremony.out_cubic(s2))
+			var e = clampf((pt-0.3)/0.7,0,1)
 			prize_beam.scale = Vector3(ShopCeremony.out_back(e),1,ShopCeremony.out_back(e))
 			if is_instance_valid(prize):
 				prize.scale = Vector3.ONE*maxf(0.01,ShopCeremony.out_elastic(e))*1.25
-				prize.position = LAND+Vector3(0,0.05+0.22*ShopCeremony.out_cubic(e),0.1)
+				prize.position = Vector3(0,0.7,1.05).lerp(LAND+Vector3(0,0.27,0.1),ShopCeremony.out_cubic(e))
 				prize.rotation.y += delta*(10.0*(1.0-e)+0.7)
 			cam_goal_pos = Vector3(0,1.6,6.6)
 			cam_goal_look = Vector3(0,1.15,1.0)
-			if pt > 1.1:
+			if pt > 1.2:
 				phase = "done"
-				machine.visible = false
 				finished.emit()
 		"done":
 			if is_instance_valid(prize):

@@ -23,7 +23,9 @@ func fresh() -> void:
 	data.stock[0] = 2
 	data.merge({"cargo":[],"combo":0,"combo_remaining":0.0,"best_combo":0,"shift_served":0,"shift_claimed":false,"quality":0,"patience":[100.0,100.0,100.0],"lost":0})
 	data.merge({"day":1,"whisk":0,"piping":0,"affection":{},"best_day_stars":{}})
-	data.merge({"achievements":{},"perfects":0,"cleaned":0,"three_stars":0,"upgrades":0,"minis":0,"visits":{}})
+	data.merge({"achievements":{},"perfects":0,"cleaned":0,"three_stars":0,"upgrades":0,"minis":1,"visits":{}})
+	# The shop opens with its employee already working.
+	data.staff = true
 	data.menu = starter_menu()
 
 ## [id, title, description, stat, goal, diamonds, secret]. Secret ones show
@@ -34,10 +36,6 @@ const ACHIEVEMENTS = [
 	["serve_50","人氣小店","累計款待 50 位客人","served",50,3,false],
 	["serve_200","甜點達人","累計款待 200 位客人","served",200,6,false],
 	["serve_1000","小鎮的味道","累計款待 1000 位客人","served",1000,15,false],
-	["combo_5","手感來了","達成 5 連續款待","combo",5,2,false],
-	["combo_10","連擊大師","達成 10 連續款待","combo",10,4,false],
-	["combo_20","傳說連擊","達成 20 連續款待","combo",20,8,false],
-	["combo_30","停不下來","達成 30 連續款待","combo",30,12,false],
 	["perfect_10","完美主義","製作時拿到 10 次 PERFECT","perfects",10,3,false],
 	["perfect_50","匠人之手","製作時拿到 50 次 PERFECT","perfects",50,6,false],
 	["perfect_chain","手不會抖","連續 3 份甜點每一步都是 PERFECT","feat:perfect_chain",3,5,false],
@@ -345,7 +343,7 @@ func complete_order(slot: int, manual: bool = true) -> Dictionary:
 		data.best_combo = maxi(data.best_combo,data.combo)
 		data.affection[guest_id] = int(data.affection.get(guest_id,0)) + (2 if int(data.quality) >= 6 else 1)
 	var earned = price_of(index) + data.decor * 2
-	var tip = int(((data.combo-1)*1.5 + data.quality + (affection_level(guest_id)-1)*2)*ECONOMY) if manual else 0
+	var tip = int((data.quality + (affection_level(guest_id)-1)*2)*ECONOMY) if manual else 0
 	if manual: data.quality = 0
 	earned += tip
 	data.coins += earned
@@ -724,7 +722,8 @@ func load_game(path: String = "", now: int = -1) -> bool:
 	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism","day","whisk","piping","perfects","cleaned","three_stars","upgrades","minis"]: data[key] = int(data[key])
 	if data.staff and int(data.minis) == 0: data.minis = 1
 	# The shop has one employee now (faster than the old trio).
-	data.minis = mini(int(data.minis),1)
+	data.minis = 1
+	data.staff = true
 	if not data.achievements is Dictionary: data.achievements = {}
 	# Saves from before the menu capsule: keep every dish the shop's level had
 	# already unlocked, on top of the three starters.

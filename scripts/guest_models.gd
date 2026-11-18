@@ -7,6 +7,8 @@ extends RefCounted
 ## storybook paint applies to it like the imported plush guests.
 
 const KINDS = ["naidan","naishu"]
+## 奶蛋 and 奶鼠 share one warm butter yellow.
+const SKIN = "f4c74e"
 static var meshes := {}
 
 static func mat(hex: String, rough: float = 0.75, spec: float = 0.3) -> StandardMaterial3D:
@@ -128,7 +130,7 @@ static func build(kind: String) -> Node3D:
 static func naidan() -> Node3D:
 	var root = Node3D.new()
 	root.name = "Naidan"
-	var skin = mat("e6c88e",0.6,0.35)
+	var skin = mat(SKIN,0.6,0.35)
 	var h = 1.18
 	var w = 0.98
 	var body = part(root,lathe("naidan_body",egg_profile(h,w),64,0.94),skin,Vector3.ZERO,"Body")
@@ -158,7 +160,7 @@ static func naidan() -> Node3D:
 static func naishu() -> Node3D:
 	var root = Node3D.new()
 	root.name = "Naishu"
-	var skin = mat("e0c97e",0.7,0.3)
+	var skin = mat(SKIN,0.65,0.3)
 	var pink = mat("eaa98a",0.65,0.3)
 	var h = 1.12
 	# Pear body: wide hips, narrowing into a round head (one surface).

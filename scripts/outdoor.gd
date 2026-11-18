@@ -403,6 +403,8 @@ const LIGHT_KEYS = [
 	[1.00,Color("5e6cc0"),0.00,0.0,-127.0,  Color("4a5a98"),0.28,Color("1a2456"),Color("33407a")],
 ]
 var light_state := {}
+## Set while the mini-game or an achievement plays: the day light waits.
+var hold_light = false
 
 func sample_keys(d: float) -> Array:
 	var i = 0
@@ -494,7 +496,7 @@ func apply_light(delta: float) -> void:
 func _process(delta: float) -> void:
 	t += delta
 	light_tick += delta
-	if light_tick >= 0.1:
+	if light_tick >= 0.1 and not hold_light:
 		apply_light(light_tick)
 		light_tick = 0.0
 	if not reduced: spawn_ambient(delta)

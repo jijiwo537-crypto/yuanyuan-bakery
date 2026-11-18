@@ -135,7 +135,7 @@ func _ready() -> void:
 	ui.add_child(frame_meter)
 	# Fill the font caches ahead of time (see GlyphWarmup).
 	var warm = GlyphWarmup.new()
-	warm.busy = func(): return day_running and not modal.visible
+	warm.busy = func(): return (day_running and not modal.visible) or focus_moment
 	ui.add_child(warm)
 	# Every reward word, at the size it is shown, so none is rasterised mid-play.
 	var digits = "+-0123456789"
@@ -147,7 +147,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(fit_playfield)
 	refresh()
 	if state.offline_reward > 0: call_deferred("welcome_back")
-	elif not state.data.tutorial: call_deferred("show_intro")
+	elif not state.data.tutorial: call_deferred("start_tutorial")
 	else: call_deferred("show_day_start")
 	get_tree().auto_accept_quit = false
 	if measuring:
@@ -414,6 +414,7 @@ func build_ui() -> void:
 	quest_dot.size = Vector2(28,28)
 	quests.add_child(quest_dot)
 	var store = icon_button(ui,"shop",Vector2(1500,350),func(): show_store(),"商店")
+	store_button = store
 	hud_right.append(store)
 	quest_tracker = HUD.QuestTracker.new()
 	quest_tracker.position = Vector2(26,110)
@@ -431,6 +432,7 @@ func build_ui() -> void:
 	combo_banner.position = Vector2(560,24)
 	combo_banner.size = Vector2(480,130)
 	ui.add_child(combo_banner)
+	combo_banner.visible = false   # combos were retired
 	# Always offered between days, so closing any sheet never strands the player.
 	next_day_button = button(ui,"開始新的一天",Rect2(620,790,360,78),show_day_start,"strawberry",26)
 	next_day_button.visible = false
@@ -843,7 +845,7 @@ func served_fx(guest: Node3D, from: Vector2, result: Dictionary, gained: int) ->
 		day_stats.best = maxi(int(day_stats.get("best",0)),int(result.combo))
 		if result.heart_up: day_stats.hearts = int(day_stats.get("hearts",0))+1
 		goal_bar.earned = day_stats.earned
-	if int(result.combo) >= 2: combo_hit(int(result.combo),from)
+
 	check_achievements()
 
 func combo_hit(n: int, at: Vector2) -> void:
@@ -1143,19 +1145,19 @@ func show_gacha() -> void:
 	gacha_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(gacha_ui)
 	var title = HUD.Ribbon.new()
-	title.text = "驚喜甜點盒"
+	title.text = "幸運烤箱"
 	title.font_px = 32
 	title.size = Vector2(380,62)
 	title.position = Vector2(610,26)
 	gacha_ui.add_child(title)
 	chip(gacha_ui,Rect2(590,104,200,40),"擁有 %d 顆" % state.data.stars,"star")
 	chip(gacha_ui,Rect2(810,104,200,40),"菜單 %d / %d" % [state.menu_count(),state.catalog.recipes.size()],"","book")
-	var hint = float_label(gacha_ui,"用 3 顆鑽石打開一盒：金幣、經驗、料理升星，運氣好還有新食譜",Rect2(400,858,800,30),16,Color("ffe9c9"))
+	var hint = float_label(gacha_ui,"放進 3 顆鑽石烤一盒：金幣、經驗、料理升星，運氣好還有新食譜",Rect2(400,858,800,30),16,Color("ffe9c9"))
 	hint.modulate.a = 0.9
-	var b = button(gacha_ui,"打開一盒  {star}3",Rect2(580,716,440,78),draw_prize,"strawberry",30)
+	var b = button(gacha_ui,"烤一盒  {star}3",Rect2(580,716,440,78),draw_prize,"strawberry",30)
 	b.breathe = state.data.motion and state.data.stars >= 3
 	b.disabled = state.data.stars < 3
-	button(gacha_ui,"盒子裡有什麼",Rect2(690,806,220,46),show_rates,"paper",18,true)
+	button(gacha_ui,"烤箱裡有什麼",Rect2(690,806,220,46),show_rates,"paper",18,true)
 	var close = button(gacha_ui,"",Rect2(1480,30,64,66),close_sheet,"strawberry")
 	close.radius = 30
 	var cross = BakeryIcon.new()
@@ -1269,7 +1271,7 @@ func gacha_result() -> void:
 	var desc_text = str(item.description)
 	label(c,desc_text,Rect2(24,128 if show_stars else 100,612,34),18,MUTED,HORIZONTAL_ALIGNMENT_CENTER,0,true)
 	var keep = button(c,"返回" if preview else "收下  {heart}",Rect2(60,170,260,56),show_gacha,"honey" if tier >= 3 else "strawberry",24)
-	var again = button(c,"再開一盒  {star}3",Rect2(340,170,260,56),draw_prize,"mint",22)
+	var again = button(c,"再烤一盒  {star}3",Rect2(340,170,260,56),draw_prize,"mint",22)
 	again.disabled = state.data.stars < 3
 	if motion:
 		UIKit.pop_in(keep,0.6,0.5)
@@ -1281,7 +1283,7 @@ func show_prism(item: Dictionary, preview: bool) -> void:
 
 func show_rates() -> void:
 	active_tab = "rates"
-	var p = new_sheet("盒子裡有什麼","每一盒都會開出下面其中一種。",770,720,true)
+	var p = new_sheet("烤箱裡有什麼","每一盒都會開出下面其中一種。",770,720,true)
 	var c = card(p,Rect2(40,96,640,312))
 	for i in range(state.catalog.rarities.size()):
 		var r = state.catalog.rarities[i]
@@ -1359,7 +1361,26 @@ func daily_gift() -> void:
 
 func show_settings() -> void:
 	active_tab = "settings"
-	var p = new_sheet("小店設定","",430)
+	var p = new_sheet("小店設定","",500)
+	# Start over: two taps, the second within a few seconds.
+	var reset = button(p,"重置進度",Rect2(150,412,250,56),func(): pass,"paper",20)
+	reset.text_color = Color("c0485c")
+	reset.pressed.connect(func():
+		if reset.get_meta("armed",false):
+			reset_progress()
+			return
+		reset.set_meta("armed",true)
+		reset.text = "再按一次，從頭開始"
+		reset.palette = "strawberry"
+		reset.text_color = UIKit.WHITE
+		reset.queue_redraw()
+		get_tree().create_timer(3.0).timeout.connect(func():
+			if is_instance_valid(reset):
+				reset.set_meta("armed",false)
+				reset.text = "重置進度"
+				reset.palette = "paper"
+				reset.text_color = Color("c0485c")
+				reset.queue_redraw()))
 	for i in range(3):
 		var key = ["sound","haptics","motion"][i]
 		var title = ["音效與音樂盒","觸覺回饋","彈性動畫與漂浮光點"][i]
@@ -1548,7 +1569,39 @@ func toast(text: String) -> void:
 
 var booked_seen: Array = []
 var frame_meter: Control
+## True while the baking mini-game or an achievement show is on screen:
+## background work that nobody is looking at waits until it ends, so these
+## two moments always get the whole frame budget.
+var focus_moment = false
+var day_start_button: Control
+var store_button: Control
+var tutorial_active = false
+
+func start_tutorial() -> void:
+	tutorial_active = true
+	# The check-in waits for tomorrow's opening; the first dish is baked by hand.
+	checkin_offered = Progress.today()
+	for i in range(state.data.stock.size()): state.data.stock[i] = 0
+	var tour = Tutorial.new()
+	ui.add_child(tour)
+	tour.finished.connect(func():
+		tutorial_active = false
+		state.data.tutorial = true
+		checkin_offered = ""
+		state.save_soon())
+	tour.start(self)
+
+func update_focus() -> void:
+	var focus = minigame.visible or not achievement_banner.current.is_empty()
+	if focus == focus_moment: return
+	focus_moment = focus
+	if is_instance_valid(icons): icons.moving = not focus
+	if is_instance_valid(world) and is_instance_valid(world.outdoor): world.outdoor.hold_light = focus
+	if is_instance_valid(world) and world.ambience:
+		world.ambience.process_mode = Node.PROCESS_MODE_DISABLED if focus else Node.PROCESS_MODE_INHERIT
+
 func _process(delta: float) -> void:
+	update_focus()
 	# Only full-screen sheets hold the shop still; while baking, the day,
 	# the guests and their patience keep going.
 	var freeze_backdrop = modal.visible
@@ -1560,7 +1613,7 @@ func _process(delta: float) -> void:
 		world.process_mode = world_mode
 		if world_mode == Node.PROCESS_MODE_INHERIT: world.sync(state)
 	boost_cooldown = maxf(0,boost_cooldown-delta)
-	if day_running and not freeze_backdrop and not story_playing:
+	if day_running and not freeze_backdrop and not story_playing and not tutorial_active:
 		day_time += delta
 		tick_rush(delta)
 		world.outdoor.set_daytime(day_time/day_length)
@@ -1579,7 +1632,7 @@ func _process(delta: float) -> void:
 			next_day_button.text = "開始第 %d 天" % int(state.data.day)
 			next_day_button.breathe = state.data.motion
 			UIKit.pop_in(next_day_button,0.0,0.4)
-	if day_running and not freeze_backdrop and not story_playing and world.closing_in > 36.0:
+	if day_running and not freeze_backdrop and not story_playing and not tutorial_active and world.closing_in > 36.0:
 		# Patience only runs once the guest has sat down.
 		for i in range(mini(world.people.size(),state.data.patience.size())):
 			var person = world.people[i]
@@ -1617,7 +1670,7 @@ func _process(delta: float) -> void:
 	if job_visible and not job_box.visible: UIKit.pop_in(job_box,0.0,0.5)
 	job_box.visible = job_visible
 	job_box.position = world_to_ui(Vector3(3.1,2.2,-1.0))-Vector2(152,72)
-	combo_banner.set_combo(int(state.data.combo) if day_running else 0,float(state.data.combo_remaining) if day_running else 0.0,state.combo_window())
+
 	place_pins()
 	place_clean_badges()
 	place_shop_badges()
@@ -1690,9 +1743,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and modal.visible: close_sheet()
 
 func make_recipe_icons() -> void:
+	var dishes = IconStudio.new()
+	add_child(dishes)
+	dishes.build(world,"recipes")
 	icons = IconStudio.new()
 	add_child(icons)
-	icons.build(world)
+	icons.build(world,"hud")
 	for index in range(state.catalog.recipes.size()): recipe_icons.append(IconStudio.recipe(index))
 
 # ------------------------------------------------------------------ day loop
@@ -1735,6 +1791,7 @@ func show_day_start() -> void:
 		label(c,"點這道的客人變多，售價 +50%",Rect2(110,50,360,28),16,MUTED)
 		y = 232
 	var go = button(p,"開店！",Rect2(130,y,340,90),start_day,"strawberry",34)
+	day_start_button = go
 	go.breathe = state.data.motion
 
 func start_day() -> void:
@@ -2727,7 +2784,7 @@ func show_store(tab: String = "") -> void:
 			for i in range(state.catalog.recipes.size()):
 				if state.owns(i): store_card(grid,i,true)
 		"shop":
-			for kind in ["minis","decor","expansion"]: store_shop_card(grid,kind)
+			for kind in ["decor","expansion"]: store_shop_card(grid,kind)
 
 func store_card(grid: Node, i: int, owned: bool) -> void:
 	var r = state.recipe(i)
@@ -2850,3 +2907,14 @@ func note_feats(dish: int, result: Dictionary, patience_left: float) -> void:
 		"laide": if today_weather == "rain": state.feat("laide_rain")
 		"riceball": if id == "redbean_bun": state.feat("riceball_bun")
 		"mimi": if id in ["waffle_honey","castella"]: state.feat("mimi_honey")
+
+## Wipes the save (keeping sound and motion settings) and starts the shop fresh.
+func reset_progress() -> void:
+	var keep = {}
+	for k in ["sound","haptics","motion","fps"]:
+		if state.data.has(k): keep[k] = state.data[k]
+	state.fresh()
+	state.data.merge(keep,true)
+	state.progress.ensure()
+	state.save_game()
+	get_tree().reload_current_scene()

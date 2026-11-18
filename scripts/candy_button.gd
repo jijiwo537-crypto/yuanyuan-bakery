@@ -108,7 +108,7 @@ func draw_caption(area: Rect2, fg: Color) -> void:
 		width += icon_size*0.9 if p is Dictionary else f.get_string_size(p,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px).x
 	var x = area.position.x+(area.size.x-width)*0.5
 	var baseline = area.position.y+area.size.y*0.5+font_px*0.36
-	var outline = 0 if ghost else maxi(4,int(font_px*0.28))
+	var outline = 0 if ghost else maxi(4,int(font_px*0.22))
 	var outline_color = Color(UIKit.COCOA,0.85) if not disabled else Color("a3958a")
 	for p in parts:
 		if p is Dictionary:

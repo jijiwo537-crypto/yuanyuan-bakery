@@ -63,7 +63,7 @@ class Ribbon extends Control:
 		var f = UIKit.bold()
 		var sz = f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px)
 		var pos = Vector2((size.x-sz.x)*0.5,h*0.5+font_px*0.36)
-		draw_string_outline(f,pos,text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px,9,UIKit.COCOA)
+		draw_string_outline(f,pos,text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px,7,UIKit.COCOA)
 		draw_string(f,pos,text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px,UIKit.WHITE)
 
 

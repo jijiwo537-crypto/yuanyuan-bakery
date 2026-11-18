@@ -40,8 +40,8 @@ static func bold() -> FontVariation:
 	if _bold == null:
 		_bold = FontVariation.new()
 		_bold.base_font = font()
-		_bold.variation_embolden = 0.85
-		_bold.spacing_glyph = 1
+		_bold.variation_embolden = 0.6
+		_bold.spacing_glyph = 2
 	return _bold
 
 static func box(color: Color, radius: float, border: Color = Color.TRANSPARENT, border_width: int = 0) -> StyleBoxFlat:

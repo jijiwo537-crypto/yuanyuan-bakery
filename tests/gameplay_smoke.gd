@@ -15,6 +15,9 @@ func run() -> void:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
 	game.state.data.tutorial = true
 	root.add_child(game)
+	# This route is walked by hand: send the employee home for the test.
+	for m in game.world.minis: m.queue_free()
+	game.world.minis.clear()
 	# Game time in milliseconds: the test runs faster than real time.
 	var arrivals: Array[int] = []
 	game.world.guest_arrived.connect(func(_slot: int): arrivals.append(int(game.world.t*1000.0)))
