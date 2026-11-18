@@ -96,8 +96,225 @@ static func waffle(w: BakeryWorld, parent: Node3D, pos: Vector3, tilt: float) ->
 	w.box(root,Vector3(0,0.02,0),Vector3(size,0.05,size),"c78738")
 	return root
 
+
+## A torus patch: u around the ring, v around the tube between v0 and v1
+## (radians, 0 = outer equator, PI/2 = top). `edge` lets the v1 edge wave
+## (glaze drips). Returns one smooth mesh.
+static func torus_patch(key: String, R: float, r: float, v0: float, v1: float, flat: float = 0.78, grow: float = 0.0, drips: int = 0, drip_amp: float = 0.0, segs_u: int = 64, segs_v: int = 18) -> ArrayMesh:
+	if cache.has(key): return cache[key]
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pts = []
+	for i in range(segs_u+1):
+		var u = TAU*i/segs_u
+		var row = []
+		for j in range(segs_v+1):
+			var k = float(j)/segs_v
+			var lo = v0
+			var hi = v1
+			if drips > 0:
+				# The lower edge sags in rounded drips.
+				var w = pow(maxf(0.0,sin(u*drips+sin(u*3.0)*1.3)),3.0)
+				lo = v0-drip_amp*w
+			var v = lerpf(lo,hi,k)
+			var rr = r+grow
+			var p = Vector3((R+rr*cos(v))*cos(u),rr*sin(v)*flat,(R+rr*cos(v))*sin(u))
+			row.append(p)
+		pts.append(row)
+	for i in range(segs_u):
+		for j in range(segs_v):
+			var a = pts[i][j]; var b = pts[i+1][j]; var c = pts[i+1][j+1]; var d = pts[i][j+1]
+			for q in [a,c,b,a,d,c]: st.add_vertex(q)
+	st.index()
+	st.generate_normals()
+	var m = st.commit()
+	cache[key] = m
+	return m
+
+## Sprinkles scattered on the glaze: thin capsules lying on the surface,
+## merged into one mesh per colour.
+static func sprinkles(key: String, R: float, r: float, flat: float, count: int, seed_n: int) -> ArrayMesh:
+	if cache.has(key): return cache[key]
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = seed_n
+	for n in range(count):
+		var u = rng.randf()*TAU
+		var v = rng.randf_range(0.7,2.2)
+		var rr = r+0.012
+		var p = Vector3((R+rr*cos(v))*cos(u),rr*sin(v)*flat+0.004,(R+rr*cos(v))*sin(u))
+		var c = CapsuleMesh.new()
+		c.radius = 0.008
+		c.height = 0.045
+		c.radial_segments = 6
+		c.rings = 2
+		var basis = Basis(Vector3.UP,rng.randf()*TAU)*Basis(Vector3.RIGHT,PI/2)
+		st.append_from(c,0,Transform3D(basis,p))
+	var m = st.commit()
+	cache[key] = m
+	return m
+
+static func donut(w: BakeryWorld, root: Node3D, flavor: String) -> void:
+	var R = 0.2
+	var r = 0.12
+	var flat = 0.8
+	var d = Node3D.new()
+	d.position = Vector3(0,0.065+r*flat,0)
+	d.rotation = Vector3(0.12,0.4,0.05)
+	root.add_child(d)
+	# Fried dough, with the pale band a donut gets where it floats in the oil.
+	w.part(d,torus_patch("donut_dough",R,r,-PI,PI,flat),Vector3.ZERO,"cf8a45")
+	w.part(d,torus_patch("donut_band",R,r,-0.22,0.22,flat,0.0015,0,0.0,64,4),Vector3.ZERO,"f2d39a")
+	match flavor:
+		"plain":
+			# A thin sugar glaze over the whole top, shiny and slightly see-through.
+			var glaze = w.part(d,torus_patch("donut_glaze_thin",R,r,0.3,PI-0.3,flat,0.004,9,0.25),Vector3.ZERO,"e9b071")
+			glaze.material_override = gloss(w,"e6ad6c",0.15)
+			for k in range(10):
+				var u = k*0.63
+				w.ball(d,Vector3((R+0.02)*cos(u),r*flat+0.006,(R+0.02)*sin(u)),Vector3(0.02,0.006,0.012),"fff6e6")
+		"milk":
+			# Condensed milk: a thick white ribbon drizzled back and forth.
+			var base_glaze = w.part(d,torus_patch("donut_glaze_milkbase",R,r,0.3,PI-0.3,flat,0.003,9,0.2),Vector3.ZERO,"e3a565")
+			base_glaze.material_override = gloss(w,"e3a565",0.2)
+			var pts = []
+			for i in range(60):
+				var t = float(i)/59.0
+				var u = t*TAU*1.0
+				var v = PI*0.5+0.6*sin(t*TAU*6.0)
+				var rr = r+0.012
+				pts.append(Vector3((R+rr*cos(v))*cos(u),rr*sin(v)*flat+0.006,(R+rr*cos(v))*sin(u)))
+			var ribbon = w.part(d,GuestModels.tube("donut_milk_ribbon",pts,0.009,0.009,8),Vector3.ZERO,"fffaf0")
+			ribbon.material_override = gloss(w,"fffaf0",0.3)
+		_:
+			var icing_col = {"choco":"4a2414","berry":"f48aa8"}.get(flavor,"f48aa8")
+			var icing = w.part(d,torus_patch("donut_icing",R,r,0.18,PI-0.18,flat,0.006,7,0.32),Vector3.ZERO,icing_col)
+			icing.material_override = gloss(w,icing_col,0.2 if flavor == "choco" else 0.3)
+			var cols = ["fffaf0","7ccfaf","f8c85e","8fb6f0"] if flavor == "choco" else ["fffaf0","e2475a","f8c85e"]
+			for i in range(cols.size()):
+				w.part(d,sprinkles("sprinkle_%s_%d" % [flavor,i],R,r+0.006,flat,14,i*31+(7 if flavor == "choco" else 3)),Vector3.ZERO,cols[i])
+			if flavor == "berry":
+				for k in range(5):
+					var u = k*1.26+0.3
+					w.ball(d,Vector3((R+0.03)*cos(u),r*flat+0.012,(R+0.03)*sin(u)),Vector3(0.035,0.016,0.03),"c8203c")
+
+## Thick-cut toast lying flat: a loaf-shaped slab (square base, domed top),
+## golden crust round the edge, soft crumb on top cut into four squares.
+static func loaf_outline(w: float, d: float, dome: float, n: int = 12) -> PackedVector2Array:
+	var out = PackedVector2Array()
+	var cr = 0.035
+	# Bottom edge (square end of the slice), rounded corners.
+	out.append(Vector2(-w*0.5+cr,d*0.5))
+	out.append(Vector2(w*0.5-cr,d*0.5))
+	out.append(Vector2(w*0.5,d*0.5-cr))
+	# Sides up to the dome.
+	out.append(Vector2(w*0.5,-d*0.5+dome*0.6))
+	# Mushroom top: wider than the sides, a soft arch.
+	for i in range(n+1):
+		var a = PI*float(i)/n
+		out.append(Vector2(cos(a)*(w*0.5+0.025),-d*0.5+dome*0.4-sin(a)*dome))
+	out.append(Vector2(-w*0.5,-d*0.5+dome*0.6))
+	out.append(Vector2(-w*0.5,d*0.5-cr))
+	return out
+
+static func extrude(key: String, outline: PackedVector2Array, y0: float, y1: float) -> ArrayMesh:
+	if cache.has(key): return cache[key]
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n = outline.size()
+	for i in range(n):
+		var a = outline[i]
+		var b = outline[(i+1)%n]
+		var q = [Vector3(a.x,y0,a.y),Vector3(b.x,y0,b.y),Vector3(b.x,y1,b.y),Vector3(a.x,y1,a.y)]
+		for v in [q[0],q[2],q[1],q[0],q[3],q[2]]: st.add_vertex(v)
+	var tris = Geometry2D.triangulate_polygon(outline)
+	for i in range(0,tris.size(),3):
+		var a = outline[tris[i]]; var b = outline[tris[i+1]]; var c = outline[tris[i+2]]
+		for v in [Vector3(a.x,y1,a.y),Vector3(c.x,y1,c.y),Vector3(b.x,y1,b.y)]: st.add_vertex(v)
+		for v in [Vector3(a.x,y0,a.y),Vector3(b.x,y0,b.y),Vector3(c.x,y0,c.y)]: st.add_vertex(v)
+	st.generate_normals()
+	var m = st.commit()
+	cache[key] = m
+	return m
+
+static func inset(outline: PackedVector2Array, by: float) -> PackedVector2Array:
+	var res = Geometry2D.offset_polygon(outline,-by,Geometry2D.JOIN_ROUND)
+	return res[0] if not res.is_empty() else outline
+
+static func toast(w: BakeryWorld, root: Node3D, flavor: String) -> void:
+	var slab = Node3D.new()
+	slab.position = Vector3(0,0.065,0)
+	slab.rotation.y = 0.35
+	root.add_child(slab)
+	var outline = loaf_outline(0.46,0.46,0.12)
+	var y_top = 0.2
+	w.part(slab,extrude("toast_crust",outline,0.0,y_top-0.012),Vector3.ZERO,"cf9a58")
+	var crumb_shape = inset(outline,0.028)
+	var crumb = w.part(slab,extrude("toast_crumb",crumb_shape,y_top-0.03,y_top),Vector3.ZERO,"f6e2b6")
+	# Four squares: two shallow cross cuts.
+	var cuts = merged_boxes("toast_cross",[[Vector3(0,y_top+0.001,0),Vector3(0.012,0.006,0.44)],[Vector3(0,y_top+0.001,0),Vector3(0.44,0.006,0.012)]])
+	match flavor:
+		"choco":
+			var spread = w.part(slab,extrude("toast_choco_spread",inset(crumb_shape,0.012),y_top,y_top+0.018),Vector3.ZERO,"4a2416")
+			spread.material_override = gloss(w,"4a2416",0.18)
+			w.part(slab,cuts,Vector3(0,0.018,0),"2e160c")
+			var pts = []
+			for i in range(40):
+				var t = float(i)/39
+				pts.append(Vector3(lerpf(-0.17,0.17,t),y_top+0.03,0.15*sin(t*TAU*2.5)))
+			var drizzle = w.part(slab,GuestModels.tube("toast_choco_drizzle",pts,0.009,0.009,6),Vector3.ZERO,"fff3dc")
+			drizzle.material_override = gloss(w,"fff3dc",0.3)
+			cream(w,slab,Vector3(0.09,y_top+0.02,0.08),0.55)
+			for k in range(6): w.box(slab,Vector3(-0.12+k*0.045,y_top+0.03,-0.1+0.03*sin(k*1.7)),Vector3(0.03,0.012,0.018),"6b3a22")
+		"crumble":
+			# Milk crumble: a golden, bumpy crust baked on top, cut in four.
+			w.part(slab,extrude("toast_crumble_base",inset(crumb_shape,0.012),y_top,y_top+0.016),Vector3.ZERO,"f0c464")
+			w.part(slab,crumbles("toast_crumbles",0.16,90,5),Vector3(0,y_top+0.016,0),"e9b04a")
+			w.part(slab,cuts,Vector3(0,0.03,0),"b4782c")
+			var butter = w.box(slab,Vector3(0.05,y_top+0.055,0.04),Vector3(0.075,0.04,0.075),"fff0a8")
+			butter.material_override = gloss(w,"fff0a8",0.3)
+		"peanut":
+			var pb = w.part(slab,extrude("toast_peanut",inset(crumb_shape,0.012),y_top,y_top+0.018),Vector3.ZERO,"c98a45")
+			pb.material_override = gloss(w,"c98a45",0.35)
+			w.part(slab,cuts,Vector3(0,0.018,0),"8a5a2c")
+			w.part(slab,crumbles("toast_peanut_bits",0.15,26,9),Vector3(0,y_top+0.02,0),"e8c27e")
+		"matcha":
+			var mt = w.part(slab,extrude("toast_matcha",inset(crumb_shape,0.012),y_top,y_top+0.018),Vector3.ZERO,"8fb36a")
+			mt.material_override = gloss(w,"8fb36a",0.35)
+			w.part(slab,cuts,Vector3(0,0.018,0),"5f8a44")
+			w.part(slab,crumbles("toast_redbean",0.13,22,13),Vector3(0,y_top+0.022,0),"6e2f34")
+		_:
+			var jam = w.part(slab,extrude("toast_jam",inset(crumb_shape,0.014),y_top,y_top+0.014),Vector3.ZERO,"e2475a")
+			jam.material_override = gloss(w,"d63650",0.15)
+			w.part(slab,cuts,Vector3(0,0.014,0),"a5223a")
+			for k in range(4):
+				var a = k*PI*0.5+PI*0.25
+				strawberry(w,slab,Vector3(cos(a)*0.1,y_top+0.06,sin(a)*0.1),0.85,PI/2)
+			cream(w,slab,Vector3(0,y_top+0.015,0),0.7)
+
+## Little crumble lumps over a square, merged into one mesh.
+static func crumbles(key: String, half: float, count: int, seed_n: int) -> ArrayMesh:
+	if cache.has(key): return cache[key]
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = seed_n
+	for n in range(count):
+		var s = SphereMesh.new()
+		var r = rng.randf_range(0.012,0.022)
+		s.radius = r
+		s.height = r*1.4
+		s.radial_segments = 8
+		s.rings = 4
+		st.append_from(s,0,Transform3D(Basis(),Vector3(rng.randf_range(-half,half),r*0.3,rng.randf_range(-half,half))))
+	var m = st.commit()
+	cache[key] = m
+	return m
+
 static func build(w: BakeryWorld, root: Node3D, kind: String, flavor: String) -> void:
 	match kind:
+		"donut": donut(w,root,flavor)
 		"waffle":
 			var top = waffle(w,root,Vector3(0,0.09,0),0.0)
 			var lid = waffle(w,root,Vector3(0.05,0.2,0.03),0.12)
@@ -201,36 +418,7 @@ static func build(w: BakeryWorld, root: Node3D, kind: String, flavor: String) ->
 			w.ball(root,Vector3(0.15,0.42,0.06),Vector3(0.2,0.16,0.2),"fff3dc")
 			var sauce = w.ball(root,Vector3(0.15,0.48,0.06),Vector3(0.14,0.04,0.14),"4a2416")
 			sauce.material_override = gloss(w,"4a2416")
-		"toast":
-			# Thick-cut milk toast with a domed top crust.
-			w.box(root,Vector3(0,0.17,0),Vector3(0.5,0.22,0.46),"c98a45")
-			w.box(root,Vector3(0,0.175,0),Vector3(0.46,0.215,0.47),"f7e2b5")
-			var dome = w.cylinder(root,Vector3(0,0.17,-0.06),0.25,0.47,"c98a45")
-			dome.rotation.x = PI/2
-			dome.scale = Vector3(1,1,0.55)
-			var top_y = 0.29
-			match flavor:
-				"choco":
-					var spread = w.box(root,Vector3(0,top_y,0),Vector3(0.44,0.03,0.42),"4a2416")
-					spread.material_override = gloss(w,"4a2416")
-					for k in range(4):
-						var line = w.box(root,Vector3(-0.15+k*0.1,top_y+0.025,0),Vector3(0.015,0.015,0.4),"fff3dc")
-						line.rotation.y = 0.5
-					w.ball(root,Vector3(0.1,top_y+0.06,0.08),Vector3(0.14,0.1,0.14),"fff3dc")
-				"crumble":
-					# Milk crumble baked golden, cut into a crosshatch.
-					w.box(root,Vector3(0,top_y,0),Vector3(0.44,0.04,0.42),"f2c66d")
-					var cuts = []
-					for k in range(4):
-						cuts.append([Vector3(-0.15+k*0.1,0,0),Vector3(0.016,0.02,0.42)])
-						cuts.append([Vector3(0,0,-0.15+k*0.1),Vector3(0.44,0.02,0.016)])
-					w.part(root,merged_boxes("toast_cuts",cuts),Vector3(0,top_y+0.016,0),"d89a3c")
-					w.box(root,Vector3(0.02,top_y+0.05,0),Vector3(0.1,0.05,0.1),"fff0a8")
-				_:
-					var jam = w.box(root,Vector3(0,top_y,0),Vector3(0.44,0.03,0.42),"e2475a")
-					jam.material_override = gloss(w,"e2475a",0.5)
-					for k in range(4): strawberry(w,root,Vector3(-0.13+k*0.09,top_y+0.07,0.08*sin(k*2.0)),0.85,PI/2)
-					cream(w,root,Vector3(0.04,top_y+0.02,-0.1),0.7)
+		"toast": toast(w,root,flavor)
 		"bun":
 			# A glossy round bun with a sesame dimple; one is torn open.
 			var whole = w.ball(root,Vector3(-0.1,0.17,-0.04),Vector3(0.4,0.26,0.38),"c98a45")
@@ -255,6 +443,42 @@ static func build(w: BakeryWorld, root: Node3D, kind: String, flavor: String) ->
 			for k in range(4):
 				var g = w.ball(root,Vector3(0.3+0.04*(k%2),0.08,-0.05+k*0.06),Vector3.ONE*0.07,"6b3a99")
 				g.material_override = gloss(w,"6b3a99",0.2)
+		"castella":
+			# Honey castella: golden sponge, a dark caramelised top, paper below.
+			for k in range(2):
+				var piece = Node3D.new()
+				piece.position = Vector3(-0.1+k*0.21,0.065,0.03*k)
+				piece.rotation.y = 0.15-0.3*k
+				root.add_child(piece)
+				w.box(piece,Vector3(0,0.012,0),Vector3(0.2,0.024,0.3),"f6ead6")
+				w.box(piece,Vector3(0,0.13,0),Vector3(0.18,0.21,0.28),"f6cf5e")
+				var top = w.box(piece,Vector3(0,0.245,0),Vector3(0.18,0.025,0.28),"7a3f1c")
+				top.material_override = gloss(w,"7a3f1c",0.4)
+				w.box(piece,Vector3(0,0.024,0),Vector3(0.18,0.02,0.28),"8a4f22")
+		"dorayaki":
+			# Two soft pancakes with a thick red bean filling showing at the side.
+			var dr = Node3D.new()
+			dr.position = Vector3(0,0.07,0)
+			dr.rotation = Vector3(0.0,0.3,0.25)
+			root.add_child(dr)
+			for k in [0,1]:
+				var cake = w.cylinder(dr,Vector3(0,0.04+k*0.11,0),0.22,0.07,"b8652c",0.2 if k == 0 else 0.22)
+				w.ball(dr,Vector3(0,0.08+k*0.07,0),Vector3(0.44,0.06,0.44),"c97a3a")
+			w.ball(dr,Vector3(0,0.1,0),Vector3(0.43,0.07,0.43),"5c2328")
+			for k in range(8): w.ball(dr,Vector3(cos(k*0.8)*0.2,0.1,sin(k*0.8)*0.2),Vector3.ONE*0.03,"6e2f34")
+		"eggtart":
+			# Portuguese egg tart: flaky fluted shell, glossy custard with
+			# caramelised spots.
+			var ridges = []
+			for k in range(20):
+				var ang = k*TAU/20
+				ridges.append([Vector3(cos(ang)*0.2,0.11,sin(ang)*0.2),Vector3(0.05,0.1,0.04),-ang])
+			w.part(root,merged_boxes("tart_flutes",ridges),Vector3.ZERO,"e4a85a")
+			w.cylinder(root,Vector3(0,0.11,0),0.2,0.1,"e4a85a",0.22)
+			var custard = w.cylinder(root,Vector3(0,0.16,0),0.18,0.03,"f9d65c")
+			custard.material_override = gloss(w,"f9d65c",0.25)
+			w.ball(root,Vector3(0,0.17,0),Vector3(0.34,0.05,0.34),"f9d65c")
+			for k in range(6): w.ball(root,Vector3(cos(k*1.1)*0.09,0.19,sin(k*1.1)*0.09),Vector3(0.06,0.015,0.05),"8a4a1c")
 		"drink_float":
 			# A footed Showa soda glass: soda, ice, a scoop and a cherry.
 			w.cylinder(root,Vector3(0,0.02,0),0.16,0.03,"e8f4f8")

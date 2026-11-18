@@ -220,6 +220,8 @@ func check_in() -> Dictionary:
 	if day == 7: c.weeks = int(c.weeks)+1
 	grant(reward)
 	record("checkin")
+	state.feat("streak",day+7*int(c.weeks)-(7 if day == 7 else 0))
+	if int(Time.get_time_dict_from_system().hour) < 7: state.feat("early_bird")
 	return reward
 
 # ------------------------------------------------------------------ rewards

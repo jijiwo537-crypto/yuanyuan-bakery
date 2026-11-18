@@ -140,7 +140,8 @@
     "oven"
    ],
    "rarity": 1,
-   "desc": "草莓糖霜撒上彩色糖粒。"
+   "desc": "粉紅草莓糖霜，撒上繽紛糖粒與草莓碎。",
+   "flavor": "berry"
   },
   {
    "id": "tea",
@@ -768,6 +769,152 @@
    ],
    "rarity": 0,
    "desc": "冰冰涼涼、搖搖晃晃的紫色果凍。"
+  },
+  {
+   "id": "donut_plain",
+   "name": "原味甜甜圈",
+   "short": "原味甜甜圈",
+   "cost": 2,
+   "price": 16,
+   "seconds": 4,
+   "level": 1,
+   "color": "e6ad6c",
+   "kind": "donut",
+   "flavor": "plain",
+   "steps": [
+    "whisk",
+    "oven"
+   ],
+   "rarity": 0,
+   "desc": "薄薄一層糖霜，咬下去鬆鬆軟軟。"
+  },
+  {
+   "id": "donut_choco",
+   "name": "巧克力甜甜圈",
+   "short": "巧克力甜甜圈",
+   "cost": 3,
+   "price": 26,
+   "seconds": 5,
+   "level": 2,
+   "color": "4a2414",
+   "kind": "donut",
+   "flavor": "choco",
+   "steps": [
+    "whisk",
+    "oven",
+    "piping"
+   ],
+   "rarity": 1,
+   "desc": "濃濃巧克力淋面，撒滿彩色糖粒。"
+  },
+  {
+   "id": "donut_milk",
+   "name": "煉乳甜甜圈",
+   "short": "煉乳甜甜圈",
+   "cost": 3,
+   "price": 24,
+   "seconds": 5,
+   "level": 2,
+   "color": "fffaf0",
+   "kind": "donut",
+   "flavor": "milk",
+   "steps": [
+    "whisk",
+    "oven",
+    "piping"
+   ],
+   "rarity": 1,
+   "desc": "香甜煉乳來回淋成一條條白色緞帶。"
+  },
+  {
+   "id": "toast_peanut",
+   "name": "花生厚片",
+   "short": "花生厚片",
+   "cost": 2,
+   "price": 16,
+   "seconds": 4,
+   "level": 1,
+   "color": "c98a45",
+   "kind": "toast",
+   "flavor": "peanut",
+   "steps": [
+    "oven",
+    "piping"
+   ],
+   "rarity": 0,
+   "desc": "厚厚的花生醬，撒上脆脆花生碎。"
+  },
+  {
+   "id": "toast_matcha",
+   "name": "抹茶紅豆厚片",
+   "short": "抹茶厚片",
+   "cost": 3,
+   "price": 22,
+   "seconds": 4,
+   "level": 2,
+   "color": "8fb36a",
+   "kind": "toast",
+   "flavor": "matcha",
+   "steps": [
+    "oven",
+    "piping"
+   ],
+   "rarity": 1,
+   "desc": "抹茶抹醬配上一顆顆蜜紅豆。"
+  },
+  {
+   "id": "castella",
+   "name": "蜂蜜蛋糕",
+   "short": "蜂蜜蛋糕",
+   "cost": 4,
+   "price": 28,
+   "seconds": 6,
+   "level": 2,
+   "color": "f6cf5e",
+   "kind": "castella",
+   "flavor": "",
+   "steps": [
+    "whisk",
+    "oven"
+   ],
+   "rarity": 1,
+   "desc": "綿密的長崎蛋糕，頂上一層焦糖色蜂蜜。"
+  },
+  {
+   "id": "dorayaki",
+   "name": "銅鑼燒",
+   "short": "銅鑼燒",
+   "cost": 3,
+   "price": 24,
+   "seconds": 5,
+   "level": 2,
+   "color": "b8652c",
+   "kind": "dorayaki",
+   "flavor": "",
+   "steps": [
+    "whisk",
+    "oven"
+   ],
+   "rarity": 1,
+   "desc": "兩片鬆軟餅皮，夾著滿滿紅豆餡。"
+  },
+  {
+   "id": "eggtart",
+   "name": "葡式蛋塔",
+   "short": "蛋塔",
+   "cost": 3,
+   "price": 24,
+   "seconds": 5,
+   "level": 2,
+   "color": "f9d65c",
+   "kind": "eggtart",
+   "flavor": "",
+   "steps": [
+    "whisk",
+    "oven"
+   ],
+   "rarity": 1,
+   "desc": "酥脆塔皮，表面烤出焦糖斑點的蛋奶餡。"
   }
  ],
  "rarities": [

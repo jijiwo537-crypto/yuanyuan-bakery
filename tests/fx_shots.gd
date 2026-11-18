@@ -337,3 +337,25 @@ func shot_dishes() -> void:
 	await RenderingServer.frame_post_draw
 	vp.get_texture().get_image().save_png(out_dir+"dishes.png")
 	print("CAPTURE dishes")
+
+func shot_box() -> void:
+	game.state.data.stars = 99
+	game.state.data.pity_legend = 59
+	game.show_gacha()
+	await wait(30)
+	await capture("box_idle")
+	game.draw_prize()
+	await wait(50)
+	await capture("box_lift")
+	await wait(60)
+	await capture("box_tap")
+	for k in range(3):
+		if game.gacha.phase == "tap": game.gacha.tap()
+		await wait(35)
+	await capture("box_tier")
+	print("phase ",game.gacha.phase," tier ",game.gacha.tier," item ",game.gacha.item)
+	if game.gacha.phase != "open" and game.gacha.phase != "done": game.gacha.open_capsule()
+	await wait(25)
+	await capture("box_open")
+	await wait(160)
+	await capture("box_result")

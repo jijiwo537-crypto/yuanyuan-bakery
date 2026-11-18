@@ -147,9 +147,10 @@ static func naidan() -> Node3D:
 	var ridge = part(root,sphere(0.07),skin,Vector3(0,h*0.6,rr2*0.94-0.035),"Brow")
 	ridge.scale = Vector3(0.7,1.0,0.42)
 	# Beak: a pale, flattened lozenge with a gentle smile.
-	var beak = part(root,sphere(0.1),mat("e9b588",0.45,0.45),Vector3(0,h*0.545,rr2*0.94-0.004),"Beak")
-	beak.scale = Vector3(1.5,0.3,0.5)
-	beak.rotation.x = 0.1
+	# Just a gentle smile line under the brow.
+	var smile_r = radius_at(egg_profile(h,w),h*0.54)
+	var smile = part(root,tube("naidan_smile",arc_points(0.085,0.016,11),0.0075,0.0075,6),mat("b98a5c",0.5,0.2),Vector3(0,h*0.54,smile_r*0.94-0.002),"Smile")
+	smile.rotation.x = -0.25
 	return root
 
 ## 奶鼠: a pear-shaped yellow mouse with huge round ears (pink inside),
@@ -192,24 +193,16 @@ static func naishu() -> Node3D:
 		eye(root,p,0.052,"15110f",Vector3(side*0.35,0.05,1).normalized(),"d8e6b0")
 	var smile = part(root,tube("naishu_smile",arc_points(0.075,0.02,9),0.009,0.009,6),mat("6b4a2a",0.5,0.2),Vector3(0,face_y-0.085,fr*0.93),"Smile")
 	smile.rotation.x = -0.15
-	# Arms: the right one raised in a wave, the left one resting on the hip.
-	var wave = Node3D.new()
-	wave.name = "Arm wave"
-	wave.position = Vector3(0.36,0.6,0.04)
-	wave.rotation = Vector3(0.1,0,-0.42)
-	root.add_child(wave)
-	var upper = part(wave,capsule(0.075,0.32),skin,Vector3(0,0.13,0))
-	var hand = part(wave,sphere(0.085),skin,Vector3(0,0.3,0.0))
-	hand.scale = Vector3(1.05,1.0,0.6)
-	for k in range(3):
-		var finger = part(wave,sphere(0.03),skin,Vector3(-0.045+k*0.045,0.375,0.0))
-		finger.scale = Vector3(0.8,1.2,0.7)
-	var rest = Node3D.new()
-	rest.name = "Arm rest"
-	rest.position = Vector3(-0.37,0.5,0.02)
-	rest.rotation = Vector3(0.15,0,0.65)
-	root.add_child(rest)
-	part(rest,capsule(0.07,0.26),skin,Vector3(0,-0.1,0))
+	# Arms hang naturally at the sides, paws just off the hips.
+	for side in [-1.0,1.0]:
+		var arm = Node3D.new()
+		arm.name = "Arm "+("R" if side > 0 else "L")
+		arm.position = Vector3(side*0.4,0.66,0.04)
+		arm.rotation = Vector3(0.08,0,side*0.3)
+		root.add_child(arm)
+		part(arm,capsule(0.07,0.3),skin,Vector3(0,-0.13,0))
+		var paw = part(arm,sphere(0.075),skin,Vector3(side*0.01,-0.29,0.01))
+		paw.scale = Vector3(0.95,1.0,0.75)
 	# Feet as real nodes so the actor can step with them.
 	for side in [-1.0,1.0]:
 		var foot = Node3D.new()

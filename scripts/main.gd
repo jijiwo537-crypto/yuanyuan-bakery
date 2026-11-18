@@ -26,6 +26,10 @@ var sheet_after := Callable()
 var checkin_offered = ""
 var quest_tab = "main"
 var story: Story
+## Moments of the current day, for the "feat" achievements.
+var day_guest_ids: Dictionary = {}
+var rush_served = 0
+var perfect_chain = 0
 var story_playing = false
 ## Gameplay spice: today's featured dish, VIP seats, and the lunch rush.
 var vip_slots: Dictionary = {}
@@ -98,6 +102,8 @@ var prize_camera: Camera3D
 
 func _ready() -> void:
 	story = Story.new(state)
+	var hour = int(Time.get_time_dict_from_system().hour)
+	if hour < 4: state.feat("night_owl")
 	var measuring = FileAccess.file_exists("user://measure_next_launch")
 	if measuring:
 		DirAccess.remove_absolute("user://measure_next_launch")
@@ -136,7 +142,7 @@ func _ready() -> void:
 	PopText.prewarm(ui,[[digits+" EXP",32],[digits,48],[digits,40],[digits,32],[digits+"好感度 Lv.UPGRADE!★",40],["LEVEL UP!★"+digits,48],["LEVEL UP!",104],
 		["完美出爐！NEW",70],["好吃！完成！",58],["下一份！小圓圓送餐中吃完還想再點！",32],
 		["MISSOK",44],["OK",48],["GOOD",54],["GREAT",64],["PERFECT!",84],
-		["開店囉!打烊囉故事完成第章0123456789！",118,"ceremony"],["午間尖峰！",58],["本日推薦VIP×2・尖峰+0123456789",32]])
+		["開店囉!打烊囉故事完成第章0123456789！",118,"ceremony"],["UP!JUMPWHITEBLUPRGODSTARYNIH日常珍藏夢幻傳說星夜",48],["UP!JUMPWHITEBLUPRGODSTARYNIH",58],["午間尖峰！",58],["本日推薦VIP×2・尖峰+0123456789",32]])
 	world.refresh_upgrade_props(state)
 	get_viewport().size_changed.connect(fit_playfield)
 	refresh()
@@ -703,10 +709,12 @@ func manager_arrived(action: String, index: int) -> void:
 			var special_story = str(story.request.event) if int(story.request.get("slot",-1)) == index and int(story.request.get("recipe",-1)) == dish else ""
 			var was_vip = vip_slots.has(index)
 			var was_great = int(state.data.quality) >= 6
+			var patience_left = float(state.data.patience[index]) if index < state.data.patience.size() else 100.0
 			var result = state.deliver(index)
 			if not result.is_empty():
 				if is_instance_valid(guest): guest.set_meta("served",dish)
 				served_bonus(index,dish,result,was_vip,was_great,special_story,guest)
+				note_feats(dish,result,patience_left)
 				# Decide before anything refreshes the room, so a guest who stays
 				# is never swapped out mid-celebration.
 				var from_stay = world_to_ui((guest.global_position if is_instance_valid(guest) else Vector3.ZERO)+Vector3(0,1.2,0))
@@ -772,6 +780,9 @@ func minigame_done(quality: int, perfects: int) -> void:
 	if day_running: day_stats.perfect = int(day_stats.get("perfect",0))+perfects
 	state.data.perfects = int(state.data.get("perfects",0))+perfects
 	if perfects > 0: state.progress.record("perfect",perfects)
+	# Every step PERFECT, several dishes in a row.
+	perfect_chain = perfect_chain+1 if perfects >= state.steps_for(cooking_recipe).size() else 0
+	state.feat("perfect_chain",perfect_chain)
 	# Success: the dish pops up from its station in a ring of sparkles.
 	var made_at: Vector3 = BakeryWorld.STATIONS[state.station(cooking_recipe)].glow
 	world.set_station("")
@@ -1132,20 +1143,19 @@ func show_gacha() -> void:
 	gacha_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(gacha_ui)
 	var title = HUD.Ribbon.new()
-	title.text = "收藏扭蛋機"
+	title.text = "驚喜甜點盒"
 	title.font_px = 32
 	title.size = Vector2(380,62)
 	title.position = Vector2(610,26)
 	gacha_ui.add_child(title)
 	chip(gacha_ui,Rect2(590,104,200,40),"擁有 %d 顆" % state.data.stars,"star")
 	chip(gacha_ui,Rect2(810,104,200,40),"菜單 %d / %d" % [state.menu_count(),state.catalog.recipes.size()],"","book")
-	var hint = float_label(gacha_ui,"轉出可愛的收藏品，擺進店裡的展示台 · 重複的收藏返還 1 顆鑽石",Rect2(400,858,800,30),16,Color("ffe9c9"))
+	var hint = float_label(gacha_ui,"用 3 顆鑽石打開一盒：金幣、經驗、料理升星，運氣好還有新食譜",Rect2(400,858,800,30),16,Color("ffe9c9"))
 	hint.modulate.a = 0.9
-	var b = button(gacha_ui,"轉一顆幸運  {star}3",Rect2(580,716,440,78),draw_prize,"strawberry",30)
+	var b = button(gacha_ui,"打開一盒  {star}3",Rect2(580,716,440,78),draw_prize,"strawberry",30)
 	b.breathe = state.data.motion and state.data.stars >= 3
 	b.disabled = state.data.stars < 3
-	button(gacha_ui,"機率與保底",Rect2(560,806,220,46),show_rates,"paper",18,true)
-	button(gacha_ui,"預覽星夜演出",Rect2(820,806,220,46),func(): play_gacha(preview_prize(),true),"paper",18,true)
+	button(gacha_ui,"盒子裡有什麼",Rect2(690,806,220,46),show_rates,"paper",18,true)
 	var close = button(gacha_ui,"",Rect2(1480,30,64,66),close_sheet,"strawberry")
 	close.radius = 30
 	var cross = BakeryIcon.new()
@@ -1157,7 +1167,7 @@ func show_gacha() -> void:
 func draw_prize() -> void:
 	FrameMeter.note("扭蛋抽獎")
 	if reveal_locked: return
-	if state.data.stars < 3: toast("鑽石不足，完成訂單或領取每日禮物吧"); return
+	if state.data.stars < 3: toast("鑽石不夠了，完成任務或簽到就能拿到鑽石"); return
 	if active_tab != "gacha" or not is_instance_valid(gacha): show_gacha()
 	var item = state.draw()
 	if item.is_empty(): return
@@ -1219,8 +1229,13 @@ func gacha_result() -> void:
 	var badge = HUD.Ribbon.new()
 	badge.font_px = 22
 	if preview: badge.text = "演出預覽"
-	elif is_new: badge.text = "NEW！加入收藏"
-	else: badge.text = "收藏 ×%d · 返還 1 顆鑽石" % int(item.get("count",1))
+	else:
+		match str(item.get("prize","")):
+			"recipe": badge.text = "NEW！加入菜單"
+			"ticket": badge.text = "料理升星！"
+			"gems": badge.text = "+%d 鑽石" % int(item.get("amount",0))
+			"xp": badge.text = "+%d 經驗" % int(item.get("amount",0))
+			_: badge.text = "+%d 金幣" % int(item.get("amount",0))
 	badge.color = Color("f36f9f") if is_new else Color("f8c85e")
 	badge.size = Vector2(UIKit.bold().get_string_size(badge.text,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+100,44)
 	badge.position = Vector2((card_rect.size.x-badge.size.x)*0.5,-26)
@@ -1229,7 +1244,8 @@ func gacha_result() -> void:
 	UIKit.pop_in(badge,0.35,0.2)
 	# Star rank: the new star stamps in with a sparkle.
 	var stars = int(item.get("stars",1))
-	for i in range(0 if item.get("collectible",false) else BakeryState.MAX_MENU_STARS):
+	var show_stars = str(item.get("prize","")) in ["recipe","ticket"]
+	for i in range(BakeryState.MAX_MENU_STARS if show_stars else 0):
 		var s = HUD.BigStar.new()
 		s.lit = i < stars
 		s.size = Vector2(46,46)
@@ -1250,10 +1266,10 @@ func gacha_result() -> void:
 					feedback.play("star_slam%d" % clampi(stars-1,0,2))
 					fx.burst(at,GOLD,28)
 					fx.shockwave(at,GOLD,90,12))
-	var desc_text = str(item.description) if item.get("collectible",false) else "售價 %d 金幣  ·  %s" % [int(item.get("price",0)),str(item.description)]
-	label(c,desc_text,Rect2(24,100 if item.get("collectible",false) else 128,612,34),18,MUTED,HORIZONTAL_ALIGNMENT_CENTER,0,true)
-	var keep = button(c,"返回扭蛋" if preview else "收進收藏  {heart}",Rect2(60,170,260,56),show_gacha,"honey" if tier >= 3 else "strawberry",24)
-	var again = button(c,"再轉一顆  {star}3",Rect2(340,170,260,56),draw_prize,"mint",22)
+	var desc_text = str(item.description)
+	label(c,desc_text,Rect2(24,128 if show_stars else 100,612,34),18,MUTED,HORIZONTAL_ALIGNMENT_CENTER,0,true)
+	var keep = button(c,"返回" if preview else "收下  {heart}",Rect2(60,170,260,56),show_gacha,"honey" if tier >= 3 else "strawberry",24)
+	var again = button(c,"再開一盒  {star}3",Rect2(340,170,260,56),draw_prize,"mint",22)
 	again.disabled = state.data.stars < 3
 	if motion:
 		UIKit.pop_in(keep,0.6,0.5)
@@ -1265,7 +1281,7 @@ func show_prism(item: Dictionary, preview: bool) -> void:
 
 func show_rates() -> void:
 	active_tab = "rates"
-	var p = new_sheet("每一份幸運，都有依據","基礎機率公開。沒有付費抽取，獎勵在揭曉前存檔。",770,720,true)
+	var p = new_sheet("盒子裡有什麼","每一盒都會開出下面其中一種。",770,720,true)
 	var c = card(p,Rect2(40,96,640,312))
 	for i in range(state.catalog.rarities.size()):
 		var r = state.catalog.rarities[i]
@@ -1276,11 +1292,11 @@ func show_rates() -> void:
 		gem.position = Vector2(14,14+i*48)
 		gem.size = Vector2(30,40)
 		c.add_child(gem)
-		label(c,"%s  %s" % [r.tag,r.name],Rect2(48,14+i*48,400,40),21,Color(r.color).darkened(0.35),HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		label(c,"%s  %s" % [r.name,["一袋金幣","金幣或經驗糖果","料理升星券","新食譜","永恆星夜蛋糕"][i]],Rect2(48,14+i*48,400,40),21,Color(r.color).darkened(0.35),HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		label(c,"%s%%" % str(r.weight),Rect2(440,14+i*48,170,40),21,INK,HORIZONTAL_ALIGNMENT_RIGHT,0,true)
-	var info = "第 20 抽夢幻以上、第 60 抽傳說以上、第 150 抽保證星夜。\n獲得對應或更高稀有度會重置該計數；高階保底優先。\n保底時，在達標等級以上依原權重重新分配機率。\n同稀有度內物品等機率。重複品保留數量並返還 1 鑽石。\n未出計數：夢幻 %d / 傳說 %d / 星夜 %d\n機率、收藏和時間均在本機運算。" % [state.data.pity_epic,state.data.pity_legend,state.data.pity_prism]
+	var info = "每 20 盒內必定開出夢幻以上，60 盒內必定傳說以上，150 盒內必定星夜。\n如果升星券或新食譜已經用不到，會換成鑽石。\n離下一次保證：夢幻 %d 盒 · 傳說 %d 盒 · 星夜 %d 盒" % [20-int(state.data.pity_epic),60-int(state.data.pity_legend),150-int(state.data.pity_prism)]
 	label(p,info,Rect2(48,420,630,200),16,MUTED)
-	button(p,"回到扭蛋",Rect2(160,664,400,62),show_gacha,"mint",22)
+	button(p,"返回",Rect2(160,664,400,62),show_gacha,"mint",22)
 
 func show_collection() -> void:
 	active_tab = "collection"
@@ -1735,6 +1751,8 @@ func start_day() -> void:
 	state.data.combo_remaining = 0.0
 	state.begin_day()
 	story.new_day()
+	day_guest_ids.clear()
+	rush_served = 0
 	vip_slots.clear()
 	rush_left = 0.0
 	rush_done = false
@@ -1763,6 +1781,8 @@ func end_day() -> void:
 		state.data.three_stars = int(state.data.get("three_stars",0))+1
 		state.progress.record("stars3")
 	state.progress.record("day")
+	if int(day_stats.get("missed",0)) == 0 and int(day_stats.get("served",0)) >= 8: state.feat("clean_day")
+	state.feat("best_day",int(day_stats.get("earned",0)))
 	check_achievements()
 	state.data.day = int(state.data.day)+1
 	state.save_soon()
@@ -1995,12 +2015,14 @@ func show_achievements() -> void:
 		medal.position = Vector2(14,14)
 		medal.size = Vector2(84,84)
 		c.add_child(medal)
-		label(c,a[1],Rect2(108,8,250,34),21,INK if unlocked else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-		label(c,a[2],Rect2(108,40,330,26),15,MUTED)
+		var secret = a.size() > 6 and bool(a[6]) and not unlocked
+		label(c,"？？？" if secret else a[1],Rect2(108,8,250,34),21,INK if unlocked else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		label(c,"隱藏成就，達成的那一刻就會知道。" if secret else a[2],Rect2(108,40,330,26),15,MUTED)
 		var value = mini(state.achievement_value(a[3]),int(a[4]))
+		if secret: value = 0
 		var bar = progress(c,Rect2(110,76,220,16),GOLD if unlocked else PINK)
 		bar.value = float(value)/float(a[4])*100.0
-		bar.caption = "%d / %d" % [value,int(a[4])]
+		bar.caption = "%d / %d" % [value,int(a[4])] if int(a[4]) > 1 else ("達成" if unlocked else "未達成")
 		chip(c,Rect2(346,70,90,30),"+%d" % int(a[5]),"star")
 
 # ------------------------------------------------------------ plates
@@ -2518,6 +2540,7 @@ func served_bonus(slot: int, dish: int, result: Dictionary, was_vip: bool, was_g
 		extra += base
 		state.data.stars += 1
 		state.progress.record("vip")
+		state.feat("vip",1,"add")
 		vip_slots.erase(slot)
 		tags.append("VIP ×2")
 	if rush_left > 0.0:
@@ -2809,3 +2832,21 @@ func store_shop_card(grid: Node, kind: String) -> void:
 	var caption = "已完成" if maxed else ("{coin}%d {star}%d" % [cost,gems] if gems > 0 else "{coin}%d" % cost)
 	var b = button(c,caption,Rect2(338,80,190,50),func(): buy_upgrade(kind),"honey",19,maxed)
 	b.disabled = maxed or int(state.data.coins) < cost or int(state.data.stars) < gems
+
+## Moments worth an achievement, noted as a dish is served by hand.
+func note_feats(dish: int, result: Dictionary, patience_left: float) -> void:
+	var gid = str(result.guest)
+	var id = str(state.recipe(dish).id)
+	if day_running and int(day_stats.get("served",0)) <= 1 and day_time <= 15.0: state.feat("fast_first")
+	if patience_left < 15.0: state.feat("close_call")
+	if day_running:
+		day_guest_ids[gid] = true
+		if day_guest_ids.size() >= state.catalog.characters.size(): state.feat("full_house")
+	if rush_left > 0.0:
+		rush_served += 1
+		state.feat("rush_best",rush_served)
+	match gid:
+		"orange": if str(state.recipe(dish).kind) in ["waffle","fluffy"]: state.feat("orange_pancake")
+		"laide": if today_weather == "rain": state.feat("laide_rain")
+		"riceball": if id == "redbean_bun": state.feat("riceball_bun")
+		"mimi": if id in ["waffle_honey","castella"]: state.feat("mimi_honey")

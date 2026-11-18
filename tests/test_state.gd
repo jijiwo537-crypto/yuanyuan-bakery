@@ -56,11 +56,12 @@ func _initialize() -> void:
 	s.data.pity_prism = 149
 	var prize = s.draw()
 	check(prize.rarity == 4 and s.data.pity_prism == 0,"150th draw prism guarantee")
-	check(prize.id == "rainbow" and prize.collectible and int(s.data.collection.rainbow) == 1,"top prize joins the collection")
+	check(prize.prize == "recipe" and s.owns(s.recipe_index("prism")),"top prize puts the starry cake on the menu")
 	s.data.pity_prism = 199
 	before = s.data.stars
 	var again = s.draw()
-	check(again.duplicate and again.count == 2 and s.data.stars == before-2,"duplicate collectible refunds one star")
+	check(again.prize == "gems" and s.data.stars == before-3+20,"top prize pays diamonds once the cake is owned")
+	s.data.menu.erase("prism")
 	# Dishes come from the shop now: bought and starred up with coins.
 	var prism = s.recipe_index("prism")
 	s.data.coins = 0

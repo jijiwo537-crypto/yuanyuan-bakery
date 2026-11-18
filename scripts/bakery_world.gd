@@ -1432,15 +1432,6 @@ func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Nod
 			ball(root,Vector3(0,0.47,0),Vector3(0.36,0.16,0.36),"fff3e3")
 			ball(root,Vector3(0,0.56,0),Vector3(0.2,0.12,0.2),"fff3e3")
 			ball(root,Vector3(0,0.65,0),Vector3.ONE*0.1,"d6455a")
-		"donut":
-			var dough = ring(root,Vector3(0,0.16,0),0.2,"d9a462")
-			dough.mesh.inner_radius = 0.1
-			dough.mesh.outer_radius = 0.32
-			var icing = ring(root,Vector3(0,0.2,0),0.2,"f59fb5")
-			icing.mesh.inner_radius = 0.12
-			icing.mesh.outer_radius = 0.3
-			icing.scale = Vector3(1,0.7,1)
-			for k in range(10): ball(root,Vector3(cos(k*0.63)*0.22,0.27,sin(k*0.63)*0.22),Vector3(0.05,0.02,0.02),["fff","7ccfaf","f8c85e"][k%3])
 		"roll":
 			var cake = cylinder(root,Vector3(0,0.22,0),0.2,0.5,"f6e3c6")
 			cake.rotation.z = PI/2

@@ -124,13 +124,79 @@ func make_coin(world: BakeryWorld, spin: Node3D) -> void:
 		mark.rotation.y = 0.0 if side == 1 else PI
 		spin.add_child(mark)
 
+## The diamond (the game's rare currency): a round brilliant cut — table,
+## star and kite facets on the crown, a girdle, and a deep pavilion — with
+## flat facets so every face flashes on its own.
 func make_star(world: BakeryWorld, spin: Node3D) -> void:
-	var rim: Array[Vector3] = []
-	for i in range(10):
-		var r = 0.43 if i%2 == 0 else 0.21
-		var a = -PI/2+i*PI/5
-		rim.append(Vector3(cos(a)*r,-sin(a)*r,0))
-	spin.add_child(pillow(rim,0.17,"ff6f9f"))
+	var gem = MeshInstance3D.new()
+	gem.mesh = brilliant_mesh()
+	var m = ShaderMaterial.new()
+	m.shader = preload("res://shaders/diamond.gdshader")
+	gem.material_override = m
+	gem.rotation = Vector3(0.42,0,0)
+	gem.position.y = 0.04
+	gem.scale = Vector3.ONE*0.92
+	spin.add_child(gem)
+
+static var _brilliant: ArrayMesh
+static func brilliant_mesh() -> ArrayMesh:
+	if _brilliant: return _brilliant
+	var n = 8
+	var table_r = 0.25
+	var table_y = 0.2
+	var crown_r = 0.37
+	var crown_y = 0.1
+	var girdle_r = 0.44
+	var girdle_top = 0.02
+	var girdle_bot = -0.02
+	var pav_mid_r = 0.22
+	var pav_mid_y = -0.24
+	var culet = Vector3(0,-0.46,0)
+	var ring = func(r: float, y: float, count: int, offset: float) -> Array:
+		var out = []
+		for i in range(count): out.append(Vector3(cos(TAU*(i+offset)/count)*r,y,sin(TAU*(i+offset)/count)*r))
+		return out
+	var table: Array = ring.call(table_r,table_y,n,0.0)
+	var crown: Array = ring.call(crown_r,crown_y,n,0.5)
+	var g_top: Array = ring.call(girdle_r,girdle_top,2*n,0.0)
+	var g_bot: Array = ring.call(girdle_r,girdle_bot,2*n,0.0)
+	var pav: Array = ring.call(pav_mid_r,pav_mid_y,n,0.5)
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tri = func(a: Vector3, b: Vector3, c: Vector3):
+		var nrm = (b-a).cross(c-a).normalized()
+		var centre = (a+b+c)/3.0
+		if nrm.dot(centre) < 0.0:
+			var tmp = b; b = c; c = tmp
+			nrm = -nrm
+		# Godot treats clockwise (seen from outside) as the front face.
+		for p in [a,c,b]:
+			st.set_normal(nrm)
+			st.add_vertex(p)
+	var top_c = Vector3(0,table_y,0)
+	for i in range(n):
+		var a: Vector3 = table[i]
+		var b: Vector3 = table[(i+1)%n]
+		tri.call(top_c,a,b)                         # table
+		tri.call(a,b,crown[i])                      # star facets
+		var g0: Vector3 = g_top[2*i]
+		var g1: Vector3 = g_top[(2*i+1)%(2*n)]
+		var g2: Vector3 = g_top[(2*i+2)%(2*n)]
+		tri.call(crown[i],g0,g1)                    # upper girdle facets
+		tri.call(crown[i],g1,g2)
+		tri.call(a,crown[i],g0)                     # kite facets
+		tri.call(a,g0,crown[(i+n-1)%n])
+	for i in range(2*n):
+		var a: Vector3 = g_top[i]; var b: Vector3 = g_top[(i+1)%(2*n)]
+		var c: Vector3 = g_bot[i]; var d: Vector3 = g_bot[(i+1)%(2*n)]
+		tri.call(a,c,d); tri.call(a,d,b)            # girdle band
+	for i in range(n):
+		var p: Vector3 = pav[i]
+		var b0: Vector3 = g_bot[2*i]; var b1: Vector3 = g_bot[(2*i+1)%(2*n)]; var b2: Vector3 = g_bot[(2*i+2)%(2*n)]
+		tri.call(p,b0,b1); tri.call(p,b1,b2)        # lower girdle facets
+		tri.call(culet,p,b2); tri.call(culet,b2,pav[(i+1)%n])   # pavilion mains
+	_brilliant = st.commit()
+	return _brilliant
 
 func make_gift(world: BakeryWorld, spin: Node3D) -> void:
 	var g = Node3D.new()

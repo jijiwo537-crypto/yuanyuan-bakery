@@ -26,30 +26,100 @@ func fresh() -> void:
 	data.merge({"achievements":{},"perfects":0,"cleaned":0,"three_stars":0,"upgrades":0,"minis":0,"visits":{}})
 	data.menu = starter_menu()
 
+## [id, title, description, stat, goal, diamonds, secret]. Secret ones show
+## as「？？？」until earned. "feat:x" stats are moments the game records as
+## they happen (see feat()), so they can only be earned by doing them.
 const ACHIEVEMENTS = [
-	["first_serve","第一位客人","送出第一份甜點","served",1,2],
-	["serve_50","人氣小店","累計款待 50 位客人","served",50,5],
-	["serve_200","甜點達人","累計款待 200 位客人","served",200,10],
-	["combo_5","手感來了","達成 5 連續款待","combo",5,3],
-	["combo_10","連擊大師","達成 10 連續款待","combo",10,6],
-	["combo_20","傳說連擊","達成 20 連續款待","combo",20,12],
-	["perfect_10","完美主義","製作時拿到 10 次 PERFECT","perfects",10,4],
-	["perfect_50","匠人之手","製作時拿到 50 次 PERFECT","perfects",50,10],
-	["days_3","開店三天","完成 3 天營業","days",3,3],
-	["three_star","三星好評","單日拿到三顆星","three_stars",1,5],
-	["clean_20","整潔小店","收拾 20 張桌子","cleaned",20,4],
-	["heart_3","好朋友","任一位客人好感度達到 Lv.3","heart",3,5],
-	["draw_10","扭蛋迷","轉扭蛋 10 次","draws",10,3],
-	["rainbow","星夜降臨","抽到星夜收藏","rainbow",1,20],
-	["upgrade_5","用心經營","完成 5 次升級","upgrades",5,5],
-	["rich","小富翁","同時擁有 1000 金幣","coins",1000,5],
-	["menu_8","豐盛菜單","菜單收集 8 道料理","menu",8,4],
-	["menu_all","全餐大師","菜單收集全部料理","menu_all",1,25],
-	["star_5","招牌料理","任一道料理升到 ★5","menu_star",5,8],
+	["first_serve","第一位客人","送出第一份甜點","served",1,2,false],
+	["serve_50","人氣小店","累計款待 50 位客人","served",50,3,false],
+	["serve_200","甜點達人","累計款待 200 位客人","served",200,6,false],
+	["serve_1000","小鎮的味道","累計款待 1000 位客人","served",1000,15,false],
+	["combo_5","手感來了","達成 5 連續款待","combo",5,2,false],
+	["combo_10","連擊大師","達成 10 連續款待","combo",10,4,false],
+	["combo_20","傳說連擊","達成 20 連續款待","combo",20,8,false],
+	["combo_30","停不下來","達成 30 連續款待","combo",30,12,false],
+	["perfect_10","完美主義","製作時拿到 10 次 PERFECT","perfects",10,3,false],
+	["perfect_50","匠人之手","製作時拿到 50 次 PERFECT","perfects",50,6,false],
+	["perfect_chain","手不會抖","連續 3 份甜點每一步都是 PERFECT","feat:perfect_chain",3,5,false],
+	["fast_first","開門紅","開店 15 秒內就送出第一份甜點","feat:fast_first",1,3,false],
+	["close_call","千鈞一髮","在客人快要等不下去時及時送上甜點","feat:close_call",1,3,false],
+	["clean_day","零失誤","一天款待至少 8 位客人，而且沒有任何客人失望離開","feat:clean_day",1,5,false],
+	["big_day","大豐收","單日營收達到 250 金幣","feat:best_day",250,6,false],
+	["rush_6","午間戰神","在一次午間尖峰中送出 6 份甜點","feat:rush_best",6,5,false],
+	["full_house","大家都來了","同一天款待過全部 7 位客人","feat:full_house",1,6,false],
+	["vip_10","貴賓之友","款待 10 位貴賓","feat:vip",10,5,false],
+	["days_3","開店三天","完成 3 天營業","days",3,2,false],
+	["days_30","老字號","完成 30 天營業","days",30,10,false],
+	["three_star","三星好評","單日拿到三顆星","three_stars",1,3,false],
+	["three_star_10","口碑名店","累計 10 天拿到三顆星","three_stars",10,8,false],
+	["clean_20","整潔小店","收拾 20 張桌子","cleaned",20,2,false],
+	["heart_3","好朋友","任一位客人好感度達到 Lv.3","heart",3,3,false],
+	["heart_8","摯友","任一位客人好感度達到 Lv.8","heart",8,8,false],
+	["friends_all","大家的圓圓","全部 7 位客人的好感度都達到 Lv.3","friends",7,12,false],
+	["story_1","第一個故事","完成任一位客人的特別故事","feat:stories",1,3,false],
+	["story_all","故事收藏家","完成全部客人的特別故事","story_all",1,20,false],
+	["streak_7","七天之約","連續簽到 7 天","feat:streak",7,6,false],
+	["upgrade_5","用心經營","完成 5 次購買或升級","upgrades",5,3,false],
+	["rich","小富翁","同時擁有 1000 金幣","coins",1000,4,false],
+	["gems_50","閃閃發光","同時擁有 50 顆鑽石","gems",50,5,false],
+	["menu_8","豐盛菜單","菜單上有 8 道料理","menu",8,3,false],
+	["menu_30","甜點百科","菜單上有 30 道料理","menu",30,10,false],
+	["menu_all","全餐大師","菜單上有全部料理","menu_all",1,25,false],
+	["donuts","甜甜圈全家福","四種口味的甜甜圈都在菜單上","donuts",4,4,false],
+	["floats","昭和汽水屋","三種奶油汽水都在菜單上","floats",3,4,false],
+	["star_5","招牌料理","任一道料理升到 ★5","menu_star",5,6,false],
+	["star_5x3","三大招牌","3 道料理都升到 ★5","stars5",3,12,false],
+	["rainbow","星夜主廚","把永恆星夜蛋糕放上菜單","rainbow",1,10,false],
+	["lucky","好運爆棚","從驚喜盒開出傳說以上的獎品","feat:lucky",1,5,false],
+	["orange_pancake","鬆餅貓","讓橘子吃到鬆餅","feat:orange_pancake",1,3,true],
+	["laide_rain","雨天的約會","在下雨天款待萊得","feat:laide_rain",1,3,true],
+	["riceball_bun","紅豆小孩","讓飯糰吃到紅豆麵包","feat:riceball_bun",1,3,true],
+	["mimi_honey","蜂蜜的味道","讓咪咪熊吃到加了蜂蜜的甜點","feat:mimi_honey",1,3,true],
+	["night_owl","夜貓子","在深夜 0 點到 4 點之間打開小店","feat:night_owl",1,3,true],
+	["early_bird","早起的圓圓","在早上 7 點前完成簽到","feat:early_bird",1,3,true],
 ]
 
+## Records a moment for the "feat:" achievements. mode "max" keeps the best,
+## "add" counts, "set" overwrites.
+func feat(name: String, value: int = 1, mode: String = "max") -> void:
+	if not data.has("feats") or not data.feats is Dictionary: data.feats = {}
+	var old = int(data.feats.get(name,0))
+	match mode:
+		"add": data.feats[name] = old+value
+		"set": data.feats[name] = value
+		_: data.feats[name] = maxi(old,value)
+
+func owns_id(id: String) -> bool:
+	return owns(recipe_index(id))
+
 func achievement_value(stat: String) -> int:
+	if stat.begins_with("feat:"):
+		return int(data.get("feats",{}).get(stat.substr(5),0)) if data.get("feats",{}) is Dictionary else 0
 	match stat:
+		"gems": return int(data.stars)
+		"friends":
+			var n = 0
+			for c in catalog.characters:
+				if affection_level(str(c.id)) >= 3: n += 1
+			return n
+		"story_all":
+			var st = JSON.parse_string(FileAccess.get_file_as_string("res://data/story.json"))
+			var done = data.get("story",{}).get("done",{}) if data.get("story",{}) is Dictionary else {}
+			for e in st.events:
+				if not done.has(e.id): return 0
+			return 1
+		"donuts":
+			var n = 0
+			for id in ["donut","donut_plain","donut_choco","donut_milk"]: if owns_id(id): n += 1
+			return n
+		"floats":
+			var n = 0
+			for id in ["soda_blue","soda_melon","coffee_float"]: if owns_id(id): n += 1
+			return n
+		"stars5":
+			var n = 0
+			for i in range(catalog.recipes.size()): if menu_stars(i) >= MAX_MENU_STARS: n += 1
+			return n
 		"served": return int(data.served)
 		"combo": return int(data.best_combo)
 		"perfects": return int(data.get("perfects",0))
@@ -410,33 +480,74 @@ func rarity_from_roll(roll: float, minimum: int = 0) -> int:
 		if target < 0.0: return i
 	return catalog.rarities.size() - 1
 
-## Draws a collectible for the display shelf (dishes are bought and
-## starred up with coins in the shop now). The prize is committed and saved
-## before the show plays, so quitting mid-animation can neither lose nor
-## reroll it.
+## Opens a surprise box (3 diamonds). The prize depends on the tier rolled:
+##   日常 a bag of coins · 珍藏 more coins or experience · 夢幻 a free star for a
+##   dish on the menu · 傳說 a new recipe · 星夜 永恆星夜蛋糕.
+## When a tier has nothing left to give (every dish starred, every recipe
+## owned) it pays diamonds instead. The prize is applied and saved before the
+## show plays, so quitting mid-animation can neither lose nor reroll it.
 func draw() -> Dictionary:
 	if data.stars < 3: return {}
 	data.stars -= 3
 	var rarity = rarity_from_roll(rng.randf(), minimum_rarity())
-	var candidates = []
-	for c in catalog.collectibles:
-		if int(c.rarity) == rarity: candidates.append(c)
-	if candidates.is_empty(): candidates = [catalog.collectibles[0]]
-	var c: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
-	var id = str(c.id)
-	if not data.collection is Dictionary: data.collection = {}
-	var old = int(data.collection.get(id, 0))
-	data.collection[id] = old + 1
-	if old > 0: data.stars += 1
+	var lv = level()
+	var out = {"rarity":rarity,"id":"box"}
+	match rarity:
+		0:
+			var n = 30+lv*8
+			data.coins += n
+			out.merge({"prize":"coins","amount":n,"name":"一袋金幣","description":"叮叮噹噹，%d 金幣！" % n})
+		1:
+			if rng.randf() < 0.5:
+				var n = 90+lv*16
+				data.coins += n
+				out.merge({"prize":"coins","amount":n,"name":"一大袋金幣","description":"沉甸甸的 %d 金幣！" % n})
+			else:
+				var n = 40+lv*8
+				data.xp += n
+				out.merge({"prize":"xp","amount":n,"name":"經驗糖果","description":"小店經驗 +%d" % n})
+		2:
+			var options = []
+			for i in range(catalog.recipes.size()):
+				if owns(i) and menu_stars(i) < MAX_MENU_STARS: options.append(i)
+			if options.is_empty():
+				data.stars += 4
+				out.merge({"prize":"gems","amount":4,"name":"一把鑽石","description":"鑽石 +4"})
+			else:
+				var i: int = options[rng.randi_range(0,options.size()-1)]
+				var id = str(recipe(i).id)
+				data.menu[id] = int(data.menu[id])+1
+				out.merge({"prize":"ticket","recipe":i,"stars":menu_stars(i),"name":"%s 升星券" % recipe(i).name,"description":"「%s」升到 ★%d，售價提高！" % [recipe(i).name,menu_stars(i)]})
+		3:
+			var options = []
+			for i in range(catalog.recipes.size()):
+				if not owns(i) and int(recipe(i).get("rarity",0)) < 4: options.append(i)
+			if options.is_empty():
+				data.stars += 8
+				out.merge({"prize":"gems","amount":8,"name":"一把鑽石","description":"鑽石 +8"})
+			else:
+				var i: int = options[rng.randi_range(0,options.size()-1)]
+				data.menu[str(recipe(i).id)] = 1
+				out.merge({"prize":"recipe","recipe":i,"stars":1,"name":str(recipe(i).name),"description":"新食譜！%s" % str(recipe(i).get("desc",""))})
+			if progress: feat("lucky")
+		_:
+			var prism = recipe_index("prism")
+			if owns(prism):
+				data.stars += 20
+				out.merge({"prize":"gems","amount":20,"name":"星夜寶石","description":"鑽石 +20"})
+			else:
+				data.menu["prism"] = 1
+				out.merge({"prize":"recipe","recipe":prism,"stars":1,"name":str(recipe(prism).name),"description":"傳說中的蛋糕放上菜單了！"})
+			feat("lucky")
 	data.draws += 1
 	if progress: progress.record("draw")
 	data.pity_epic = 0 if rarity >= 2 else data.pity_epic + 1
 	data.pity_legend = 0 if rarity >= 3 else data.pity_legend + 1
 	data.pity_prism = 0 if rarity >= 4 else data.pity_prism + 1
-	data.history.push_front({"id":id,"rarity":int(c.rarity),"time":int(Time.get_unix_time_from_system())})
+	data.history.push_front({"id":str(out.get("prize","")),"rarity":rarity,"time":int(Time.get_unix_time_from_system())})
 	if data.history.size() > 100: data.history.resize(100)
 	save_game()
-	return {"id":id,"name":str(c.name),"rarity":int(c.rarity),"description":str(c.get("description","")),"collectible":true,"duplicate":old > 0,"count":old+1}
+	return out
 
 # ------------------------------------------------------------ menu shop
 ## Coins to add a dish to the menu.

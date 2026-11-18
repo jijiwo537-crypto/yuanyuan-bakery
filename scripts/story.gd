@@ -102,6 +102,7 @@ func finish(id: String) -> Dictionary:
 	request = {}
 	state.progress.grant(e.get("reward",{}))
 	state.progress.record("story")
+	state.feat("stories",saved().done.size())
 	return e.get("reward",{})
 
 ## Every event with whether it is done, open, or still locked (for the

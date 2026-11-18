@@ -74,7 +74,7 @@ var cam_look = Vector3(0,1.62,0)
 var cam_goal_pos = Vector3(0,1.9,10.2)
 var cam_goal_look = Vector3(0,1.62,0)
 var ticks_done = 0
-const CHUTE = Vector3(-0.27,0.58,0.62)
+const CHUTE = Vector3(0,1.07,0)
 const LAND = Vector3(0,0.95,2.2)
 
 func setup(owner_main: Node, w: BakeryWorld, fb: BakeryFeedback, moving: bool) -> void:
@@ -235,160 +235,118 @@ func build_stage() -> void:
 
 func build_machine() -> void:
 	var gold = toon("f6c453",1.0)
-	var rose = toon("f590a0")
-	var deep = toon("c9577a")
+	var porcelain = toon("fbf5ec")
+	var rose = toon("f3a3b6")
+	var mint = toon("a9dcc8")
 	var cream = toon("fff3dc")
-	var ink = toon("4a2f27",0.0)
-	ink.set_shader_parameter("gloss",0.2)
-	# Round stage with a ring of chasing bulbs.
-	mesh(machine,cyl(1.42,1.48,0.14,64),Vector3(0,0.07,0),toon("6b4a7a"))
+	# A round dais with a ring of fairy lights.
+	mesh(machine,cyl(1.42,1.5,0.14,64),Vector3(0,0.07,0),toon("7a5a8c"))
 	mesh(machine,torus(1.38,1.47),Vector3(0,0.145,0),gold)
-	for i in range(18):
-		var a = TAU*i/18.0
-		bulbs.append(mesh(machine,sphere(0.045,false,12),Vector3(cos(a)*1.3,0.17,sin(a)*1.3),toon("fff1c9",0.0,0.6)))
-	# Foot and moulded cabinet.
-	mesh(machine,rounded_block(1.56,0.2,1.3,0.3,0.06),Vector3(0,0.14,0),deep)
-	mesh(machine,rounded_block(1.38,1.08,1.14,0.26,0.07),Vector3(0,0.32,0),rose)
-	# Front: gold frame, cream panel, chasing marquee bulbs.
-	var frame = mesh(machine,rounded_block(1.14,0.05,0.92,0.14,0.02),Vector3(0,0.86,0.565),gold)
-	frame.rotation.x = PI*0.5
-	frame.position = Vector3(0,0.86-0.0,0.555)
-	var panel = mesh(machine,rounded_block(1.04,0.05,0.82,0.11,0.015),Vector3(0,0.86,0.575),cream)
-	panel.rotation.x = PI*0.5
-	for i in range(16):
-		var u = float(i)/16.0
-		var p: Vector2
-		if u < 0.3: p = Vector2(lerpf(-0.5,0.5,u/0.3),0.43)
-		elif u < 0.5: p = Vector2(0.53,lerpf(0.38,-0.38,(u-0.3)/0.2))
-		elif u < 0.8: p = Vector2(lerpf(0.5,-0.5,(u-0.5)/0.3),-0.43)
-		else: p = Vector2(-0.53,lerpf(-0.38,0.38,(u-0.8)/0.2))
-		bulbs.append(mesh(machine,sphere(0.032,false,12),Vector3(p.x,0.86+p.y,0.6),toon("fff1c9",0.0,0.6)))
-	# Marquee title.
-	var title = Label3D.new()
-	title.text = "甜甜扭蛋"
-	title.font = UIKit.bold()
-	title.font_size = 80
-	title.outline_size = 22
-	title.modulate = Color("f36f9f")
-	title.outline_modulate = Color("4a2f27")
-	title.pixel_size = 0.0021
-	title.position = Vector3(0,1.17,0.61)
-	title.shaded = false
-	title.render_priority = 2
-	title.outline_render_priority = 1
-	machine.add_child(title)
-	# Prize chute: dark arched mouth with a clear flap.
-	var mouth = mesh(machine,rounded_block(0.4,0.05,0.34,0.12,0.015),Vector3(-0.27,0.58,0.6),ink)
-	mouth.rotation.x = PI*0.5
-	var flap = MeshInstance3D.new()
-	var quad = QuadMesh.new()
-	quad.size = Vector2(0.36,0.2)
-	flap.mesh = quad
-	flap.position = Vector3(-0.27,0.64,0.63)
-	var glass = ShaderMaterial.new()
-	glass.shader = preload("res://shaders/glass_dome.gdshader")
-	glass.render_priority = 3
-	flap.material_override = glass
-	machine.add_child(flap)
-	# Coin slot plate.
-	var plate = mesh(machine,rounded_block(0.16,0.05,0.2,0.06,0.015),Vector3(-0.27,0.92,0.6),gold)
-	plate.rotation.x = PI*0.5
-	var slot = BoxMesh.new()
-	slot.size = Vector3(0.024,0.1,0.03)
-	mesh(machine,slot,Vector3(-0.27,0.92,0.635),ink)
-	# Crank: polished gold wheel with studs and a three-spoke handle.
-	crank = Node3D.new()
-	crank.position = Vector3(0.28,0.64,0.62)
-	machine.add_child(crank)
-	var wheel = mesh(crank,cyl(0.19,0.19,0.07,48),Vector3.ZERO,gold)
-	wheel.rotation.x = PI*0.5
-	mesh(crank,torus(0.17,0.21),Vector3(0,0,0.02),gold).rotation.x = PI*0.5
-	for i in range(8):
-		var a = TAU*i/8.0
-		mesh(crank,sphere(0.022,false,10),Vector3(cos(a)*0.15,sin(a)*0.15,0.045),toon("fff1b8",1.0))
-	for i in range(3):
-		var a = TAU*i/3.0
-		var spoke = BoxMesh.new()
-		spoke.size = Vector3(0.3,0.05,0.05)
-		var s = mesh(crank,spoke,Vector3(cos(a)*0.15,sin(a)*0.15,0.08),toon("ffe08a",1.0))
-		s.rotation.z = a
-		mesh(crank,sphere(0.06,false,16),Vector3(cos(a)*0.3,sin(a)*0.3,0.08),toon("f36f9f"))
-	mesh(crank,sphere(0.07,false,16),Vector3(0,0,0.08),toon("fff1b8",1.0))
-	# Side hearts.
-	for side in [-1,1]:
-		var heart = Node3D.new()
-		heart.position = Vector3(side*0.695,0.86,0.0)
-		heart.rotation.y = side*PI*0.5
-		machine.add_child(heart)
-		mesh(heart,sphere(0.11,false,16),Vector3(-0.07,0.04,0),toon("fff3dc"))
-		mesh(heart,sphere(0.11,false,16),Vector3(0.07,0.04,0),toon("fff3dc"))
-		var tip = mesh(heart,cyl(0.0,0.15,0.2,16),Vector3(0,-0.08,0),toon("fff3dc"))
-		tip.rotation.z = PI
-		heart.scale = Vector3(1,1,0.35)
-	# Gold collar with a cream frill.
-	mesh(machine,cyl(0.66,0.74,0.17),Vector3(0,1.48,0),gold)
-	mesh(machine,torus(0.62,0.72),Vector3(0,1.565,0),toon("ffe08a",1.0))
-	for i in range(30):
-		var a = TAU*i/30.0
-		mesh(machine,sphere(0.06,false,12),Vector3(cos(a)*0.75,1.41,sin(a)*0.75),cream)
-	# Capsules piled inside the dome.
+	for i in range(20):
+		var a = TAU*i/20.0
+		bulbs.append(mesh(machine,sphere(0.045,false,12),Vector3(cos(a)*1.3,0.18,sin(a)*1.3),toon("fff1c9",0.0,0.6)))
+	# Porcelain cake stand: foot, fluted column, wide plate with a scalloped rim.
+	mesh(machine,cyl(0.42,0.55,0.12,48),Vector3(0,0.2,0),porcelain)
+	mesh(machine,torus(0.5,0.56),Vector3(0,0.15,0),gold)
+	mesh(machine,cyl(0.16,0.3,0.32,48),Vector3(0,0.42,0),porcelain)
+	for i in range(12):
+		var a = TAU*i/12.0
+		var flute = mesh(machine,cyl(0.03,0.045,0.3,10),Vector3(cos(a)*0.2,0.42,sin(a)*0.2),porcelain)
+		flute.rotation = Vector3(sin(a)*0.18,0,-cos(a)*0.18)
+	mesh(machine,sphere(0.17,false,24),Vector3(0,0.62,0),porcelain)
+	mesh(machine,cyl(1.0,0.86,0.1,64),Vector3(0,0.78,0),porcelain)
+	mesh(machine,torus(0.95,1.03),Vector3(0,0.83,0),gold)
+	for i in range(28):
+		var a = TAU*i/28.0
+		mesh(machine,sphere(0.07,false,12),Vector3(cos(a)*1.0,0.79,sin(a)*1.0),cream)
+	# A doily under the box.
+	var doily = mesh(machine,cyl(0.78,0.78,0.012,48),Vector3(0,0.84,0),toon("fffaf2"))
+	for i in range(24):
+		var a = TAU*i/24.0
+		mesh(machine,sphere(0.07,false,10),Vector3(cos(a)*0.78,0.845,sin(a)*0.78),toon("fffaf2")).scale = Vector3(1,0.15,1)
+	# Macarons drifting inside the cloche (they swirl while it charges).
+	var cols = ["f7b6c8","bfe6d3","fde3a8","c9b6f0","f9c8a6"]
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 2611
-	var placed: Array = []
-	var tries = 0
-	while placed.size() < 26 and tries < 4000:
-		tries += 1
-		var p = Vector3(rng.randf_range(-0.6,0.6),rng.randf_range(1.62,2.3),rng.randf_range(-0.6,0.6))
-		if p.distance_to(Vector3(0,2.2,0)) > 0.62: continue
-		var ok = true
-		for q in placed:
-			if p.distance_to(q) < 0.27: ok = false; break
-		if ok: placed.append(p)
-	placed.sort_custom(func(a,b): return a.y < b.y)
-	for i in range(placed.size()):
-		var cap = Node3D.new()
-		cap.position = placed[i]
-		cap.rotation = Vector3(rng.randf()*TAU,rng.randf()*TAU,rng.randf()*TAU)
-		var col = CAP_COLORS[i%CAP_COLORS.size()]
-		mesh(cap,sphere(0.14,true,20),Vector3.ZERO,toon(col))
-		var low = mesh(cap,sphere(0.14,true,20),Vector3.ZERO,toon("fff8ee"))
-		low.rotation.x = PI
-		mesh(cap,torus(0.13,0.148),Vector3.ZERO,toon("ffe48a",1.0))
-		machine.add_child(cap)
-		dome_caps.append(cap)
-		cap_rest.append(placed[i])
+	for i in range(10):
+		var a = TAU*i/10.0+rng.randf()*0.3
+		var p = Vector3(cos(a)*rng.randf_range(0.62,0.74),rng.randf_range(1.15,2.15),sin(a)*rng.randf_range(0.62,0.74))
+		var mac = Node3D.new()
+		mac.position = p
+		var col = cols[i%cols.size()]
+		var top = mesh(mac,sphere(0.1,false,16),Vector3(0,0.035,0),toon(col))
+		top.scale = Vector3(1,0.45,1)
+		var bot = mesh(mac,sphere(0.1,false,16),Vector3(0,-0.035,0),toon(col))
+		bot.scale = Vector3(1,0.45,1)
+		mesh(mac,cyl(0.085,0.085,0.035,16),Vector3.ZERO,cream)
+		mac.scale = Vector3.ONE*0.9
+		machine.add_child(mac)
+		dome_caps.append(mac)
+		cap_rest.append(p)
+	# The glass cloche: lifts off in three steps when the diamond goes in.
+	crank = Node3D.new()
+	machine.add_child(crank)
 	var dome = ShaderMaterial.new()
 	dome.shader = preload("res://shaders/glass_dome.gdshader")
 	dome.render_priority = 1
-	mesh(machine,sphere(0.82,false,48),Vector3(0,2.22,0),dome)
-	# Gold cap and a cherry on top.
-	mesh(machine,cyl(0.2,0.34,0.17),Vector3(0,3.06,0),gold)
-	mesh(machine,sphere(0.11,false,16),Vector3(0,3.18,0),gold)
-	mesh(machine,sphere(0.13,false,20),Vector3(0,3.33,0),toon("e8384f"))
-	var stem = mesh(machine,cyl(0.012,0.016,0.18,8),Vector3(0.04,3.48,0),toon("6b8f3a"))
-	stem.rotation.z = -0.4
-	mesh(machine,sphere(0.035,false,10),Vector3(-0.04,3.38,0.1),toon("ffffff"))
-	# A coin that rolls into the slot.
+	var bell = mesh(crank,sphere(0.92,true,48),Vector3(0,0.86,0),dome)
+	bell.scale = Vector3(1,1.55,1)
+	mesh(crank,torus(0.9,0.96),Vector3(0,0.88,0),gold)
+	mesh(crank,cyl(0.06,0.09,0.12,24),Vector3(0,2.3,0),gold)
+	mesh(crank,sphere(0.11,false,20),Vector3(0,2.42,0),gold)
+	mesh(crank,sphere(0.05,false,12),Vector3(-0.03,2.48,0.07),toon("ffffff",0.0,0.5))
+	# The diamond that pays for a box (it drops through the cloche's knob).
 	coin = Node3D.new()
-	var face = mesh(coin,cyl(0.07,0.07,0.018,24),Vector3.ZERO,toon("f6c453",1.0))
-	face.rotation.x = PI*0.5
+	var gem = MeshInstance3D.new()
+	gem.mesh = IconStudio.brilliant_mesh()
+	var gm = ShaderMaterial.new()
+	gm.shader = preload("res://shaders/diamond.gdshader")
+	gem.material_override = gm
+	gem.scale = Vector3.ONE*0.32
+	coin.add_child(gem)
 	coin.visible = false
 	machine.add_child(coin)
 
+## The surprise box: a lid and a base, each wrapped in satin ribbon, with a
+## big bow on top. The box paper takes the tier colour as taps raise it.
 func build_capsule() -> void:
 	capsule = Node3D.new()
 	capsule.visible = false
 	stage.add_child(capsule)
 	cap_mat = toon("f4f1ea")
 	cap_mat.set_shader_parameter("glow_color",TIER_COLORS[0])
-	var upper = mesh(capsule,sphere(0.32,true),Vector3.ZERO,cap_mat)
-	var lower = mesh(capsule,sphere(0.32,true),Vector3.ZERO,toon("fffaf2"))
-	lower.rotation.x = PI
-	mesh(capsule,torus(0.305,0.35),Vector3.ZERO,toon("ffe48a",1.0))
-	var shine = mesh(capsule,sphere(0.07,false,12),Vector3(-0.12,0.21,0.18),toon("ffffff",0.0,0.4))
-	shine.scale = Vector3(1,0.6,0.4)
-	shine.reparent(upper)
-	cap_halves = [upper,lower]
+	var ribbon = toon("f6c453",1.0)
+	# Everything sits in one inner node so the box can be sized as a whole.
+	var inner = Node3D.new()
+	inner.scale = Vector3.ONE*0.72
+	capsule.add_child(inner)
+	var base = Node3D.new()
+	inner.add_child(base)
+	mesh(base,rounded_block(0.58,0.4,0.58,0.06,0.02),Vector3(0,-0.3,0),cap_mat)
+	for r in [Vector3(0.1,0.41,0.6),Vector3(0.6,0.41,0.1)]:
+		var b = BoxMesh.new()
+		b.size = r
+		mesh(base,b,Vector3(0,-0.1,0),ribbon)
+	var lid = Node3D.new()
+	inner.add_child(lid)
+	mesh(lid,rounded_block(0.64,0.14,0.64,0.07,0.025),Vector3(0,0.08,0),cap_mat)
+	for r in [Vector3(0.1,0.15,0.66),Vector3(0.66,0.15,0.1)]:
+		var b = BoxMesh.new()
+		b.size = r
+		mesh(lid,b,Vector3(0,0.15,0),ribbon)
+	# The bow: two loops, two tails and a knot.
+	for side in [-1,1]:
+		var loop = mesh(lid,torus(0.07,0.13),Vector3(side*0.12,0.3,0),ribbon)
+		loop.rotation = Vector3(PI*0.5,0,side*0.5)
+		loop.scale = Vector3(1,1,0.55)
+		var tail = BoxMesh.new()
+		tail.size = Vector3(0.07,0.02,0.24)
+		var t2 = mesh(lid,tail,Vector3(side*0.08,0.23,0.14),ribbon)
+		t2.rotation = Vector3(0.5,side*0.5,0)
+	mesh(lid,sphere(0.06,false,16),Vector3(0,0.29,0),ribbon)
+	var shine = mesh(lid,sphere(0.06,false,12),Vector3(-0.18,0.17,0.2),toon("ffffff",0.0,0.4))
+	shine.scale = Vector3(1.4,0.3,0.6)
+	cap_halves = [lid,base]
 	prize_beam = MeshInstance3D.new()
 	prize_beam.mesh = cyl(0.55,0.75,4.0,32)
 	var beam = ShaderMaterial.new()
@@ -398,6 +356,65 @@ func build_capsule() -> void:
 	prize_beam.position = LAND+Vector3(0,1.6,-0.3)
 	prize_beam.visible = false
 	stage.add_child(prize_beam)
+
+## The prize as a model, scaled to fit a fixed box so nothing leaves the frame.
+func prize_model(parent: Node3D, it: Dictionary) -> void:
+	var holder = Node3D.new()
+	parent.add_child(holder)
+	match str(it.get("prize","")):
+		"recipe", "ticket":
+			world.dessert(holder,Vector3.ZERO,int(it.get("recipe",0)),1.0)
+			if it.get("prize","") == "ticket":
+				var star = Label3D.new()
+				star.text = "★"
+				star.font = UIKit.bold()
+				star.font_size = 120
+				star.outline_size = 20
+				star.modulate = Color("ffd34d")
+				star.outline_modulate = Color("4a2f27")
+				star.pixel_size = 0.004
+				star.position = Vector3(0.38,0.75,0.1)
+				star.shaded = false
+				holder.add_child(star)
+		"gems":
+			for k in range(3):
+				var g = MeshInstance3D.new()
+				g.mesh = IconStudio.brilliant_mesh()
+				var gm = ShaderMaterial.new()
+				gm.shader = preload("res://shaders/diamond.gdshader")
+				g.material_override = gm
+				g.position = [Vector3(0,0.5,0),Vector3(-0.42,0.22,0.1),Vector3(0.42,0.22,0.1)][k]
+				g.rotation = Vector3(0.45,k*0.9,0)
+				g.scale = Vector3.ONE*(1.0 if k == 0 else 0.7)
+				holder.add_child(g)
+		"xp":
+			# A wrapped candy, glowing blue.
+			mesh(holder,sphere(0.3,false,24),Vector3(0,0.35,0),toon("6fc3ff",0.0,0.4)).scale = Vector3(1.3,1,1)
+			for side in [-1,1]:
+				var w = mesh(holder,cyl(0.0,0.22,0.3,16),Vector3(side*0.52,0.35,0),toon("bfe6ff"))
+				w.rotation.z = -side*PI*0.5
+			mesh(holder,sphere(0.08,false,12),Vector3(-0.1,0.48,0.25),toon("ffffff",0.0,0.6))
+		_:
+			# A sack of coins, tied with a ribbon, coins spilling out.
+			mesh(holder,sphere(0.36,false,24),Vector3(0,0.32,0),toon("d9a35c")).scale = Vector3(1,0.95,1)
+			mesh(holder,cyl(0.12,0.2,0.16,20),Vector3(0,0.7,0),toon("d9a35c"))
+			mesh(holder,torus(0.1,0.15),Vector3(0,0.64,0),toon("f36f9f"))
+			for k in range(6):
+				var c = mesh(holder,cyl(0.11,0.11,0.035,24),Vector3(-0.4+k*0.16,0.03+0.035*(k%2),0.35-0.05*k),toon("f6c453",1.0))
+				c.rotation = Vector3(0.2*(k%3),0,0.1*k)
+			mesh(holder,cyl(0.12,0.12,0.04,24),Vector3(0,0.82,0.02),toon("f6c453",1.0)).rotation.x = 1.1
+	# Fit inside a 0.95 box, resting on y = 0.
+	var lo = Vector3.INF
+	var hi = -Vector3.INF
+	for m in holder.find_children("*","MeshInstance3D",true,false):
+		var a: AABB = holder.global_transform.affine_inverse()*m.global_transform*m.get_aabb()
+		lo = lo.min(a.position)
+		hi = hi.max(a.end)
+	if lo.x < INF:
+		var size = hi-lo
+		var k = 0.82/maxf(maxf(size.x,size.y),size.z)
+		holder.scale = Vector3.ONE*k
+		holder.position = -Vector3((lo.x+hi.x)*0.5,lo.y,(lo.z+hi.z)*0.5)*k
 
 # ------------------------------------------------------------------ flow
 func play(prize_item: Dictionary, is_preview: bool) -> void:
@@ -414,14 +431,19 @@ func play(prize_item: Dictionary, is_preview: bool) -> void:
 	for h in cap_halves:
 		h.position = Vector3.ZERO
 		h.rotation = Vector3.ZERO
-	cap_halves[1].rotation.x = PI
-	capsule.scale = Vector3.ONE
-	capsule.visible = false
+		h.scale = Vector3.ONE
+	# The box stays on the stand while the cloche lifts, then hops out.
+	capsule.scale = Vector3.ONE*0.55
+	capsule.position = CHUTE
+	capsule.rotation = Vector3.ZERO
+	capsule.visible = true
 	prize_beam.visible = false
 	if is_instance_valid(prize): prize.queue_free()
 	machine.visible = true
 	machine.scale = Vector3.ONE
 	machine.position = Vector3.ZERO
+	crank.position = Vector3.ZERO
+	crank.rotation = Vector3.ZERO
 	set_capsule_tier(0)
 	cam_goal_pos = Vector3(0.2,1.2,5.0)
 	cam_goal_look = Vector3(0.0,0.82,0.6)
@@ -478,9 +500,13 @@ func upgrade(steps: int) -> void:
 	flash_col = TIER_COLORS[tier]
 	shake = 0.14+0.06*tier
 	pillar = 1.0
-	banner = ("JUMP!! " if steps > 1 else "UP! ")+TIER_WORDS[tier]
-	banner_sub = TIER_NAMES[tier]
-	banner_t = 1.4
+	# Tier words in the same gradient lettering as the baking grades.
+	var kind = ["grade_miss","grade_ok","grade_great","grade_perfect","grade_perfect"][tier]
+	var style = "prism" if tier >= 3 else "candy"
+	PopText.spawn(self,Vector2(800,190),("JUMP!! " if steps > 1 else "UP! ")+TIER_WORDS[tier],58+tier*8,"gold",null,0.0,1.3,style,kind)
+	PopText.spawn(self,Vector2(800,262),TIER_NAMES[tier],48,"gold",null,0.0,1.3,style,kind)
+	banner = ""
+	banner_t = 0.0
 	banner_tier = tier
 	if feedback:
 		feedback.play("tier_up%d" % clampi(tier,1,4))
@@ -502,10 +528,7 @@ func open_capsule() -> void:
 	var index = int(item.get("recipe",0))
 	prize = Node3D.new()
 	stage.add_child(prize)
-	if item.get("collectible",false):
-		var shelf_item = world.make_collectible(prize,item)
-		shelf_item.scale = Vector3.ONE*1.2
-	else: world.dessert(prize,Vector3.ZERO,index,1.0)
+	prize_model(prize,item)
 	prize.position = LAND+Vector3(0,0.05,0.1)
 	prize.scale = Vector3.ONE*0.01
 	prize_beam.visible = true
@@ -562,17 +585,21 @@ func _process(delta: float) -> void:
 	machine.rotation.y = lerpf(machine.rotation.y,sin(t*0.5)*0.12 if phase == "idle" else 0.0,delta*3.0)
 	match phase:
 		"idle":
-			capsule.visible = false
+			# A box waits on the stand under the glass.
+			capsule.visible = true
+			capsule.position = CHUTE
+			capsule.scale = Vector3.ONE*0.55
+			capsule.rotation = Vector3(0,t*0.3,0)
 			cam_goal_pos = Vector3(sin(t*0.25)*0.35,1.9,10.2)
 			cam_goal_look = Vector3(0,1.62,0)
 		"coin":
 			# The coin arcs in from the side and drops into the slot.
 			coin.visible = true
 			var k = clampf(pt/0.55,0,1)
-			var from = Vector3(0.9,1.5,1.3)
-			var to = Vector3(-0.27,0.92,0.64)
+			var from = Vector3(1.1,2.6,1.4)
+			var to = Vector3(0,2.45,0)
 			coin.position = from.lerp(to,k)+Vector3(0,sin(k*PI)*0.35,0)
-			coin.rotation = Vector3(0,0,k*TAU*2.0)
+			coin.rotation = Vector3(0.4,k*TAU*2.0,0)
 			coin.scale = Vector3.ONE*(1.0-0.5*maxf(0,k-0.8)/0.2)
 			if pt > 0.55:
 				coin.visible = false
@@ -584,7 +611,8 @@ func _process(delta: float) -> void:
 			var tick = int(pt/0.32)
 			var sub = fposmod(pt,0.32)/0.32
 			var turn = tick+ShopCeremony.out_back(clampf(sub/0.6,0,1),2.0)
-			crank.rotation.z = -turn*TAU/3.0
+			crank.position.y = turn*0.45
+			crank.rotation.y = turn*0.25
 			var thump = maxf(0,1.0-sub*4.0)
 			machine.scale = Vector3(1.0+0.025*thump,1.0-0.035*thump,1.0+0.025*thump)
 			if tick > ticks_done and tick <= 3:
@@ -597,6 +625,7 @@ func _process(delta: float) -> void:
 				phase = "drop"
 				pt = 0.0
 				machine.scale = Vector3.ONE
+				crank.position.y = 1.35
 				capsule.visible = true
 				if feedback: feedback.play("capsule_drop")
 		"drop":
@@ -605,7 +634,7 @@ func _process(delta: float) -> void:
 			var k = clampf(pt/0.62,0,1)
 			capsule.position = CHUTE.lerp(LAND,k)+Vector3(0,sin(k*PI)*1.25,0)
 			capsule.rotation = Vector3(k*8.0,k*3.0,k*1.5)
-			capsule.scale = Vector3.ONE*lerpf(0.33,1.0,ShopCeremony.out_cubic(k))
+			capsule.scale = Vector3.ONE*lerpf(0.55,1.0,ShopCeremony.out_cubic(k))
 			cam_goal_pos = Vector3(0,1.5,7.0)
 			cam_goal_look = Vector3(0,1.05,1.0)
 			machine.position.z = lerpf(machine.position.z,-2.2,delta*3.0)
@@ -646,10 +675,11 @@ func _process(delta: float) -> void:
 				if pt > 2.6: phase = "ready"; pt = 2.0
 		"open":
 			var k = clampf(pt/0.6,0,1)
-			cap_halves[0].position = Vector3(-k*0.9,k*1.5,0)
-			cap_halves[0].rotation = Vector3(0,0,k*2.4)
-			cap_halves[1].position = Vector3(k*0.9,-k*1.0,0)
-			cap_halves[1].rotation.z = -k*1.8
+			# The bow bursts, the lid pops off spinning, the box falls away.
+			cap_halves[0].position = Vector3(-k*0.7,ShopCeremony.out_cubic(k)*1.6,-k*0.4)
+			cap_halves[0].rotation = Vector3(-k*1.2,k*4.0,k*0.8)
+			cap_halves[1].position = Vector3(0,-k*k*1.4,0)
+			cap_halves[1].scale = Vector3.ONE*(1.0-0.4*k)
 			if k >= 1.0: capsule.visible = false
 			machine.position.y = lerpf(machine.position.y,-6.0,delta*3.0)
 			if machine.position.y < -3.0: machine.visible = false
