@@ -193,10 +193,12 @@ func rounded_block(w: float, h: float, d: float, r: float, bevel: float) -> Arra
 
 func build_stage() -> void:
 	vp = SubViewport.new()
-	vp.size = Vector2i(1400,714) if OS.get_name() == "iOS" else Vector2i(2000,1020)
+	# Render at the screen's real pixel density so outlines stay crisp.
+	var density = clampf(float(DisplayServer.window_get_size().y)/900.0,1.0,1.5)
+	vp.size = Vector2i(Vector2(2000,1020)*density)
 	vp.transparent_bg = true
 	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_2X if OS.get_name() == "iOS" else Viewport.MSAA_4X
+	vp.msaa_3d = Viewport.MSAA_4X
 	add_child(vp)
 	stage = Node3D.new()
 	vp.add_child(stage)
@@ -227,7 +229,7 @@ func build_stage() -> void:
 	cam.position = cam_pos
 	stage.add_child(cam)
 	cam.look_at(cam_look)
-	BakeryWorld.InkCamera.install(cam,false,1.6)
+	BakeryWorld.InkCamera.install(cam,false,1.6*clampf(float(DisplayServer.window_get_size().y)/900.0,1.0,1.5))
 	machine = Node3D.new()
 	stage.add_child(machine)
 	build_machine()
@@ -242,6 +244,13 @@ var window_glass: MeshInstance3D
 var steam: Array = []
 var dials: Array = []
 const OVEN_FRONT = 0.66
+
+func capsule_mesh(r: float, h: float) -> CapsuleMesh:
+	var c = CapsuleMesh.new()
+	c.radius = r
+	c.height = h
+	c.radial_segments = 16
+	return c
 
 func build_machine() -> void:
 	var gold = toon("f6c453",1.0)
@@ -262,6 +271,18 @@ func build_machine() -> void:
 	# Body: a soft, rounded enamel cabinet with a cream belt.
 	mesh(machine,rounded_block(1.78,1.5,1.22,0.28,0.12),Vector3(0,0.34,0),enamel)
 	mesh(machine,rounded_block(1.82,0.12,1.26,0.3,0.04),Vector3(0,1.36,0),cream)
+	# A glossy highlight along the top edge, scalloped trim on the belt,
+	# and vents on both sides.
+	var gleam = mesh(machine,capsule_mesh(0.035,1.3),Vector3(-0.05,1.8,0.55),toon("ffffff",0.0,0.25))
+	gleam.rotation.z = PI*0.5
+	for i in range(18):
+		var x = -0.85+i*0.1
+		mesh(machine,sphere(0.05,false,10),Vector3(x,1.33,0.64),cream).scale = Vector3(1,0.6,0.5)
+	for side in [-1,1]:
+		for k in range(3):
+			var vent = BoxMesh.new()
+			vent.size = Vector3(0.02,0.05,0.5)
+			mesh(machine,vent,Vector3(side*0.9,0.8+k*0.12,0.0),toon("c95f79"))
 	# Control panel on top: three dials and a clock face.
 	mesh(machine,rounded_block(1.5,0.34,0.5,0.14,0.05),Vector3(0,1.46,-0.25),enamel_dark)
 	for i in range(3):
@@ -296,6 +317,11 @@ func build_machine() -> void:
 	cap_mat = toon("ffb36b",0.0,0.4)
 	cap_mat.set_shader_parameter("glow_color",TIER_COLORS[0])
 	window_glass.material_override = cap_mat
+	# Inside the window: a dark rim, the oven rack, and the hot glow behind.
+	mesh(door,torus(0.33,0.37),Vector3(0,0.5,0.065),toon("3a2420")).rotation.x = PI*0.5
+	for y in [0.4,0.6]:
+		var rack = mesh(door,cyl(0.012,0.012,0.6,8),Vector3(0,y,0.07),toon("f6c453",1.0))
+		rack.rotation.z = PI*0.5
 	mesh(door,sphere(0.06,false,12),Vector3(-0.15,0.66,0.09),toon("ffffff",0.0,0.5)).scale = Vector3(1.6,0.6,0.4)
 	# Handle bar across the top of the door.
 	var bar = mesh(door,cyl(0.03,0.03,1.0,16),Vector3(0,0.98,0.14),gold)

@@ -53,6 +53,8 @@ func _initialize() -> void:
 	check(s.draw().rarity >= 2 and s.data.pity_epic == 0,"20th draw epic guarantee")
 	s.data.pity_legend = 59
 	check(s.draw().rarity >= 3 and s.data.pity_legend == 0,"60th draw legend guarantee")
+	# The legend guarantee can roll the top tier too; start this check clean.
+	s.data.menu.erase("prism")
 	s.data.pity_prism = 149
 	var prize = s.draw()
 	check(prize.rarity == 4 and s.data.pity_prism == 0,"150th draw prism guarantee")

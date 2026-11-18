@@ -43,6 +43,10 @@ const ART = ["bowl_back","bowl_front","whisk","dial","cake","piping_bag","cup_ba
 ## so they live on a child drawn once per recipe instead of every frame
 ## (the stitched border alone is a hundred and more dashes).
 var card: Control
+## Tutorial mode: whisking has no clock, and the oven needle / the filling
+## stop right on the perfect spot until the player acts, with a big prompt.
+var guided = false
+var guide_text = ""
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -81,7 +85,7 @@ func begin_step() -> void:
 	ripples.clear()
 	intro = 1.0
 	armed = false
-	need = maxi(4,9-int(tools.get("whisk",0)))
+	need = maxi(3,6-int(tools.get("whisk",0)))
 
 func current() -> String:
 	return steps[step] if step < steps.size() else ""
@@ -116,7 +120,7 @@ func _gui_input(event: InputEvent) -> void:
 					feedback.sound("whisk",taps*0.8)
 					feedback.blip(feedback.pentatonic(taps,523.25),0.08,-14)
 					feedback.buzz(0.35,10)
-				if taps >= need: grade(4 if st < 1.3 else (3 if st < 1.8 else (2 if st < 2.4 else 1)))
+				if taps >= need: grade(4 if (guided or st < 1.8) else (3 if st < 2.5 else (2 if st < 3.4 else 1)))
 		"oven":
 			if event.pressed:
 				if feedback: feedback.sound("oven_stop")
@@ -207,15 +211,25 @@ func _process(delta: float) -> void:
 	splash = splash.filter(func(s): return s.life > 0)
 	for i in range(ripples.size()): ripples[i] += delta*2.6
 	ripples = ripples.filter(func(r): return r < 1.0)
+	guide_text = ""
 	if not done and intro <= 0.0:
 		st += delta
 		match current():
 			"whisk":
-				if st > 3.4: grade(1 if taps >= need-2 else 0)
+				if guided:
+					st = 0.0
+					guide_text = "快速連點！"
+				elif st > 4.6: grade(1 if taps >= need-1 else 0)
 			"oven":
-				needle += delta*(3.4-0.15*int(tools.get("oven",0)))
+				if guided and st > 0.8 and absf(needle_angle_norm()-0.5) < zone_half()*0.35:
+					guide_text = "現在點一下！"
+				else: needle += delta*(3.4-0.15*int(tools.get("oven",0)))
 			"piping","pour":
-				if holding:
+				var b = band()
+				if guided and not holding: guide_text = "按住不放！"
+				if guided and holding and fill >= (b.x+b.y)*0.5:
+					guide_text = "放開！"
+				elif holding:
 					fill = minf(1.05,fill+delta*(0.55-0.04*int(tools.get("piping",0))))
 					if feedback and int(t*20)%3 == 0: feedback.buzz(0.2,6)
 				if fill >= 1.05 and holding:
@@ -261,6 +275,12 @@ func _draw() -> void:
 	if not hint.is_empty() and verdict_t <= 0.0: text(Vector2(size.x*0.5,size.y-30),hint.replace("！","!"),21,UIKit.TEXT,UIKit.CREAM,9)
 	draw_verdict()
 	if intro > 0.0 and not done: draw_ready()
+	if not guide_text.is_empty() and not done and verdict_t <= 0.0:
+		# The tutorial's prompt: big, bouncing, with a pulsing ring.
+		var c = Vector2(size.x*0.5,size.y*0.3)
+		var k = fposmod(t*1.4,1.0)
+		draw_arc(c,60+k*70,0,TAU,48,Color(1,0.9,0.5,(1.0-k)*0.8),5.0,true)
+		text(c+Vector2(0,sin(t*6.0)*6.0+14),guide_text.replace("！","!"),40,Color("ff7d98"),UIKit.CREAM,12)
 
 ## Recipe steps along the top edge: done, current (raised and bright), to come.
 func draw_steps() -> void:

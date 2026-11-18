@@ -771,6 +771,7 @@ func start_minigame(index: int, slot: int) -> void:
 	world.is_cooking = true
 	world.set_station(state.station(index))
 	action_label.text = ""
+	minigame.guided = tutorial_active
 	minigame.start(state.steps_for(index),{"whisk":state.data.whisk,"oven":state.data.oven,"piping":state.data.piping},Color(state.recipe(index).color))
 	UIKit.pop_in(minigame,0.0,0.6)
 
@@ -2288,6 +2289,8 @@ func next_queued() -> void:
 			return
 
 func stay_for_more(slot: int, guest: Node3D, guest_kind: int, dish: int, at: Vector2) -> bool:
+	# Guests no longer stay to order again (「吃完還想再點」 was retired).
+	return false
 	if not allow_reorder or not day_running or not guest is GuestActor or guest_kind < 0 or randf() > 0.35: return false
 	if day_length-day_time < 25.0: return false
 	var replacement = int(state.data.guests[slot])

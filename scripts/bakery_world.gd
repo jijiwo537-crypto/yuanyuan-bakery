@@ -1838,7 +1838,11 @@ func clean_plate(chair_index: int) -> bool:
 func step_guests(delta: float) -> void:
 	diners = diners.filter(func(actor): return is_instance_valid(actor) and actor.state == "eating")
 	departing = departing.filter(func(actor): return is_instance_valid(actor) and not actor.is_queued_for_deletion())
-	if is_instance_valid(door): door.rotation.y = lerpf(door.rotation.y,-1.25 if door_open_request else 0.0,1-exp(-delta*4))
+	# The door only moves while it is opening or closing (no transform writes
+	# every frame while it rests).
+	if is_instance_valid(door):
+		var want = -1.25 if door_open_request else 0.0
+		if absf(door.rotation.y-want) > 0.002: door.rotation.y = lerpf(door.rotation.y,want,1-exp(-delta*4))
 	door_open_request = false
 
 # ------------------------------------------------------------ crowd
