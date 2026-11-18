@@ -566,7 +566,7 @@ class Toast extends Control:
 		var f = UIKit.bold()
 		var fs = 20
 		var tw = f.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
-		var icon = "coin_still" if "金幣" in text else ("star_still" if ("甜星" in text or "✦" in text) else ("heart" if ("謝謝" in text or "♡" in text) else ""))
+		var icon = "coin_still" if "金幣" in text else ("star_still" if ("鑽石" in text or "✦" in text) else ("heart" if ("謝謝" in text or "♡" in text) else ""))
 		var w = tw+56+(40 if not icon.is_empty() else 0)
 		var appear = clampf(t/0.35,0,1)
 		var k = 1.0+2.7*pow(appear-1.0,3)+1.7*pow(appear-1.0,2)

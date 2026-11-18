@@ -22,10 +22,10 @@ func _initialize() -> void:
 	check(not s.tick(2),"job does not finish early")
 	check(s.tick(3) and s.data.stock[0] == 3,"completion grants one dessert")
 	check(not s.tick(10) and s.data.stock[0] == 3,"completion cannot duplicate")
-	check(s.serve(0).coins == 18 and s.data.stock[0] == 2,"serve consumes and pays")
+	check(s.serve(0).coins == s.price_of(0) and s.data.stock[0] == 2,"serve consumes and pays")
 	s.serve(1)
 	s.serve(2)
-	check(s.level() == 2 and s.data.stars == 7,"XP unlocks recipe and three orders grant star")
+	check(s.level() == 2 and s.data.stars == 6,"XP unlocks recipe; orders no longer hand out diamonds")
 	s.data.stock = s.empty_stock()
 	check(s.serve(0).is_empty(),"missing inventory cannot be sold")
 	check(not s.bake(2).is_empty(),"locked recipe refused")
@@ -71,7 +71,7 @@ func _initialize() -> void:
 	var coins_before = s.data.coins
 	var c1 = s.star_cost(prism)
 	check(s.star_up(prism).is_empty() and s.menu_stars(prism) == 2 and s.data.coins == coins_before-c1,"star up costs coins")
-	check(s.price_of(prism) == int(round(128*1.1)),"menu star raises dish price")
+	check(s.price_of(prism) == int(round(128*BakeryState.ECONOMY*1.1)),"menu star raises dish price")
 	for k in range(3): s.star_up(prism)
 	check(s.menu_stars(prism) == 5 and s.star_cost(prism) == -1 and not s.star_up(prism).is_empty(),"stars cap at five")
 	s.save_game()
@@ -88,7 +88,7 @@ func _initialize() -> void:
 	s.data.decor = 0
 	var f = FileAccess.open(s.save_path,FileAccess.WRITE)
 	f.store_string(JSON.stringify(s.data)); f.close()
-	check(loaded.load_game() and loaded.offline_reward == 5760,"offline income capped to eight hours")
+	check(loaded.load_game() and loaded.offline_reward == int(8*60*12*BakeryState.ECONOMY*0.5),"offline income capped to eight hours")
 	var paid = loaded.data.coins
 	check(loaded.load_game() and loaded.data.coins == paid,"offline reward not claimed twice")
 	loaded.data.last_seen = int(Time.get_unix_time_from_system())+3600
@@ -109,12 +109,12 @@ func _initialize() -> void:
 	s.fresh()
 	check(s.pickup(0) and s.data.stock[0] == 1 and s.data.cargo == [0],"pickup reserves inventory")
 	var delivered = s.deliver(0)
-	check(delivered.coins == 18 and s.data.cargo.is_empty(),"delivery pays once and consumes tray")
+	check(delivered.coins == s.price_of(0) and s.data.cargo.is_empty(),"delivery pays once and consumes tray")
 	check(s.deliver(0).is_empty(),"empty tray cannot pay twice")
 	s.pickup(0)
 	s.data.quality = 6
 	delivered = s.deliver(1)
-	check(delivered.tip == 7 and s.data.combo == 2,"timed service combo and mixing quality tip")
+	check(delivered.tip == int((1.5+6)*BakeryState.ECONOMY) and s.data.combo == 2,"timed service combo and mixing quality tip")
 	s.tick_service(23)
 	check(s.data.combo == 0,"combo expires after inactivity")
 	s.data.patience[0] = 0.1

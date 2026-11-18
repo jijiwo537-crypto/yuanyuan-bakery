@@ -126,8 +126,11 @@ func menu_stars(index: int) -> int:
 	if not owns(index): return 0
 	return mini(MAX_MENU_STARS,int(data.menu.get(str(catalog.recipes[index].id),0)))
 
+## What a guest pays: coins are earned slowly on purpose (ECONOMY), and each
+## menu star adds 10%.
+const ECONOMY = 0.6
 func price_of(index: int) -> int:
-	return int(round(float(recipe(index).price)*(1.0+0.1*float(maxi(0,menu_stars(index)-1)))))
+	return maxi(1,int(round(float(recipe(index).price)*ECONOMY*(1.0+0.1*float(maxi(0,menu_stars(index)-1))))))
 
 ## Recipes on the shop's menu.
 func unlocked_recipes() -> Array:
@@ -213,7 +216,7 @@ func claim_shift() -> bool:
 
 ## Each guest visits at most twice a day; once everyone has been, seats
 ## stay empty. Guests already sitting somewhere are not picked again.
-const MAX_VISITS = 2
+const MAX_VISITS = 3
 
 func begin_day() -> void:
 	data.visits = {}
@@ -271,8 +274,8 @@ func complete_order(slot: int, manual: bool = true) -> Dictionary:
 		data.combo_remaining = combo_window()
 		data.best_combo = maxi(data.best_combo,data.combo)
 		data.affection[guest_id] = int(data.affection.get(guest_id,0)) + (2 if int(data.quality) >= 6 else 1)
-	var earned = price_of(index) + data.decor * 3
-	var tip = int((data.combo-1)*1.5) + data.quality + (affection_level(guest_id)-1)*2 if manual else 0
+	var earned = price_of(index) + data.decor * 2
+	var tip = int(((data.combo-1)*1.5 + data.quality + (affection_level(guest_id)-1)*2)*ECONOMY) if manual else 0
 	if manual: data.quality = 0
 	earned += tip
 	data.coins += earned
@@ -285,7 +288,8 @@ func complete_order(slot: int, manual: bool = true) -> Dictionary:
 	data.xp += 8 + index * 5
 	data.served += 1
 	data.shift_served += 1
-	if data.served % 3 == 0: data.stars += 1
+	# Diamonds are rare: they come from check-ins, quests, achievements,
+	# VIPs, stories and perfect days, not from every few orders.
 	data.orders[slot] = random_order()
 	data.guests[slot] = pick_guest()
 	if slot < data.patience.size(): data.patience[slot] = 100.0
@@ -314,7 +318,7 @@ func craft(index: int, quality: int) -> String:
 ## Coins needed today for one, two and three stars.
 func day_goals(seconds: float = 120.0) -> Array:
 	var d = int(data.day)
-	var base = int((40 + d*6 + int(data.expansion)*8)*seconds/120.0)
+	var base = int((40 + d*6 + int(data.expansion)*8)*seconds/120.0*ECONOMY)
 	return [base,int(base*1.45),int(base*1.85)]
 
 func review_stars(earned: int, arrived: int, served_count: int, missed: int, seconds: float = 120.0) -> int:
@@ -349,16 +353,26 @@ func upgrade_cost(kind: String) -> int:
 		"expansion": return 250 * (int(data.expansion) + 1)
 		"whisk": return 70 * (int(data.whisk) + 1)
 		"piping": return 80 * (int(data.piping) + 1)
-		"minis": return 150 * (int(data.get("minis",0)) + 1)
+		"minis": return 400
 	return 999999
+
+## Diamonds an upgrade also needs (they are the rare resource).
+func upgrade_gems(kind: String) -> int:
+	match kind:
+		"minis": return 5
+		"expansion": return 2*(int(data.expansion)+1)
+	return 0
 
 func upgrade(kind: String) -> String:
 	if kind not in ["staff","oven","decor","expansion","whisk","piping","minis"]: return "無效的升級"
+	var gems = upgrade_gems(kind)
 	if kind == "minis":
-		if int(data.minis) >= 3: return "已達最高等級"
+		if int(data.minis) >= 1: return "員工已經到店囉"
 		var c = upgrade_cost(kind)
 		if data.coins < c: return "還差 %d 金幣" % (c - data.coins)
+		if data.stars < gems: return "還差 %d 顆鑽石" % (gems - data.stars)
 		data.coins -= c
+		data.stars -= gems
 		data.minis = int(data.minis)+1
 		data.staff = true
 		data.upgrades = int(data.get("upgrades",0))+1
@@ -368,7 +382,9 @@ func upgrade(kind: String) -> String:
 	if kind != "staff" and int(data[kind]) >= 5: return "已達最高等級"
 	var cost = upgrade_cost(kind)
 	if data.coins < cost: return "還差 %d 金幣" % (cost - data.coins)
+	if data.stars < gems: return "還差 %d 顆鑽石" % (gems - data.stars)
 	data.coins -= cost
+	data.stars -= gems
 	data.upgrades = int(data.get("upgrades",0))+1
 	if kind == "staff": data.staff = true
 	else: data[kind] += 1
@@ -433,13 +449,24 @@ func star_cost(index: int) -> int:
 	if stars >= MAX_MENU_STARS: return -1
 	return int(ceil(buy_cost(index)*0.6*stars/10.0))*10
 
+## Diamonds for the rarest dishes and for the top two stars.
+func buy_gems(index: int) -> int:
+	return [0,0,0,3,10][clampi(int(recipe(index).get("rarity",0)),0,4)]
+
+func star_gems(index: int) -> int:
+	var stars = menu_stars(index)
+	return 0 if stars < 3 or stars >= MAX_MENU_STARS else (stars-2)*2
+
 func buy_recipe(index: int) -> String:
 	if index < 0 or index >= catalog.recipes.size(): return "找不到這道料理"
 	if owns(index): return "已經在菜單上了"
 	if level() < int(recipe(index).get("level",1)): return "小店 Lv.%d 才能購買" % int(recipe(index).get("level",1))
 	var cost = buy_cost(index)
+	var gems = buy_gems(index)
 	if data.coins < cost: return "還差 %d 金幣" % (cost - data.coins)
+	if data.stars < gems: return "還差 %d 顆鑽石" % (gems - data.stars)
 	data.coins -= cost
+	data.stars -= gems
 	data.menu[str(recipe(index).id)] = 1
 	data.upgrades = int(data.get("upgrades",0))+1
 	if progress: progress.record("upgrade")
@@ -449,8 +476,11 @@ func star_up(index: int) -> String:
 	if not owns(index): return "還沒有這道料理"
 	var cost = star_cost(index)
 	if cost < 0: return "已經是 ★5 了"
+	var gems = star_gems(index)
 	if data.coins < cost: return "還差 %d 金幣" % (cost - data.coins)
+	if data.stars < gems: return "還差 %d 顆鑽石" % (gems - data.stars)
 	data.coins -= cost
+	data.stars -= gems
 	var id = str(recipe(index).id)
 	data.menu[id] = int(data.menu[id]) + 1
 	data.upgrades = int(data.get("upgrades",0))+1
@@ -475,14 +505,14 @@ func save_game(path: String = "") -> bool:
 func write_save(text: String, path: String) -> bool:
 	var file = FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
-		save_error = "無法寫入存檔"
+		save_error = "進度暫時沒有存好，稍後會再試一次"
 		return false
 	file.store_string(text)
 	file.close()
 	if FileAccess.file_exists(path):
 		DirAccess.copy_absolute(path, path + ".bak")
 	var result = DirAccess.rename_absolute(path + ".tmp", path)
-	save_error = "" if result == OK else "存檔更新失敗"
+	save_error = "" if result == OK else "進度暫時沒有存好，稍後會再試一次"
 	return result == OK
 
 ## Saves during play without holding up the frame: the game is copied to
@@ -582,6 +612,8 @@ func load_game(path: String = "", now: int = -1) -> bool:
 	for i in range(data.guests.size()): data.guests[i] = int(data.guests[i]) % catalog.characters.size() if int(data.guests[i]) >= 0 else -1
 	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism","day","whisk","piping","perfects","cleaned","three_stars","upgrades","minis"]: data[key] = int(data[key])
 	if data.staff and int(data.minis) == 0: data.minis = 1
+	# The shop has one employee now (faster than the old trio).
+	data.minis = mini(int(data.minis),1)
 	if not data.achievements is Dictionary: data.achievements = {}
 	# Saves from before the menu capsule: keep every dish the shop's level had
 	# already unlocked, on top of the three starters.
@@ -596,7 +628,7 @@ func load_game(path: String = "", now: int = -1) -> bool:
 	if now < 0: now = int(Time.get_unix_time_from_system())
 	var elapsed = clampi(now - int(data.last_seen), 0, 8 * 3600)
 	if data.staff:
-		offline_reward = int(float(elapsed) / 60.0 * (12 + int(data.oven) * 2 + int(data.decor)))
+		offline_reward = int(float(elapsed) / 60.0 * (12 + int(data.oven) * 2 + int(data.decor)) * ECONOMY * 0.5)
 		data.coins += offline_reward
 	if not data.job.is_empty(): tick(float(elapsed))
 	if progress: progress.ensure()

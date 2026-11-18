@@ -11,7 +11,7 @@ var route: Array = []
 var job := {}
 var busy_timer = 0.0
 var carry: Node3D
-var speed = 2.55
+var speed = 3.06   # +20%: the one employee moves quickly
 var current = ""
 var wander_wait = randf_range(1.0,3.0)
 var blocked_for = 0.0

@@ -1139,7 +1139,7 @@ func show_gacha() -> void:
 	gacha_ui.add_child(title)
 	chip(gacha_ui,Rect2(590,104,200,40),"擁有 %d 顆" % state.data.stars,"star")
 	chip(gacha_ui,Rect2(810,104,200,40),"菜單 %d / %d" % [state.menu_count(),state.catalog.recipes.size()],"","book")
-	var hint = float_label(gacha_ui,"轉出可愛的收藏品，擺進店裡的展示台 · 重複的收藏返還 1 顆甜星",Rect2(400,858,800,30),16,Color("ffe9c9"))
+	var hint = float_label(gacha_ui,"轉出可愛的收藏品，擺進店裡的展示台 · 重複的收藏返還 1 顆鑽石",Rect2(400,858,800,30),16,Color("ffe9c9"))
 	hint.modulate.a = 0.9
 	var b = button(gacha_ui,"轉一顆幸運  {star}3",Rect2(580,716,440,78),draw_prize,"strawberry",30)
 	b.breathe = state.data.motion and state.data.stars >= 3
@@ -1157,7 +1157,7 @@ func show_gacha() -> void:
 func draw_prize() -> void:
 	FrameMeter.note("扭蛋抽獎")
 	if reveal_locked: return
-	if state.data.stars < 3: toast("甜星不足，完成訂單或領取每日禮物吧"); return
+	if state.data.stars < 3: toast("鑽石不足，完成訂單或領取每日禮物吧"); return
 	if active_tab != "gacha" or not is_instance_valid(gacha): show_gacha()
 	var item = state.draw()
 	if item.is_empty(): return
@@ -1220,7 +1220,7 @@ func gacha_result() -> void:
 	badge.font_px = 22
 	if preview: badge.text = "演出預覽"
 	elif is_new: badge.text = "NEW！加入收藏"
-	else: badge.text = "收藏 ×%d · 返還 1 顆甜星" % int(item.get("count",1))
+	else: badge.text = "收藏 ×%d · 返還 1 顆鑽石" % int(item.get("count",1))
 	badge.color = Color("f36f9f") if is_new else Color("f8c85e")
 	badge.size = Vector2(UIKit.bold().get_string_size(badge.text,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+100,44)
 	badge.position = Vector2((card_rect.size.x-badge.size.x)*0.5,-26)
@@ -1278,7 +1278,7 @@ func show_rates() -> void:
 		c.add_child(gem)
 		label(c,"%s  %s" % [r.tag,r.name],Rect2(48,14+i*48,400,40),21,Color(r.color).darkened(0.35),HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		label(c,"%s%%" % str(r.weight),Rect2(440,14+i*48,170,40),21,INK,HORIZONTAL_ALIGNMENT_RIGHT,0,true)
-	var info = "第 20 抽夢幻以上、第 60 抽傳說以上、第 150 抽保證星夜。\n獲得對應或更高稀有度會重置該計數；高階保底優先。\n保底時，在達標等級以上依原權重重新分配機率。\n同稀有度內物品等機率。重複品保留數量並返還 1 甜星。\n未出計數：夢幻 %d / 傳說 %d / 星夜 %d\n機率、收藏和時間均在本機運算。" % [state.data.pity_epic,state.data.pity_legend,state.data.pity_prism]
+	var info = "第 20 抽夢幻以上、第 60 抽傳說以上、第 150 抽保證星夜。\n獲得對應或更高稀有度會重置該計數；高階保底優先。\n保底時，在達標等級以上依原權重重新分配機率。\n同稀有度內物品等機率。重複品保留數量並返還 1 鑽石。\n未出計數：夢幻 %d / 傳說 %d / 星夜 %d\n機率、收藏和時間均在本機運算。" % [state.data.pity_epic,state.data.pity_legend,state.data.pity_prism]
 	label(p,info,Rect2(48,420,630,200),16,MUTED)
 	button(p,"回到扭蛋",Rect2(160,664,400,62),show_gacha,"mint",22)
 
@@ -1333,17 +1333,17 @@ func equip(id: String) -> void:
 
 func daily_gift() -> void:
 	if state.claim_daily():
-		toast("每日心意：收下 3 顆甜星吧！")
+		toast("每日心意：收下 3 顆鑽石吧！")
 		feedback.play("gift")
 		fx.burst(Vector2(1475,143),PINK)
 		reward_fly(star_pill,"star",Vector2(1475,143),3)
-	else: toast("今天已領取，明天 UTC 換日後再來吧")
+	else: toast("今天已經領過了，明天再來吧")
 	refresh()
 	if active_tab == "gacha": show_gacha()
 
 func show_settings() -> void:
 	active_tab = "settings"
-	var p = new_sheet("小店設定","進度每 10 秒及重要操作後自動儲存。",666)
+	var p = new_sheet("小店設定","",430)
 	for i in range(3):
 		var key = ["sound","haptics","motion"][i]
 		var title = ["音效與音樂盒","觸覺回饋","彈性動畫與漂浮光點"][i]
@@ -1356,7 +1356,7 @@ func show_settings() -> void:
 		toggle.toggled.connect(func(on): feedback.play("toggle_on" if on else "toggle_off"); state.data[key] = on; state.save_soon(); refresh())
 		row.add_child(toggle)
 	var fps_row = card(p,Rect2(30,330,490,66))
-	label(fps_row,"畫面幀數",Rect2(22,10,160,48),21,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+	label(fps_row,"畫面流暢度",Rect2(22,10,160,48),21,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 	var choices = [30,60,120] if top_fps() >= 120 else [30,60]
 	var current = clampi(int(state.data.get("fps",120)),30,top_fps())
 	for j in range(choices.size()):
@@ -1365,15 +1365,6 @@ func show_settings() -> void:
 		button(fps_row,"%d" % v,Rect2(196+j*96,12,86,44) if choices.size() == 3 else Rect2(244+j*120,12,104,44),func(): set_fps(v),"strawberry" if chosen else "sky",20,not chosen)
 	# Frame meter: the live frame rate and the slowest recent frame, so a
 	# hitch on the phone can be seen and reported.
-	button(p,"匯入造型檔",Rect2(30,410,236,52),import_appearance,"sky",19)
-	button(p,"貼上造型碼",Rect2(284,410,236,52),paste_appearance,"sky",19)
-	# Reward word colours from the lettering studio (studio/lettering.html).
-	button(p,"貼上文字配色碼",Rect2(30,472,236,52),paste_lettering,"honey",19)
-	button(p,"還原文字配色",Rect2(284,472,236,52),reset_lettering,"paper",19)
-	# Every character line, from the dialogue studio (studio/story.html).
-	button(p,"貼上台詞碼",Rect2(30,534,236,52),paste_story,"mint",19)
-	button(p,"還原預設台詞",Rect2(284,534,236,52),func(): story.reset(); toast("台詞已還原為預設版本"),"paper",19)
-	label(p,"v0.3  ·  3D 橫式經營遊戲",Rect2(36,598,480,30),15,MUTED)
 
 ## The screen paces the game. On iPhone the display link runs at the
 ## screen's own rate (120 Hz on ProMotion models, project setting
@@ -1391,7 +1382,7 @@ func set_fps(v: int) -> void:
 	state.data.fps = v
 	apply_fps()
 	state.save_soon()
-	toast("畫面幀數：每秒 %d 幀" % v)
+	toast("畫面流暢度：每秒 %d 張" % v)
 	show_settings()
 
 func import_appearance() -> void:
@@ -1454,7 +1445,7 @@ func store_appearance(appearance: Dictionary) -> void:
 func show_intro() -> void:
 	active_tab = "intro"
 	var p = new_sheet("小店開門了，圓圓。","把幸福做成甜點，送給每一位來到這裡的朋友。",600,620,true)
-	var lines = ["每天營業 60 秒，從早上忙到傍晚。","輕點客人的訂單，圓圓會親手製作、端盤送餐。","打蛋器、烤箱、擠花袋，抓準時機做出完美甜點。","連續款待越多越瘋狂，打烊後用金幣升級小店。"]
+	var lines = ["每天營業兩分鐘，從早上忙到傍晚。","輕點客人的訂單，圓圓會親手製作、端盤送餐。","打蛋器、烤箱、擠花袋，抓準時機做出完美甜點。","連續款待越多越瘋狂，打烊後用金幣升級小店。"]
 	var tags = ["heart","pudding","coin","star"]
 	for i in range(4):
 		var row = card(p,Rect2(40,104+i*82,540,68))
@@ -1980,7 +1971,6 @@ func show_achievements() -> void:
 	active_tab = "achievements"
 	var done = state.data.achievements.size()
 	var p = new_sheet("成就","已達成 %d / %d" % [done,BakeryState.ACHIEVEMENTS.size()],780,1000,true)
-	button(p,"預覽成就演出",Rect2(36,34,210,46),preview_achievement,"honey",18)
 	var scroll = ScrollContainer.new()
 	scroll.position = Vector2(24,92)
 	scroll.size = Vector2(952,660)
@@ -2078,7 +2068,7 @@ func exit_shop() -> void:
 func update_shop_badges() -> void:
 	for kind in shop_badges:
 		var b: HUD.UpgradeBadge = shop_badges[kind]
-		b.maxed = int(state.data.minis) >= 3 if kind == "minis" else int(state.data[kind]) >= 5
+		b.maxed = int(state.data.minis) >= 1 if kind == "minis" else int(state.data[kind]) >= 5
 		b.level = int(state.data[kind])
 		b.cost = state.upgrade_cost(kind)
 		b.affordable = state.data.coins >= b.cost
@@ -2170,7 +2160,7 @@ func mini_arrived(m: MiniHelper) -> void:
 					job.stage = "baking"
 					m.play("bake")
 					world.fx.sparkle(m.position+Vector3(0,0.8,0),6)
-					m.busy_timer = 3.2
+					m.busy_timer = 2.2
 				"baking":
 					var r = int(job.recipe)
 					if int(state.data.stock[r]) <= 0 and not state.craft(r,0).is_empty():
@@ -2714,7 +2704,7 @@ func show_store(tab: String = "") -> void:
 			for i in range(state.catalog.recipes.size()):
 				if state.owns(i): store_card(grid,i,true)
 		"shop":
-			for kind in ["staff","minis","decor","expansion"]: store_shop_card(grid,kind)
+			for kind in ["minis","decor","expansion"]: store_shop_card(grid,kind)
 
 func store_card(grid: Node, i: int, owned: bool) -> void:
 	var r = state.recipe(i)
@@ -2737,16 +2727,20 @@ func store_card(grid: Node, i: int, owned: bool) -> void:
 		var cost = state.star_cost(i)
 		var next_price = int(round(float(r.price)*(1.0+0.1*float(stars)))) if cost >= 0 else state.price_of(i)
 		label(c,"售價 %d → %d" % [state.price_of(i),next_price] if cost >= 0 else "售價 %d" % state.price_of(i),Rect2(148,124,200,28),15,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-		var b = button(c,"已滿星" if cost < 0 else "{coin}%d 升星" % cost,Rect2(358,96,170,50),func(): store_star(index,c),"honey",19,cost < 0)
-		b.disabled = cost < 0 or int(state.data.coins) < cost
+		var gems = state.star_gems(i)
+		var caption = "已滿星" if cost < 0 else ("{coin}%d {star}%d" % [cost,gems] if gems > 0 else "{coin}%d 升星" % cost)
+		var b = button(c,caption,Rect2(338,96,190,50),func(): store_star(index,c),"honey",19,cost < 0)
+		b.disabled = cost < 0 or int(state.data.coins) < cost or int(state.data.stars) < gems
 	else:
 		var need = int(r.get("level",1))
 		var locked = state.level() < need
 		chip(c,Rect2(148,104,108,32),"%d" % state.price_of(i),"coin")
 		label(c,"售價",Rect2(262,108,60,28),14,MUTED)
 		var cost = state.buy_cost(i)
-		var b = button(c,("小店 Lv.%d 解鎖" % need) if locked else "{coin}%d 購買" % cost,Rect2(338,96,190,50),func(): store_buy(index,c),"mint",19,locked)
-		b.disabled = locked or int(state.data.coins) < cost
+		var gems = state.buy_gems(i)
+		var caption = ("小店 Lv.%d 解鎖" % need) if locked else ("{coin}%d {star}%d" % [cost,gems] if gems > 0 else "{coin}%d 購買" % cost)
+		var b = button(c,caption,Rect2(338,96,190,50),func(): store_buy(index,c),"mint",19,locked)
+		b.disabled = locked or int(state.data.coins) < cost or int(state.data.stars) < gems
 		if locked:
 			c.fill = Color("f3eadb")
 			var lock = BakeryIcon.new()
@@ -2781,8 +2775,8 @@ func store_star(i: int, from: Control) -> void:
 	show_store("menu")
 
 func store_shop_card(grid: Node, kind: String) -> void:
-	var titles = {"decor":"溫暖佈置","staff":"雇用小幫手","minis":"迷你圓圓","expansion":"花園座位"}
-	var desc = {"decor":"每份訂單多賺 3 金幣。","staff":"營業時自動製作與出餐。","minis":"多一位迷你圓圓幫忙收桌、送餐。","expansion":"多一位客人，目標也更高。"}
+	var titles = {"decor":"溫暖佈置","staff":"雇用小幫手","minis":"小圓圓員工","expansion":"花園座位"}
+	var desc = {"decor":"每份訂單多賺 2 金幣。","staff":"營業時自動製作與出餐。","minis":"手腳俐落的員工，幫忙收桌、製作與送餐。","expansion":"多一位客人，目標也更高。"}
 	var c = card(grid,Rect2(0,0,544,140))
 	var disc = HUD.Disc.new()
 	disc.color = Color("fde3a8")
@@ -2802,7 +2796,7 @@ func store_shop_card(grid: Node, kind: String) -> void:
 		label(c,"已到店 ♡" if maxed else "尚未雇用",Rect2(134,92,170,32),16,Color("3f8f74") if maxed else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 	else:
 		var level = int(state.data.get(kind,0))
-		var top = 3 if kind == "minis" else 5
+		var top = 1 if kind == "minis" else 5
 		maxed = level >= top
 		var pips = HUD.Pips.new()
 		pips.total = top
@@ -2811,5 +2805,7 @@ func store_shop_card(grid: Node, kind: String) -> void:
 		pips.size = Vector2(150,32)
 		c.add_child(pips)
 	var cost = state.upgrade_cost(kind)
-	var b = button(c,"已完成" if maxed else "{coin}%d" % cost,Rect2(358,80,170,50),func(): buy_upgrade(kind),"honey",19,maxed)
-	b.disabled = maxed or int(state.data.coins) < cost
+	var gems = state.upgrade_gems(kind)
+	var caption = "已完成" if maxed else ("{coin}%d {star}%d" % [cost,gems] if gems > 0 else "{coin}%d" % cost)
+	var b = button(c,caption,Rect2(338,80,190,50),func(): buy_upgrade(kind),"honey",19,maxed)
+	b.disabled = maxed or int(state.data.coins) < cost or int(state.data.stars) < gems

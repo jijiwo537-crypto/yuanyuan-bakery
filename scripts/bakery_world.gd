@@ -206,7 +206,8 @@ func rebuild_navigation() -> void:
 	var raw = nav_base.duplicate()
 	for t in tables: stamp(raw,t,0.70)
 	for c in chairs: stamp(raw,c.home,0.28)
-	for name in prop_nodes: stamp(raw,prop_nodes[name].position,float(PROP_RADIUS.get(name,0.3)))
+	for name in prop_nodes:
+		if prop_nodes[name].visible: stamp(raw,prop_nodes[name].position,float(PROP_RADIUS.get(name,0.3)))
 	for p in FLOOR_LAMPS: stamp(raw,p,0.2)
 	# Two-pass chamfer distance transform (in cells).
 	var w = nav_size.x
@@ -790,7 +791,6 @@ func build_room() -> void:
 	hit(self,Vector3(3.1,0.85,-1.0),Vector3(1.8,1.8,1.5),"bake")
 	hit(self,Vector3(-1.5,1.2,-0.8),Vector3(4.7,1.7,1.3),"bake")
 	hit(self,prop_nodes.gacha.position+Vector3(0,0.8,0),Vector3(0.9,1.6,0.9),"gacha")
-	hit(self,prop_nodes.pedestal.position+Vector3(0,0.8,0),Vector3(1.0,1.8,1.0),"collection")
 	hit(self,sign_node.position+Vector3(0,0.65,0),Vector3(0.8,1.2,0.8),"upgrade")
 	hit(self,Vector3(0,0.02,0),Vector3(14.6,0.08,12.2),"floor")
 	customer_root = Node3D.new()
@@ -1013,7 +1013,7 @@ func refresh_upgrade_props(state: BakeryState) -> void:
 		for entry in POTS:
 			if int(entry[0]) == lvl+1: ghost_pot.position = Vector3(entry[1].x,0,entry[1].z); break
 	helper.visible = false
-	mini_ghost.visible = shop_mode and int(state.data.minis) < 3
+	mini_ghost.visible = shop_mode and int(state.data.minis) < 1
 	mini_ghost.position = Vector3(-4.2+int(state.data.minis)*0.6,0.12,-2.6)
 	set_ghost(mini_ghost,true)
 	sync_minis(int(state.data.minis))
@@ -1030,7 +1030,7 @@ func set_ghost(root: Node3D, ghost: bool) -> void:
 		m.transparency = 0.55 if ghost else 0.0
 
 func shop_cost_ok(state: BakeryState, kind: String) -> bool:
-	var maxed = int(state.data.minis) >= 3 if kind == "minis" else int(state.data[kind]) >= 5
+	var maxed = int(state.data.minis) >= 1 if kind == "minis" else int(state.data[kind]) >= 5
 	return not maxed and state.data.coins >= state.upgrade_cost(kind)
 
 func set_shop_mode(on: bool, state: BakeryState) -> void:
@@ -1175,7 +1175,7 @@ func busy_kinds() -> Array:
 	return out
 
 func guest_kinds() -> Array:
-	return ["riceball","laide","orange","anthony","mimi"]
+	return ["riceball","laide","orange","anthony","mimi","naidan","naishu"]
 
 ## Reads the floor plan and places the props that were lifted out of the room.
 func load_layout() -> void:
@@ -1188,6 +1188,8 @@ func load_layout() -> void:
 		add_child(node)
 		paint_model(node)
 		prop_nodes[name] = node
+		# The collection stand was retired; its corner stays open.
+		if name == "pedestal": node.visible = false
 	# The chalkboard easel stands outside by the door, facing the street.
 	sign_node = load("res://assets/models/sign.scn").instantiate()
 	sign_node.position = Vector3(-7.95,-0.135,2.55)
@@ -1325,6 +1327,12 @@ var guest_scenes := {}
 var closing_in = INF
 
 func character(kind: String, _color: String, _apron: bool = false) -> Node3D:
+	if kind in GuestModels.KINDS:
+		var built = GuestModels.build(kind)
+		# Same storybook paint as the imported plush guests.
+		for m in built.find_children("*","MeshInstance3D",true,false):
+			if m.material_override is StandardMaterial3D: m.material_override = story_material(m.material_override)
+		return built
 	if not guest_scenes.has(kind): guest_scenes[kind] = load("res://assets/models/guest_"+kind+".glb")
 	return guest_scenes[kind].instantiate()
 
@@ -1586,7 +1594,7 @@ func sync(state: BakeryState) -> void:
 				if count >= 5: break
 				dessert(cake_root,Vector3(-0.15+count*0.32,1.36,-0.65),index,0.4)
 				count += 1
-	if state.data.equipped != last_equipped:
+	if false and state.data.equipped != last_equipped:
 		last_equipped = state.data.equipped
 		for child in display_root.get_children(): child.queue_free()
 		if last_equipped.is_empty(): flower(display_root,Vector3(0,0.4,0),0.28)
@@ -1876,6 +1884,10 @@ func crowd_bodies() -> Array:
 ## past, move freely), so nobody is shoved into furniture.
 func resolve_crowd() -> void:
 	var bodies = crowd_bodies()
+	track_progress(bodies)
+	# Someone who has been stuck on another walker slips past for a moment,
+	# so no pair of walkers can ever lock each other in place.
+	bodies = bodies.filter(func(b): return float(b[0].get_meta("ghost_until",0.0)) < t)
 	var n = bodies.size()
 	if n < 2: return
 	for _pass in range(2):
@@ -1894,6 +1906,44 @@ func resolve_crowd() -> void:
 				var overlap = gap-l
 				nudge(a,-normal*overlap*ma/(ma+mb))
 				nudge(b,normal*overlap*mb/(ma+mb))
+				# Head-on: both step to their own right, like people in a hallway,
+				# instead of pushing straight into each other.
+				var ha: Vector2 = a.get_meta("heading",Vector2.ZERO)
+				var hb: Vector2 = b.get_meta("heading",Vector2.ZERO)
+				if ha.length_squared() > 0.01 and hb.length_squared() > 0.01 and ha.dot(hb) < -0.3:
+					var side = 0.35*overlap
+					if ma > 0.0: nudge(a,Vector2(-ha.y,ha.x)*side)
+					if mb > 0.0: nudge(b,Vector2(-hb.y,hb.x)*side)
+
+## Who wants to walk right now (manager with a path, guests entering or
+## leaving, a busy helper).
+func wants_to_walk(actor: Node3D) -> bool:
+	if actor == manager: return not path.is_empty()
+	if actor is GuestActor: return actor.state in ["enter","exit"] and not actor.door_waiting
+	if actor in minis: return not actor.route.is_empty()
+	return false
+
+## Heading and stuck time per walker; after 1.4 s without progress a walker
+## ghosts through the crowd for 0.9 s.
+func track_progress(bodies: Array) -> void:
+	for b in bodies:
+		var a: Node3D = b[0]
+		var here = Vector2(a.position.x,a.position.z)
+		var last: Vector2 = a.get_meta("last_pos",here)
+		var moved = here-last
+		a.set_meta("last_pos",here)
+		if moved.length() > 0.0005: a.set_meta("heading",a.get_meta("heading",moved.normalized()).lerp(moved.normalized(),0.3))
+		if not wants_to_walk(a):
+			a.set_meta("stuck",0.0)
+			a.set_meta("heading",Vector2.ZERO)
+			continue
+		var dt = get_process_delta_time()
+		var stuck = float(a.get_meta("stuck",0.0))
+		stuck = stuck+dt if moved.length() < 0.25*dt else maxf(0.0,stuck-dt*2.0)
+		if stuck > 1.4:
+			a.set_meta("ghost_until",t+0.9)
+			stuck = 0.0
+		a.set_meta("stuck",stuck)
 
 func nudge(actor: Node3D, by: Vector2) -> void:
 	if by.length_squared() < 1e-8: return
