@@ -187,7 +187,7 @@ func fit_playfield() -> void:
 		node.position.x = float(node.get_meta("base_x"))+game_margin.x-inset.y
 	# The XP track starts at pos + 30; the clock track starts at x + h*0.42.
 	# Place it after safe-area movement so both tracks share the same left edge.
-	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x+day_clock.size.y*0.42-30.0,170)
+	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x+day_clock.size.y*0.42-30.0,177)
 
 ## Left and right safe-area insets in canvas units (zero on desktop).
 func safe_insets(extent: Vector2) -> Vector2:
@@ -417,7 +417,7 @@ func build_ui() -> void:
 	store_button = store
 	hud_right.append(store)
 	quest_tracker = HUD.QuestTracker.new()
-	quest_tracker.position = Vector2(26,110)
+	quest_tracker.position = Vector2(26,112)
 	quest_tracker.size = Vector2(372,58)
 	quest_tracker.tapped.connect(func(): feedback.play("paper"); show_quests("main"))
 	hud_left.append(quest_tracker)
