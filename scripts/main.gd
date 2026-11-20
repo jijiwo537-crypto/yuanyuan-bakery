@@ -1952,6 +1952,8 @@ func show_results() -> void:
 		st.tween_property(stamp,"rotation",-0.2,0.22).set_delay(stamp_time)
 		st.tween_property(stamp,"modulate:a",1.0,0.1).set_delay(stamp_time)
 		get_tree().create_timer(stamp_time+0.22).timeout.connect(func():
+			# The sheet may already be closed by the time the stamp lands.
+			if not is_instance_valid(stamp) or not is_instance_valid(p): return
 			feedback.fanfare()
 			feedback.buzz(0.8,40)
 			UIKit.punch(p,0.05,0.4)
@@ -1974,7 +1976,10 @@ func show_results() -> void:
 		if motion:
 			best.modulate.a = 0
 			UIKit.pop_in(best,stamp_time+0.5,0.2)
-			get_tree().create_timer(stamp_time+0.6).timeout.connect(func(): feedback.blip(1046.0,0.25,-6); fx.sparkle(sheet_origin+first_row.position+Vector2(245,25),12))
+			get_tree().create_timer(stamp_time+0.6).timeout.connect(func():
+				if not is_instance_valid(first_row): return
+				feedback.blip(1046.0,0.25,-6)
+				fx.sparkle(sheet_origin+first_row.position+Vector2(245,25),12))
 	var a = button(p,"商店",Rect2(70,560,240,66),func(): show_store(),"honey",24)
 	var b = button(p,"開始第 %d 天" % int(state.data.day),Rect2(330,560,240,66),show_day_start,"strawberry",22)
 	if motion:

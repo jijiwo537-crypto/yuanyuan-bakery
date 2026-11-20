@@ -212,22 +212,20 @@ static func brilliant_mesh() -> ArrayMesh:
 	_brilliant = st.commit()
 	return _brilliant
 
-## The review star: a faceted gem cut like the diamond, in gold (earned) or
-## frosted silver (not yet).
+## The review star: a thick, ridged medal star in polished gold (earned) or
+## brushed silver (not yet).
 func make_gold_star(spin: Node3D, dim: bool) -> void:
 	var rim: Array[Vector3] = []
 	for i in range(10):
-		var r = 0.46 if i%2 == 0 else 0.22
+		var r = 0.47 if i%2 == 0 else 0.23
 		var a = -PI/2+i*PI/5
 		rim.append(Vector3(cos(a)*r,-sin(a)*r,0))
 	var star = pillow(rim,0.2,"ffc93c")
 	var m = ShaderMaterial.new()
-	m.shader = preload("res://shaders/diamond.gdshader")
-	m.set_shader_parameter("body_tint",Color("c9c2d6") if dim else Color("ffbe2e"))
-	m.set_shader_parameter("brilliance",0.85 if dim else 1.45)
-	m.set_shader_parameter("dispersion",0.04 if dim else 0.12)
+	m.shader = preload("res://shaders/gold_metal.gdshader")
+	m.set_shader_parameter("dim",1.0 if dim else 0.0)
 	star.material_override = m
-	star.rotation = Vector3(0.12,-0.25,0)
+	star.rotation = Vector3(0.1,-0.3,0)
 	spin.add_child(star)
 
 func make_gift(world: BakeryWorld, spin: Node3D) -> void:
