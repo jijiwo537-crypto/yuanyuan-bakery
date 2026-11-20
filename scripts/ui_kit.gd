@@ -140,6 +140,8 @@ static func label(parent: Node, text: String, rect: Rect2, size: int = 20, color
 	if heavy or outline > 0: l.add_theme_font_override("font",bold())
 	l.add_theme_font_size_override("font_size",size)
 	l.add_theme_color_override("font_color",color)
+	# Dark text is never outlined in dark (it clots the strokes together).
+	if outline > 0 and color.get_luminance() < 0.5 and outline_color.get_luminance() < 0.5: outline = 0
 	if outline > 0:
 		# An outline wider than about a quarter of the type size fills the
 		# gaps between strokes and letters run together.

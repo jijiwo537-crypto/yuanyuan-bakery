@@ -692,23 +692,12 @@ class BigStar extends Control:
 	func _draw() -> void:
 		var c = size*0.5
 		var r = minf(size.x,size.y)*0.46
-		if lit:
-			for i in range(12):
-				var a = TAU*i/12.0+t*0.6
-				draw_line(c+Vector2(cos(a),sin(a))*r*0.9,c+Vector2(cos(a),sin(a))*r*1.35,Color(1,0.9,0.5,0.5),4,true)
-			draw_circle(c,r*1.05,Color(1,0.92,0.55,0.3+0.1*sin(t*4)))
+
 		# The faceted 3D gem star (same cut and shader family as the diamond).
 		var tex = IconStudio.tex("gold_star" if lit else "gold_star_dim")
 		if tex:
 			var side = r*2.5
 			draw_texture_rect(tex,Rect2(c-Vector2(side,side)*0.5,Vector2(side,side)),false,Color(1,1,1,1.0 if lit else 0.75))
-			if lit:
-				# Twinkles around the gem.
-				for i in range(3):
-					var a2 = t*1.3+i*2.1
-					var p = c+Vector2(cos(a2),sin(a2)*0.8)*r*1.15
-					var k = 0.5+0.5*sin(t*5.0+i*1.7)
-					draw_colored_polygon(UIKit.star_points(p,r*0.16*k+1.0,r*0.04*k+0.5,4,0.0),Color(1,1,0.9,0.9*k))
 		else:
 			UIKit.inked_polygon(self,UIKit.star_points(c,r,r*0.48),Color("f8c85e") if lit else Color("eadcc3"),4.0)
 

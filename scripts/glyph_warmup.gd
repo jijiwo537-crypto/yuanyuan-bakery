@@ -27,6 +27,11 @@ func _ready() -> void:
 	# Digits, punctuation and Latin first: they change every second.
 	for s in SIZES_BOLD: jobs.append([bold,s,0])
 	for p in OUTLINED: jobs.append([bold,p[0],p[1]])
+	# The common outline widths at the common sizes (result stamp, ribbons,
+	# buttons), so a sheet's first frame never rasterises outlines.
+	for size in [18,20,22,24,26,28,30]:
+		for w in [3,4,5,6,7]:
+			if not OUTLINED.has([size,w]): jobs.append([bold,size,w])
 	for s in SIZES_REGULAR: jobs.append([regular,s,0])
 
 ## Every character in the game's text: scripts, data and the latin set.

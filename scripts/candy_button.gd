@@ -108,7 +108,10 @@ func draw_caption(area: Rect2, fg: Color) -> void:
 		width += icon_size*0.9 if p is Dictionary else f.get_string_size(p,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px).x
 	var x = area.position.x+(area.size.x-width)*0.5
 	var baseline = area.position.y+area.size.y*0.5+font_px*0.36
-	var outline = 0 if ghost else maxi(4,int(font_px*0.22))
+	# Light text gets a cocoa outline; dark text never does (a dark outline
+	# around dark strokes fills the gaps and the characters clot together).
+	var dark_text = fg.get_luminance() < 0.5
+	var outline = 0 if (ghost or dark_text) else maxi(3,int(font_px*0.2))
 	var outline_color = Color(UIKit.COCOA,0.85) if not disabled else Color("a3958a")
 	for p in parts:
 		if p is Dictionary:

@@ -989,7 +989,7 @@ func dismiss_sheet() -> void:
 
 func show_bake() -> void:
 	active_tab = "bake"
-	var p = new_sheet("今日菜單","菜單 %d / %d 道 · 選一道，圓圓會親手製作。更多料理在商店等你。" % [state.menu_count(),state.catalog.recipes.size()],760,1040,true)
+	var p = new_sheet("今日菜單","菜單 %d / %d 道" % [state.menu_count(),state.catalog.recipes.size()],760,1040,true)
 	var scroll = ScrollContainer.new()
 	scroll.position = Vector2(24,92)
 	scroll.size = Vector2(992,640)
@@ -1151,19 +1151,17 @@ func show_gacha() -> void:
 	gacha_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(gacha_ui)
 	var title = HUD.Ribbon.new()
-	title.text = "幸運烤箱"
+	title.text = "許願蛋糕"
 	title.font_px = 32
 	title.size = Vector2(380,62)
 	title.position = Vector2(610,26)
 	gacha_ui.add_child(title)
 	chip(gacha_ui,Rect2(590,104,200,40),"擁有 %d 顆" % state.data.stars,"star")
 	chip(gacha_ui,Rect2(810,104,200,40),"菜單 %d / %d" % [state.menu_count(),state.catalog.recipes.size()],"","book")
-	var hint = float_label(gacha_ui,"放進 3 顆鑽石烤一盒：金幣、經驗、料理升星，運氣好還有新食譜",Rect2(400,858,800,30),16,Color("ffe9c9"))
-	hint.modulate.a = 0.9
-	var b = button(gacha_ui,"烤一盒  {star}3",Rect2(580,716,440,78),draw_prize,"strawberry",30)
+	var b = button(gacha_ui,"許個願  {star}3",Rect2(580,716,440,78),draw_prize,"strawberry",30)
 	b.breathe = state.data.motion and state.data.stars >= 3
 	b.disabled = state.data.stars < 3
-	button(gacha_ui,"烤箱裡有什麼",Rect2(690,806,220,46),show_rates,"paper",18,true)
+	button(gacha_ui,"願望裡有什麼",Rect2(690,806,220,46),show_rates,"paper",18,true)
 	var close = button(gacha_ui,"",Rect2(1480,30,64,66),close_sheet,"strawberry")
 	close.radius = 30
 	var cross = BakeryIcon.new()
@@ -1277,7 +1275,7 @@ func gacha_result() -> void:
 	var desc_text = str(item.description)
 	label(c,desc_text,Rect2(24,128 if show_stars else 100,612,34),18,MUTED,HORIZONTAL_ALIGNMENT_CENTER,0,true)
 	var keep = button(c,"返回" if preview else "收下  {heart}",Rect2(60,170,260,56),show_gacha,"honey" if tier >= 3 else "strawberry",24)
-	var again = button(c,"再烤一盒  {star}3",Rect2(340,170,260,56),draw_prize,"mint",22)
+	var again = button(c,"再許一個願  {star}3",Rect2(340,170,260,56),draw_prize,"mint",22)
 	again.disabled = state.data.stars < 3
 	if motion:
 		UIKit.pop_in(keep,0.6,0.5)
@@ -1289,7 +1287,7 @@ func show_prism(item: Dictionary, preview: bool) -> void:
 
 func show_rates() -> void:
 	active_tab = "rates"
-	var p = new_sheet("烤箱裡有什麼","每一盒都會開出下面其中一種。",770,720,true)
+	var p = new_sheet("願望裡有什麼","每一盒都會開出下面其中一種。",770,720,true)
 	var c = card(p,Rect2(40,96,640,312))
 	for i in range(state.catalog.rarities.size()):
 		var r = state.catalog.rarities[i]
@@ -1569,6 +1567,9 @@ func scene_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN: world.zoom = minf(19.5,world.zoom+0.3)
 
 func toast(text: String) -> void:
+	# The beige pop-up messages were retired: the game shows what happens
+	# through its own effects instead.
+	return
 	FrameMeter.note("提示訊息")
 	toast_box.show_text(text)
 	feedback.sound("toast")
@@ -1886,7 +1887,7 @@ func show_results() -> void:
 	for i in range(3):
 		var star = HUD.BigStar.new()
 		star.lit = i < stars
-		star.position = Vector2(110+i*110,84+(0 if i == 1 else 18))
+		star.position = Vector2(110+i*110,96)
 		star.size = Vector2(100,100)
 		p.add_child(star)
 		if not motion: continue
@@ -1894,19 +1895,19 @@ func show_results() -> void:
 		star.pivot_offset = star.size*0.5
 		star.scale = Vector2.ONE*(2.6 if star.lit else 0.4)
 		star.modulate.a = 0
-		star.rotation = -0.6 if star.lit else 0.0
 		var tw = star.create_tween().set_parallel(true)
 		tw.tween_property(star,"scale",Vector2.ONE,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(delay)
-		tw.tween_property(star,"rotation",0.0,0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(delay)
 		tw.tween_property(star,"modulate:a",1.0,0.12).set_delay(delay)
 		if star.lit:
 			var at = sheet_origin+star.position+star.size*0.5
 			get_tree().create_timer(delay+0.22).timeout.connect(func():
 				feedback.play("star_slam%d" % i)
 				feedback.buzz(0.4,20)
-				fx.burst(at,GOLD,36)
-				fx.sparkle(at,10)
 				UIKit.punch(p,0.025,0.3))
+	# The rest arrives over the next frames (it animates in anyway), so the
+	# moment the shop closes never costs one big frame.
+	await get_tree().process_frame
+	if not is_instance_valid(p): return
 	# 2. Each row slides in and its number rolls up with little ticks.
 	var rows = [["今日營收",earned,"%d","coin"],["服務客人",int(day_stats.get("served",0)),"%d 位",""],["完美步驟",int(day_stats.get("perfect",0)),"%d 次",""],["好感度提升",int(day_stats.get("hearts",0)),"%d 次","heart"]]
 	var rows_start = 1.35 if motion else 0.0
@@ -1987,6 +1988,8 @@ func show_results() -> void:
 				if not is_instance_valid(first_row): return
 				feedback.blip(1046.0,0.25,-6)
 				fx.sparkle(sheet_origin+first_row.position+Vector2(245,25),12))
+	await get_tree().process_frame
+	if not is_instance_valid(p): return
 	var a = button(p,"商店",Rect2(70,560,240,66),func(): show_store(),"honey",24)
 	var b = button(p,"開始第 %d 天" % int(state.data.day),Rect2(330,560,240,66),show_day_start,"strawberry",22)
 	if motion:
@@ -2384,7 +2387,7 @@ func show_checkin(on_launch: bool = false) -> void:
 	var c = pg.data().checkin
 	var round_no = int(c.weeks)+1
 	var bonus = pg.checkin_bonus()
-	var p = new_sheet("每日簽到",("點一下發光的那一格簽到　·　" if not signed else "")+"第 %d 輪" % round_no+("　·　金幣加成 +%d%%" % int(round((bonus-1.0)*100)) if bonus > 1.0 else "")+"　·　累計簽到 %d 天" % int(c.total),470,1180,true)
+	var p = new_sheet("每日簽到","第 %d 輪" % round_no+("　·　金幣加成 +%d%%" % int(round((bonus-1.0)*100)) if bonus > 1.0 else "")+"　·　累計簽到 %d 天" % int(c.total),470,1180,true)
 	if on_launch: sheet_after = show_day_start
 	var days: Array = []
 	for i in range(7):
@@ -2427,7 +2430,7 @@ func show_quests(tab: String = "") -> void:
 	active_tab = "quests"
 	var pg = state.progress
 	pg.roll_periods()
-	var p = new_sheet("任務","主線帶你走向「幸福名店」，每日與每週任務隨時有新目標。",800,1180,true)
+	var p = new_sheet("任務","",800,1180,true)
 	# Tabs.
 	var names = {"main":"主線","side":"支線","daily":"每日","weekly":"每週"}
 	var keys = ["main","side","daily","weekly"]
@@ -2769,7 +2772,7 @@ func show_store(tab: String = "") -> void:
 	if not tab.is_empty(): store_tab = tab
 	sheet_tab = store_tab
 	active_tab = "store"
-	var p = new_sheet("商店","用金幣把新甜點放上菜單，讓喜歡的料理升星、賣得更好。",800,1180,true)
+	var p = new_sheet("商店","",800,1180,true)
 	chip(p,Rect2(990,100,150,40),"%d" % int(state.data.coins),"coin")
 	var names = {"new":"新品","menu":"菜單升星","shop":"店鋪"}
 	var keys = ["new","menu","shop"]

@@ -225,7 +225,8 @@ func make_gold_star(spin: Node3D, dim: bool) -> void:
 	m.shader = preload("res://shaders/gold_metal.gdshader")
 	m.set_shader_parameter("dim",1.0 if dim else 0.0)
 	star.material_override = m
-	star.rotation = Vector3(0.1,-0.3,0)
+	# Upright and facing the player, perfectly still.
+	star.rotation = Vector3.ZERO
 	spin.add_child(star)
 
 func make_gift(world: BakeryWorld, spin: Node3D) -> void:
@@ -306,8 +307,7 @@ func _process(delta: float) -> void:
 			"coin": s.rotation.y = t*2.2
 			"coin_still": s.rotation.y = -0.35+sin(t*1.2)*0.12
 			"star_still": s.rotation.y = sin(t*1.4)*0.2
-			"gold_star": s.rotation.y = sin(t*1.5)*0.35
-			"gold_star_dim": s.rotation.y = 0.0
+			"gold_star", "gold_star_dim": s.rotation = Vector3.ZERO
 			"star":
 				s.rotation.y = sin(t*1.6)*0.6
 				s.rotation.z = sin(t*1.1)*0.12
