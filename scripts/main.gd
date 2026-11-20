@@ -452,8 +452,8 @@ func build_ui() -> void:
 	rhythm = BakingRhythm.new()
 	rhythm.visible = false
 	minigame = MiniGame.new()
-	minigame.position = Vector2(530,536)
-	minigame.size = Vector2(540,334)
+	minigame.position = Vector2(490,466)
+	minigame.size = Vector2(620,414)
 	minigame.visible = false
 	minigame.feedback = feedback
 	minigame.finished.connect(minigame_done)
@@ -804,7 +804,10 @@ func minigame_done(quality: int, perfects: int) -> void:
 	world.shake = maxf(world.shake,0.05+0.04*perfects)
 	feedback.play("dish_done")
 	if perfects >= steps: feedback.sound("perfect",2.0,-4.0,0.15)
-	refresh()
+	# The celebration starts this frame; the bookkeeping (counter, delivery
+	# route, achievements, save) follows over the next frames so the moment
+	# the dish pops never carries all of it at once.
+	await get_tree().process_frame
 	# Deliver to the guest it was made for, or anyone else waiting for it.
 	var target = -1
 	if cooking_slot >= 0 and cooking_slot < state.data.orders.size() and int(state.data.orders[cooking_slot]) == cooking_recipe: target = cooking_slot
@@ -818,8 +821,10 @@ func minigame_done(quality: int, perfects: int) -> void:
 		pending_slot = target
 		world.walk_to(guest_access(target),"deliver",target)
 	else:
+		refresh()
 		next_queued()
 	cooking_slot = -1
+	await get_tree().process_frame
 	check_achievements()
 	state.save_soon()
 
@@ -1300,8 +1305,8 @@ func show_rates() -> void:
 		gem.size = Vector2(30,40)
 		c.add_child(gem)
 		label(c,"%s  %s" % [r.name,["一袋金幣","金幣或經驗糖果","料理升星券","新食譜","永恆星夜蛋糕"][i]],Rect2(48,14+i*48,400,40),21,Color(r.color).darkened(0.35),HORIZONTAL_ALIGNMENT_LEFT,0,true)
-		label(c,"%s%%" % str(r.weight),Rect2(440,14+i*48,170,40),21,INK,HORIZONTAL_ALIGNMENT_RIGHT,0,true)
-	var info = "每 20 盒內必定開出夢幻以上，60 盒內必定傳說以上，150 盒內必定星夜。\n如果升星券或新食譜已經用不到，會換成鑽石。\n離下一次保證：夢幻 %d 盒 · 傳說 %d 盒 · 星夜 %d 盒" % [20-int(state.data.pity_epic),60-int(state.data.pity_legend),150-int(state.data.pity_prism)]
+		label(c,"%.1f%%" % (float(state.draw_odds()[i])*100.0),Rect2(440,14+i*48,170,40),21,INK,HORIZONTAL_ALIGNMENT_RIGHT,0,true)
+	var info = "每點一下寶箱，都有 30%% 機會升一級。\n每 20 箱內必定開出夢幻以上，60 箱內必定傳說以上，150 箱內必定星夜。\n離下一次保證：夢幻 %d 箱 · 傳說 %d 箱 · 星夜 %d 箱" % [20-int(state.data.pity_epic),60-int(state.data.pity_legend),150-int(state.data.pity_prism)]
 	label(p,info,Rect2(48,420,630,200),16,MUTED)
 	button(p,"返回",Rect2(160,664,400,62),show_gacha,"mint",22)
 

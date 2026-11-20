@@ -56,20 +56,29 @@ func shot_text() -> void:
 
 func shot_mini() -> void:
 	var m = game.minigame
-	var colors = {"whisk":"f8c85e","oven":"f590a0","piping":"f7b2bd","pour":"b98a5e"}
-	for kind in ["whisk","oven","piping","pour"]:
-		m.start([kind,"oven","piping"] if kind != "oven" else ["whisk","oven","piping"],{"whisk":0,"oven":0,"piping":0},Color(colors[kind]))
-		if kind == "oven": m.step = 1
+	# Real dishes, each at one of its own steps: [recipe id, step index].
+	var picks = [["pudding",0],["toast_crumble",0],["toast_crumble",1],["latte",1]]
+	var names = ["whisk","spread","oven","pour"]
+	for n in range(picks.size()):
+		var index = 0
+		for i in range(game.state.catalog.recipes.size()):
+			if str(game.state.catalog.recipes[i].id) == picks[n][0]: index = i
+		var r = game.state.recipe(index)
+		m.dish = r
+		m.start(r.steps,{"whisk":0,"oven":0,"piping":0},Color(str(r.color)))
+		m.step = picks[n][1]
+		m.begin_step()
+		m.visible = true
 		await wait(20)
-		if kind == "whisk": await capture("mini_ready")
+		if n == 0: await capture("mini_ready")
 		await wait(45)
-		if kind == "whisk":
-			m.taps = 5
-			m.splash.append({"p":Vector2(250,150),"v":Vector2(-60,-200),"life":0.5,"s":6.0})
-			m.ripples.append(0.3)
-		if kind in ["piping","pour"]: m.fill = 0.58; m.holding = true
+		match m.mech():
+			"tap": m.taps = 4
+			"hold":
+				m.fill = 0.58
+				m.holding = true
 		await wait(8)
-		await capture("mini_"+kind)
+		await capture("mini_"+names[n])
 		m.holding = false
 	for g in range(5):
 		m.start(["oven","whisk"],{"whisk":0,"oven":0,"piping":0},Color("f8c85e"))
@@ -402,3 +411,23 @@ func shot_piping() -> void:
 		await wait(6)
 		await capture("pipe_"+id)
 	m.visible = false
+
+func shot_prizes() -> void:
+	game.state.data.stars = 99
+	game.show_gacha()
+	await wait(20)
+	var g = game.gacha
+	g.phase = "done"
+	var items = [{"prize":"coins","rarity":0},{"prize":"xp","rarity":1},{"prize":"ticket","rarity":2,"recipe":game.state.recipe_index("cupcake")},{"prize":"recipe","rarity":3,"recipe":game.state.recipe_index("waffle_berry")},{"prize":"gems","rarity":4}]
+	for k in range(items.size()):
+		var n = Node3D.new()
+		g.prize_stage.add_child(n)
+		g.prize_model(n,items[k])
+		n.position = Vector3(-2.2+k*1.1,0.9,1.0)
+		n.scale = Vector3.ONE*1.1
+		if k == 0: g.prize = n
+	g.cam_goal_pos = Vector3(0,1.6,6.6)
+	g.cam_goal_look = Vector3(0,1.15,1.0)
+	g.machine.visible = false
+	await wait(60)
+	await capture("prizes")

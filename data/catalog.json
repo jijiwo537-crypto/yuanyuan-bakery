@@ -12,7 +12,7 @@
    "kind": "pudding",
    "steps": [
     "whisk",
-    "oven"
+    "bake"
    ],
    "rarity": 0,
    "desc": "硬挺復古的蛋香布丁，頂著鮮奶油與一顆紅櫻桃。",
@@ -30,8 +30,8 @@
    "kind": "strawberry",
    "steps": [
     "whisk",
-    "oven",
-    "piping"
+    "bake",
+    "pipe"
    ],
    "rarity": 1,
    "desc": "鬆軟海綿蛋糕夾著滿滿莓果。"
@@ -48,8 +48,8 @@
    "kind": "matcha",
    "steps": [
     "whisk",
-    "piping",
-    "oven"
+    "bake",
+    "pipe"
    ],
    "rarity": 3,
    "desc": "抹茶雲朵層層堆疊的招牌塔。"
@@ -66,7 +66,7 @@
    "kind": "macaron",
    "steps": [
     "whisk",
-    "piping"
+    "pipe"
    ],
    "rarity": 0,
    "desc": "粉嫩外殼裡藏著柔軟夾心。"
@@ -83,7 +83,7 @@
    "kind": "cookie",
    "steps": [
     "whisk",
-    "oven"
+    "bake"
    ],
    "rarity": 0,
    "desc": "奶油香氣，一口一個停不下來。",
@@ -100,7 +100,7 @@
    "color": "c89c74",
    "kind": "drink_hot",
    "steps": [
-    "whisk",
+    "froth",
     "pour"
    ],
    "rarity": 0,
@@ -119,8 +119,8 @@
    "kind": "cupcake",
    "steps": [
     "whisk",
-    "oven",
-    "piping"
+    "bake",
+    "pipe"
    ],
    "rarity": 1,
    "desc": "旋轉奶油頂著一顆小紅莓。"
@@ -136,8 +136,8 @@
    "color": "f59fb5",
    "kind": "donut",
    "steps": [
-    "whisk",
-    "oven"
+    "fry",
+    "dip"
    ],
    "rarity": 1,
    "desc": "粉紅草莓糖霜，撒上繽紛糖粒與草莓碎。",
@@ -155,7 +155,7 @@
    "kind": "drink_iced",
    "steps": [
     "pour",
-    "whisk"
+    "shake"
    ],
    "rarity": 0,
    "desc": "冰塊叮噹作響的午後紅茶。"
@@ -172,8 +172,8 @@
    "kind": "roll",
    "steps": [
     "whisk",
-    "oven",
-    "piping"
+    "bake",
+    "spread"
    ],
    "rarity": 2,
    "desc": "雲朵般的生乳，捲成一圈幸福。"
@@ -190,8 +190,8 @@
    "kind": "tart",
    "steps": [
     "whisk",
-    "oven",
-    "piping"
+    "bake",
+    "ladle"
    ],
    "rarity": 2,
    "desc": "酸甜檸檬凝乳，清爽又閃亮。"
@@ -207,7 +207,7 @@
    "color": "f5b4c3",
    "kind": "drink_glass",
    "steps": [
-    "whisk",
+    "mash",
     "pour"
    ],
    "rarity": 1,
@@ -224,7 +224,7 @@
    "color": "8a5a44",
    "kind": "drink_hot",
    "steps": [
-    "whisk",
+    "stir",
     "pour"
    ],
    "rarity": 1,
@@ -241,8 +241,8 @@
    "color": "f8d6dc",
    "kind": "mochi",
    "steps": [
-    "whisk",
-    "piping"
+    "knead",
+    "wrap"
    ],
    "rarity": 2,
    "desc": "Q 彈外皮包住一整顆草莓。"
@@ -258,7 +258,7 @@
    "color": "9fbf7e",
    "kind": "drink_hot",
    "steps": [
-    "whisk",
+    "chasen",
     "pour"
    ],
    "rarity": 2,
@@ -275,8 +275,8 @@
    "color": "ffd1a8",
    "kind": "parfait",
    "steps": [
-    "pour",
-    "piping"
+    "layer",
+    "scoop"
    ],
    "rarity": 3,
    "desc": "一層一層，把整個夏天裝進杯子。"
@@ -293,8 +293,8 @@
    "kind": "puff",
    "steps": [
     "whisk",
-    "oven",
-    "piping"
+    "bake",
+    "fill"
    ],
    "rarity": 3,
    "desc": "酥脆外殼一咬就爆出卡士達。"
@@ -311,8 +311,8 @@
    "kind": "cheesecake",
    "steps": [
     "whisk",
-    "oven",
-    "piping"
+    "bake",
+    "ladle"
    ],
    "rarity": 3,
    "desc": "濃郁起司搭配藍莓果醬的大人味。"
@@ -329,8 +329,8 @@
    "kind": "prism",
    "steps": [
     "whisk",
-    "oven",
-    "piping"
+    "bake",
+    "glaze"
    ],
    "rarity": 4,
    "desc": "深藍糖霜裡藏著點點金光，傳說中只出現在扭蛋裡。"
@@ -348,7 +348,8 @@
    "flavor": "honey",
    "steps": [
     "whisk",
-    "oven"
+    "waffle",
+    "drizzle"
    ],
    "rarity": 0,
    "desc": "格子裡盛滿蜂蜜，奶油慢慢化開。"
@@ -366,8 +367,8 @@
    "flavor": "choco",
    "steps": [
     "whisk",
-    "oven",
-    "piping"
+    "waffle",
+    "drizzle"
    ],
    "rarity": 1,
    "desc": "濃濃巧克力醬淋成之字，旁邊一球香草冰淇淋。"
@@ -385,8 +386,8 @@
    "flavor": "berry",
    "steps": [
     "whisk",
-    "oven",
-    "piping"
+    "waffle",
+    "pipe"
    ],
    "rarity": 1,
    "desc": "鮮奶油小山，圍著一圈新鮮草莓。"
@@ -403,8 +404,8 @@
    "kind": "toast",
    "flavor": "crumble",
    "steps": [
-    "oven",
-    "piping"
+    "spread",
+    "toast"
    ],
    "rarity": 0,
    "desc": "烤得金黃酥脆的奶酥，切成小格子。"
@@ -421,8 +422,8 @@
    "kind": "toast",
    "flavor": "choco",
    "steps": [
-    "oven",
-    "piping"
+    "spread",
+    "toast"
    ],
    "rarity": 0,
    "desc": "厚厚抹上一層巧克力，再擠一朵鮮奶油。"
@@ -439,8 +440,8 @@
    "kind": "toast",
    "flavor": "berry",
    "steps": [
-    "oven",
-    "piping"
+    "spread",
+    "toast"
    ],
    "rarity": 1,
    "desc": "草莓果醬配新鮮草莓，粉紅色的早晨。"
@@ -458,7 +459,7 @@
    "flavor": "melon",
    "steps": [
     "pour",
-    "piping"
+    "scoop"
    ],
    "rarity": 1,
    "desc": "昭和喫茶店的招牌：綠色汽水、冰淇淋和櫻桃。"
@@ -476,7 +477,7 @@
    "flavor": "blue",
    "steps": [
     "pour",
-    "piping"
+    "scoop"
    ],
    "rarity": 2,
    "desc": "像夏日海洋一樣的藍色汽水，頂著一球冰淇淋。"
@@ -494,7 +495,7 @@
    "flavor": "coffee",
    "steps": [
     "pour",
-    "piping"
+    "scoop"
    ],
    "rarity": 2,
    "desc": "冰咖啡上浮著香草冰淇淋與鮮奶油。"
@@ -512,7 +513,7 @@
    "flavor": "tea",
    "steps": [
     "pour",
-    "whisk"
+    "foam"
    ],
    "rarity": 1,
    "desc": "微鹹綿密的奶蓋，配上冰涼紅茶。"
@@ -530,7 +531,7 @@
    "flavor": "matcha",
    "steps": [
     "pour",
-    "whisk"
+    "foam"
    ],
    "rarity": 2,
    "desc": "清香抹茶，頂著厚厚一層奶蓋。"
@@ -548,7 +549,7 @@
    "flavor": "",
    "steps": [
     "pour",
-    "piping"
+    "pipe"
    ],
    "rarity": 1,
    "desc": "熱咖啡上盤旋著一大朵鮮奶油。"
@@ -566,7 +567,7 @@
    "flavor": "",
    "steps": [
     "whisk",
-    "oven"
+    "bake"
    ],
    "rarity": 1,
    "desc": "濕潤的布朗尼，配一球淋醬冰淇淋。"
@@ -583,8 +584,8 @@
    "kind": "mille",
    "flavor": "berry",
    "steps": [
-    "whisk",
-    "piping"
+    "crepe",
+    "layer"
    ],
    "rarity": 2,
    "desc": "一層可麗餅一層草莓奶油，疊了七層幸福。"
@@ -601,8 +602,8 @@
    "kind": "mille",
    "flavor": "matcha",
    "steps": [
-    "whisk",
-    "piping"
+    "crepe",
+    "layer"
    ],
    "rarity": 2,
    "desc": "抹茶奶油與薄餅層層相疊，點綴紅豆。"
@@ -619,8 +620,8 @@
    "kind": "mille",
    "flavor": "choco",
    "steps": [
-    "whisk",
-    "piping"
+    "crepe",
+    "layer"
    ],
    "rarity": 2,
    "desc": "苦甜巧克力鏡面，捲著巧克力碎片。"
@@ -638,7 +639,7 @@
    "flavor": "caramel",
    "steps": [
     "whisk",
-    "oven"
+    "bake"
    ],
    "rarity": 2,
    "desc": "出爐就要吃！膨膨的金黃舒芙蕾。"
@@ -656,7 +657,7 @@
    "flavor": "matcha",
    "steps": [
     "whisk",
-    "oven"
+    "bake"
    ],
    "rarity": 2,
    "desc": "抹茶香氣滿滿，輕到像要飛走。"
@@ -674,7 +675,7 @@
    "flavor": "choco",
    "steps": [
     "whisk",
-    "oven"
+    "bake"
    ],
    "rarity": 3,
    "desc": "一切開，濃稠的巧克力就流出來。"
@@ -692,8 +693,8 @@
    "flavor": "berry",
    "steps": [
     "whisk",
-    "oven",
-    "piping"
+    "griddle",
+    "pipe"
    ],
    "rarity": 3,
    "desc": "三片搖搖晃晃的厚鬆餅，配草莓與鮮奶油。"
@@ -710,8 +711,8 @@
    "kind": "parfait",
    "flavor": "matcha",
    "steps": [
-    "pour",
-    "piping"
+    "layer",
+    "scoop"
    ],
    "rarity": 3,
    "desc": "抹茶冰淇淋、白玉與紅豆的和風聖代。"
@@ -728,8 +729,8 @@
    "kind": "parfait",
    "flavor": "choco",
    "steps": [
-    "pour",
-    "piping"
+    "layer",
+    "scoop"
    ],
    "rarity": 3,
    "desc": "巧克力醬從冰淇淋頂端一路流下來。"
@@ -746,8 +747,8 @@
    "kind": "bun",
    "flavor": "redbean",
    "steps": [
-    "whisk",
-    "oven"
+    "knead",
+    "bake"
    ],
    "rarity": 0,
    "desc": "圓滾滾的麵包，肚子裡塞滿綿密紅豆。"
@@ -764,8 +765,8 @@
    "kind": "jelly",
    "flavor": "grape",
    "steps": [
-    "pour",
-    "whisk"
+    "stir",
+    "pour"
    ],
    "rarity": 0,
    "desc": "冰冰涼涼、搖搖晃晃的紫色果凍。"
@@ -782,8 +783,8 @@
    "kind": "donut",
    "flavor": "plain",
    "steps": [
-    "whisk",
-    "oven"
+    "knead",
+    "fry"
    ],
    "rarity": 0,
    "desc": "薄薄一層糖霜，咬下去鬆鬆軟軟。"
@@ -800,9 +801,9 @@
    "kind": "donut",
    "flavor": "choco",
    "steps": [
-    "whisk",
-    "oven",
-    "piping"
+    "knead",
+    "fry",
+    "dip"
    ],
    "rarity": 1,
    "desc": "濃濃巧克力淋面，撒滿彩色糖粒。"
@@ -819,9 +820,9 @@
    "kind": "donut",
    "flavor": "milk",
    "steps": [
-    "whisk",
-    "oven",
-    "piping"
+    "knead",
+    "fry",
+    "drizzle"
    ],
    "rarity": 1,
    "desc": "香甜煉乳來回淋成一條條白色緞帶。"
@@ -838,8 +839,8 @@
    "kind": "toast",
    "flavor": "peanut",
    "steps": [
-    "oven",
-    "piping"
+    "spread",
+    "toast"
    ],
    "rarity": 0,
    "desc": "厚厚的花生醬，撒上脆脆花生碎。"
@@ -856,8 +857,8 @@
    "kind": "toast",
    "flavor": "matcha",
    "steps": [
-    "oven",
-    "piping"
+    "spread",
+    "toast"
    ],
    "rarity": 1,
    "desc": "抹茶抹醬配上一顆顆蜜紅豆。"
@@ -875,7 +876,7 @@
    "flavor": "",
    "steps": [
     "whisk",
-    "oven"
+    "bake"
    ],
    "rarity": 1,
    "desc": "綿密的長崎蛋糕，頂上一層焦糖色蜂蜜。"
@@ -893,7 +894,7 @@
    "flavor": "",
    "steps": [
     "whisk",
-    "oven"
+    "griddle"
    ],
    "rarity": 1,
    "desc": "兩片鬆軟餅皮，夾著滿滿紅豆餡。"
@@ -911,7 +912,7 @@
    "flavor": "",
    "steps": [
     "whisk",
-    "oven"
+    "bake"
    ],
    "rarity": 1,
    "desc": "酥脆塔皮，表面烤出焦糖斑點的蛋奶餡。"

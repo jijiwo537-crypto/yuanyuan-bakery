@@ -1,11 +1,13 @@
 class_name MiniGame
 extends Control
-## Hands-on baking. Each recipe chains short tool steps:
-##   whisk  – tap fast to whip the batter before the timer runs out
-##   oven   – tap when the needle crosses the golden zone
-##   piping – hold to squeeze cream, release inside the target band
-## Better tools make each step more forgiving. Emits `finished` with the
-## summed quality (0–9) and the number of perfect steps.
+## Hands-on making. Every recipe is its real process, step by step, and each
+## step is one of three touches:
+##   tap  – whisk, knead, shake, stir… tap fast before the time runs out
+##   time – bake, toast, fry, griddle… watch it brown and tap when golden
+##   hold – pipe, pour, spread, drizzle… hold, and let go in the gold band
+## The pictures for every step of every dish live in BakeScenes. Better tools
+## make each touch more forgiving. Emits `finished` with the summed quality
+## (0–9) and the number of perfect steps.
 signal finished(quality: int, perfects: int)
 signal step_result(perfect: bool)
 
@@ -20,6 +22,10 @@ var need = 8
 var fill = 0.0
 var holding = false
 var needle = 0.0
+## How done the food in a timed step is: 0 raw, 0.62 perfect, 1 burnt.
+var heat = 0.0
+var scenes: BakeScenes
+var stage: Control
 var verdict = ""
 var verdict_t = 0.0
 var verdict_good = false
@@ -59,9 +65,59 @@ func _ready() -> void:
 	add_child(card)
 	resized.connect(func(): card.size = size; card.queue_redraw())
 	for name in ART: art[name] = load("res://assets/bake/%s.svg" % name)
+	scenes = BakeScenes.new(self)
+	# The step's scene is drawn on its own layer, scaled up to fill the card,
+	# behind the step chips, gauges and prompts.
+	stage = Control.new()
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.show_behind_parent = true
+	stage.draw.connect(draw_stage)
+	add_child(stage)
+	scenes.g = stage
 
-const NAMES = {"whisk":"打蛋器","oven":"烤箱","piping":"擠花袋","pour":"倒入"}
-const HINTS = {"whisk":"連點攪拌！","oven":"金色區域點一下！","piping":"按住擠花，到金色放開！","pour":"按住倒入，到金色放開！"}
+## Which touch each step takes.
+const MECH = {
+	"whisk":"tap","froth":"tap","shake":"tap","knead":"tap","mash":"tap","stir":"tap","chasen":"tap",
+	"bake":"time","toast":"time","waffle":"time","fry":"time","griddle":"time","crepe":"time","oven":"time",
+	"pipe":"hold","pour":"hold","spread":"hold","drizzle":"hold","dip":"hold","scoop":"hold","layer":"hold",
+	"foam":"hold","wrap":"hold","fill":"hold","ladle":"hold","glaze":"hold","piping":"hold",
+}
+const NAMES = {
+	"whisk":"打發","froth":"打奶泡","shake":"搖茶","knead":"揉麵團","mash":"搗草莓","stir":"攪拌","chasen":"刷抹茶",
+	"bake":"烘烤","toast":"烤吐司","waffle":"烤鬆餅","fry":"油炸","griddle":"煎烤","crepe":"煎餅皮","oven":"烘烤",
+	"pipe":"擠花","pour":"倒入","spread":"抹醬","drizzle":"淋醬","dip":"淋糖霜","scoop":"放冰淇淋","layer":"疊層",
+	"foam":"鋪奶蓋","wrap":"包餡","fill":"灌內餡","ladle":"倒內餡","glaze":"淋鏡面","piping":"擠花",
+}
+const HINTS = {
+	"whisk":"連點打發！","froth":"連點打出奶泡！","shake":"連點搖晃！","knead":"連點揉麵！","mash":"連點搗碎！","stir":"連點攪拌！","chasen":"連點刷茶！",
+	"bake":"烤到金黃時點一下！","toast":"烤到金黃酥脆時點一下！","waffle":"蒸氣變少、金黃時點一下！","fry":"炸到金黃時點一下！","griddle":"煎到金黃時點一下！","crepe":"餅皮微黃時點一下！","oven":"烤到金黃時點一下！",
+	"pipe":"按住擠花，到金色放開！","pour":"按住倒入，到金色放開！","spread":"按住抹醬，到金色放開！","drizzle":"按住淋醬，到金色放開！","dip":"按住淋糖霜，到金色放開！",
+	"scoop":"按住放冰淇淋，到金色放開！","layer":"按住疊層，到金色放開！","foam":"按住鋪奶蓋，到金色放開！","wrap":"按住包起來，到金色放開！",
+	"fill":"按住灌餡，到金色放開！","ladle":"按住倒入，到金色放開！","glaze":"按住淋鏡面，到金色放開！","piping":"按住擠花，到金色放開！",
+}
+
+func mech(verb: String = "") -> String:
+	return MECH.get(verb if not verb.is_empty() else current(),"tap")
+
+## The step's name on its chip, worded for the dish where the general one
+## would be wrong (a pudding is steamed, a latte's pour is its latte art).
+func step_name(verb: String) -> String:
+	var id = str(dish.get("id",""))
+	var kind = str(dish.get("kind",""))
+	if verb == "bake" and kind == "pudding": return "蒸烤"
+	if verb == "bake" and kind in ["tart","matcha"]: return "烤塔皮"
+	if verb == "pour" and id == "latte": return "拉花"
+	if verb == "pour" and kind == "jelly": return "倒入模具"
+	if verb == "ladle" and kind == "cheesecake": return "淋藍莓醬"
+	if verb == "ladle" and kind == "tart": return "倒檸檬餡"
+	if verb == "pipe" and kind == "macaron": return "夾餡堆塔"
+	if verb == "drizzle" and str(dish.get("flavor","")) == "honey": return "淋蜂蜜"
+	return NAMES.get(verb,verb)
+
+func hint_for(verb: String) -> String:
+	if verb == "bake" and str(dish.get("kind","")) == "pudding": return "蒸烤到剛好凝固時點一下！"
+	if verb == "pour" and str(dish.get("id","")) == "latte": return "按住倒奶，愛心成形時放開！"
+	return HINTS.get(verb,"")
 
 func start(recipe_steps: Array, tool_levels: Dictionary, color: Color) -> void:
 	steps = recipe_steps
@@ -83,6 +139,7 @@ func begin_step() -> void:
 	fill = 0.0
 	holding = false
 	needle = 0.0
+	heat = 0.0
 	splash.clear()
 	ripples.clear()
 	intro = 1.0
@@ -110,27 +167,28 @@ func _gui_input(event: InputEvent) -> void:
 			armed = true
 			return
 	elif not armed:
-		# Only a hold (piping/pouring) has to wait for the previous finger to
-		# lift; a tap on the whisk or the oven always counts.
-		if current() in ["whisk","oven"]: armed = true
+		# Only a hold has to wait for the previous finger to lift; a tap on a
+		# tap or timing step always counts.
+		if mech() in ["tap","time"]: armed = true
 		else: return
-	match current():
-		"whisk":
+	match mech():
+		"tap":
 			if event.pressed:
 				taps += 1
 				shake = 1.0
-				for i in range(3): splash.append({"p":Vector2(size.x*0.5,size.y*0.52),"v":Vector2(randf_range(-160,160),randf_range(-220,-90)),"life":0.5})
+				if current() == "whisk":
+					for i in range(3): splash.append({"p":Vector2(size.x*0.5,size.y*0.44),"v":Vector2(randf_range(-160,160),randf_range(-220,-90)),"life":0.5})
 				if feedback:
 					feedback.sound("whisk",taps*0.8)
 					feedback.blip(feedback.pentatonic(taps,523.25),0.08,-14)
 					feedback.buzz(0.35,10)
 				if taps >= need: grade(4 if (guided or st < 1.8) else (3 if st < 2.5 else (2 if st < 3.4 else 1)))
-		"oven":
+		"time":
 			if event.pressed:
 				if feedback: feedback.sound("oven_stop")
-				var a = absf(needle_angle_norm()-0.5)/zone_half()
+				var a = absf(heat-PERFECT_HEAT)/zone_half()
 				grade(4 if a < 1.0 else (3 if a < 1.7 else (2 if a < 2.6 else (1 if a < 3.8 else 0))))
-		"piping","pour":
+		"hold":
 			if event.pressed:
 				holding = true
 				if feedback: feedback.sound("pour")
@@ -139,6 +197,8 @@ func _gui_input(event: InputEvent) -> void:
 				var b = band()
 				var off = absf(fill-(b.x+b.y)*0.5)/((b.y-b.x)*0.5)
 				grade(4 if off < 1.0 else (3 if off < 1.6 else (2 if off < 2.4 else (1 if off < 3.4 else 0))))
+
+const PERFECT_HEAT = 0.62
 
 func needle_angle_norm() -> float:
 	# 0..1 sweep where 0.5 is straight up.
@@ -218,17 +278,25 @@ func _process(delta: float) -> void:
 	guide_text = ""
 	if not done and intro <= 0.0:
 		st += delta
-		match current():
-			"whisk":
+		match mech():
+			"tap":
 				if guided:
 					st = 0.0
 					guide_text = "快速連點！"
 				elif st > 4.6: grade(1 if taps >= need-1 else 0)
-			"oven":
-				if guided and st > 0.8 and absf(needle_angle_norm()-0.5) < zone_half()*0.35:
+			"time":
+				# It browns at a steady pace: tap while it is golden. Left too
+				# long it burns.
+				if guided and heat >= PERFECT_HEAT:
+					heat = PERFECT_HEAT
 					guide_text = "現在點一下！"
-				else: needle += delta*(3.4-0.15*int(tools.get("oven",0)))
-			"piping","pour":
+				else:
+					heat += delta*(0.42-0.02*int(tools.get("oven",0)))*(0.6 if heat < 0.15 else 1.0)
+				if heat >= 1.0:
+					heat = 1.0
+					if feedback: feedback.sound("oven_stop")
+					grade(0)
+			"hold":
 				var b = band()
 				if guided and not holding: guide_text = "按住不放！"
 				if guided and holding and fill >= (b.x+b.y)*0.5:
@@ -239,6 +307,7 @@ func _process(delta: float) -> void:
 				if fill >= 1.05 and holding:
 					holding = false
 					grade(0)
+	sync_stage()
 	queue_redraw()
 
 const INK = UIKit.COCOA
@@ -268,14 +337,38 @@ func ellipse(c: Vector2, rx: float, ry: float, color: Color, on: CanvasItem = nu
 	for i in range(40): pts.append(c+Vector2(cos(TAU*i/40.0)*rx,sin(TAU*i/40.0)*ry))
 	(on if on else self).draw_colored_polygon(pts,color)
 
+## Where the scene stands: the middle of the card, nudged left when the
+## squeeze gauge takes the right edge.
+func stage_center() -> Vector2:
+	match mech():
+		"hold": return Vector2(size.x*0.5-30.0,size.y*0.43)
+		"tap": return Vector2(size.x*0.5,size.y*0.40)
+	return Vector2(size.x*0.5,size.y*0.43)
+
+func stage_scale() -> float:
+	if current() == "waffle": return 1.05
+	return {"tap":1.2,"time":1.2,"hold":1.1}.get(mech(),1.2)
+
+func sync_stage() -> void:
+	if not is_instance_valid(stage): return
+	stage.position = stage_center()
+	stage.scale = Vector2.ONE*stage_scale()
+	stage.queue_redraw()
+
+func draw_stage() -> void:
+	var verb = current()
+	if verb.is_empty() or verb == "whisk": return
+	scenes.draw({"oven":"bake","piping":"pipe"}.get(verb,verb),Vector2.ZERO)
+
 func _draw() -> void:
 	draw_steps()
-	match current():
-		"whisk": draw_whisk()
-		"oven": draw_oven()
-		"pour": draw_pour()
-		"piping": draw_piping()
-	var hint = HINTS.get(current(),"")
+	if current() == "whisk": draw_whisk()
+	if not done:
+		match mech():
+			"tap": draw_pips()
+			"time": draw_doneness()
+			"hold": draw_gauge()
+	var hint = hint_for(current())
 	if not hint.is_empty() and verdict_t <= 0.0: text(Vector2(size.x*0.5,size.y-30),hint.replace("！","!"),21,UIKit.TEXT,UIKit.CREAM,9)
 	draw_verdict()
 	if intro > 0.0 and not done: draw_ready()
@@ -301,7 +394,7 @@ func draw_steps() -> void:
 		var lift = -3.0-2.0*sin(t*4.0) if active else 0.0
 		cr.position.y += lift
 		UIKit.candy(self,cr,19,UIKit.PALETTES[pal][0],UIKit.PALETTES[pal][1],5.0 if active else 4.0,3.0,0.7)
-		var label: String = NAMES[steps[i]]
+		var label: String = step_name(steps[i])
 		var tx = cr.get_center().x+(9 if finished_step else 0)
 		text(Vector2(tx,cr.get_center().y-1),label,17,UIKit.TEXT if not finished_step else UIKit.WHITE,Color(UIKit.PALETTES.mint[1],0.9) if finished_step else Color.TRANSPARENT,6 if finished_step else 0)
 		if finished_step:
@@ -312,7 +405,7 @@ func draw_steps() -> void:
 
 func draw_whisk() -> void:
 	var k = clampf(float(taps)/need,0,1)
-	var c = Vector2(size.x*0.5,size.y*0.5)+Vector2(sin(t*60)*4*shake,0)
+	var c = Vector2(size.x*0.5,size.y*0.44)+Vector2(sin(t*60)*4*shake,0)
 	ellipse(c+Vector2(0,70),104,13,Color(0.25,0.12,0.06,0.16))
 	tex("bowl_back",c-Vector2(110,75))
 	# Batter: rises and pales as it is whipped, with a turning swirl.
@@ -341,7 +434,9 @@ func draw_whisk() -> void:
 		var a = clampf(s.life*3.0,0,1)
 		draw_circle(s.p,5.8,Color(INK,a),true,-1,true)
 		draw_circle(s.p,4.0,Color(batter.lightened(0.2),a),true,-1,true)
-	# One pip per tap needed, and the time left as a thin line under them.
+
+## One pip per tap needed, and the time left as a thin line under them.
+func draw_pips() -> void:
 	var pip_w = 26.0
 	var total = need*pip_w+(need-1)*6.0
 	var px0 = (size.x-total)*0.5
@@ -359,38 +454,42 @@ func draw_whisk() -> void:
 	draw_style_box(UIKit.box(Color(INK,0.14),3),bar)
 	draw_style_box(UIKit.box(Color("e2566f") if left < 0.3 else Color("f8a23e"),3),Rect2(bar.position,Vector2(maxf(5,total*left),5)))
 
-func draw_oven() -> void:
-	var pivot = Vector2(size.x*0.5,size.y-78.0)
-	var radius = 126.0
-	tex("dial",pivot-Vector2(170,178))
+## The doneness strip under a timed step: raw cream, golden band, burnt
+## brown, and a little flame that travels along as the food cooks.
+func draw_doneness() -> void:
+	var bar = Rect2(Vector2(size.x*0.5-170,size.y-84),Vector2(340,18))
+	draw_style_box(UIKit.box(Color(0.25,0.12,0.06,0.14),11),Rect2(bar.position+Vector2(0,4),bar.size).grow(3))
+	draw_style_box(UIKit.box(INK,11),bar.grow(3.5))
+	var stops = [[0.0,Color("fbf1dc")],[0.45,Color("f3d08a")],[PERFECT_HEAT,Color("e9a540")],[0.8,Color("a8642a")],[1.0,Color("4a2a16")]]
+	for i in range(stops.size()-1):
+		var x0 = bar.position.x+bar.size.x*stops[i][0]
+		var x1 = bar.position.x+bar.size.x*stops[i+1][0]
+		var quad = PackedVector2Array([Vector2(x0,bar.position.y),Vector2(x1,bar.position.y),Vector2(x1,bar.end.y),Vector2(x0,bar.end.y)])
+		draw_polygon(quad,PackedColorArray([stops[i][1],stops[i+1][1],stops[i+1][1],stops[i][1]]))
 	var zh = zone_half()
-	var z0 = -PI*(0.5+zh)
-	var z1 = -PI*(0.5-zh)
 	var glow = 0.5+0.5*sin(t*7.0)
-	draw_arc(pivot,radius,z0-0.03,z1+0.03,24,Color(1,0.85,0.35,0.28+0.22*glow),38,true)
-	draw_arc(pivot,radius,z0,z1,24,INK,31,true)
-	draw_arc(pivot,radius,z0+0.012,z1-0.012,24,GOLD,25,true)
-	draw_arc(pivot,radius+7,z0+0.03,z1-0.03,16,Color(1,1,1,0.7),4,true)
-	var star = pivot+Vector2(0,-radius-30-3*glow)
-	UIKit.inked_polygon(self,UIKit.star_points(star,12+2*glow,5.4),GOLD,2.5)
-	# Needle: a tapered hand with a soft trail showing which way it is going.
-	var a = -PI+PI*needle_angle_norm()
-	var swing = cos(needle)
-	for i in range(1,5):
-		var ta = a-swing*0.05*i
-		draw_line(pivot+Vector2(cos(ta),sin(ta))*52,pivot+Vector2(cos(ta),sin(ta))*(radius+12),Color(1,0.45,0.6,0.16-0.03*i),7,true)
-	var dir = Vector2(cos(a),sin(a))
-	var side = Vector2(-dir.y,dir.x)
-	var hand = PackedVector2Array([pivot+side*9,pivot+dir*(radius+16),pivot-side*9,pivot-dir*14])
-	draw_colored_polygon(PackedVector2Array([hand[0]+Vector2(0,5),hand[1]+Vector2(0,5),hand[2]+Vector2(0,5),hand[3]+Vector2(0,5)]),Color(0.25,0.12,0.06,0.16))
-	UIKit.inked_polygon(self,hand,Color("ff7d98"),3.5)
-	draw_line(pivot+dir*10+side*2,pivot+dir*(radius-6)+side*1,Color(1,1,1,0.55),2.5,true)
-	UIKit.inked_circle(self,pivot,14,Color("ffd76a"),3.5)
-	draw_circle(pivot+Vector2(-4,-5),4.5,Color(1,1,1,0.7),true,-1,true)
+	var zx0 = bar.position.x+bar.size.x*(PERFECT_HEAT-zh)
+	var zx1 = bar.position.x+bar.size.x*(PERFECT_HEAT+zh)
+	draw_rect(Rect2(zx0,bar.position.y-3,zx1-zx0,bar.size.y+6),Color(1,0.85,0.35,0.35+0.25*glow))
+	draw_rect(Rect2(zx0,bar.position.y,zx1-zx0,bar.size.y),GOLD)
+	draw_line(Vector2(zx0,bar.position.y-3),Vector2(zx0,bar.end.y+3),INK,2.5,true)
+	draw_line(Vector2(zx1,bar.position.y-3),Vector2(zx1,bar.end.y+3),INK,2.5,true)
+	UIKit.inked_polygon(self,UIKit.star_points(Vector2((zx0+zx1)*0.5,bar.position.y-16-2*glow),10+1.5*glow,4.6),GOLD,2.5)
+	draw_style_box(UIKit.box(Color(1,1,1,0.4),4),Rect2(bar.position+Vector2(6,3),Vector2(bar.size.x-12,4)))
+	var mx = bar.position.x+bar.size.x*clampf(heat,0,1)
+	var flame = PackedVector2Array()
+	for i in range(18):
+		var a = TAU*i/18.0
+		var up = maxf(0.0,-sin(a))
+		flame.append(Vector2(mx,bar.end.y+20)+Vector2(cos(a)*9.0*(1.0-0.55*up),sin(a)*9.0*(1.0+0.9*up)))
+	UIKit.inked_polygon(self,flame,Color("ff8a3a").lerp(Color("ffd36a"),glow*0.4),2.5)
+	draw_circle(Vector2(mx,bar.end.y+22),4.0,Color("fff1a8"),true,-1,true)
+	draw_line(Vector2(mx,bar.position.y-2),Vector2(mx,bar.end.y+4),INK,4,true)
+	draw_line(Vector2(mx,bar.position.y),Vector2(mx,bar.end.y+2),Color.WHITE,2,true)
 
 ## Vertical squeeze gauge with the golden target band.
 func draw_gauge() -> void:
-	var m = Rect2(size.x-84,72,32,size.y-150)
+	var m = Rect2(size.x-78,60,32,size.y-150)
 	draw_style_box(UIKit.box(Color(0.25,0.12,0.06,0.14),19),Rect2(m.position+Vector2(0,5),m.size).grow(3))
 	draw_style_box(UIKit.box(INK,19),m.grow(3.5))
 	draw_style_box(UIKit.box(CREAM_TRACK,16),m)
@@ -414,201 +513,6 @@ func draw_gauge() -> void:
 		var px = m.get_center().x+sgn*(m.size.x*0.5+9+3*glow)
 		UIKit.inked_polygon(self,PackedVector2Array([Vector2(px,mid),Vector2(px+sgn*11,mid-8),Vector2(px+sgn*11,mid+8)]),GOLD,2.5)
 	UIKit.inked_polygon(self,UIKit.star_points(Vector2(m.get_center().x,m.position.y-20),11+1.5*glow,5.0),GOLD,2.5)
-
-func draw_pour() -> void:
-	var c = Vector2(size.x*0.5-34,size.y*0.53)
-	var o = c-Vector2(85,90)
-	ellipse(c+Vector2(0,84),78,10,Color(0.25,0.12,0.06,0.16))
-	tex("cup_back",o)
-	var level = minf(fill,1.0)
-	var drink = recipe_color.lerp(Color("fff3d6"),0.15)
-	# At very low fill the top and bottom edges cross, so the polygon is
-	# degenerate and Godot's triangulator rejects it.
-	if level > 0.08:
-		var y_bottom = 166.0
-		var y_top = lerpf(y_bottom,44.0,level)
-		var xl = func(y): return 24.0+(y-30.0)*12.0/128.0+4.0
-		var xr = func(y): return 146.0-(y-30.0)*12.0/128.0-4.0
-		var body = PackedVector2Array([o+Vector2(xl.call(y_top),y_top),o+Vector2(xr.call(y_top),y_top),o+Vector2(xr.call(y_bottom)-4,y_bottom-3),o+Vector2(xr.call(y_bottom)-12,y_bottom+2),o+Vector2(xl.call(y_bottom)+12,y_bottom+2),o+Vector2(xl.call(y_bottom)+4,y_bottom-3)])
-		draw_colored_polygon(body,drink.darkened(0.08))
-		var half = (xr.call(y_top)-xl.call(y_top))*0.5
-		var wob = sin(t*9.0)*1.5 if holding else 0.0
-		ellipse(o+Vector2(85,y_top+wob),half,7.5,drink.lightened(0.28))
-		ellipse(o+Vector2(85-half*0.3,y_top+wob-1),half*0.4,2.5,Color(1,1,1,0.5))
-		var id = str(dish.get("id",""))
-		var kind = str(dish.get("kind",""))
-		var fizzy = id.begins_with("soda") or kind == "drink_float"
-		var cold = fizzy or kind in ["drink_iced","drink_foam","drink_glass"]
-		# Fizz: a steady column of bubbles; still drinks only bubble while pouring.
-		for i in range(8 if fizzy else (3 if holding else 0)):
-			var bp = fposmod(t*(1.3+0.2*i)+i*0.37,1.0)
-			draw_circle(o+Vector2(44+fposmod(i*23.0,84.0),lerpf(y_bottom-8,y_top+8,bp)),2.0+float(i%3),Color(1,1,1,0.55),true,-1,true)
-		# Ice cubes bob at the surface of cold drinks.
-		if cold and level > 0.3:
-			for i in range(3):
-				var ip = o+Vector2(58+i*24,y_top+6+sin(t*2.0+i)*2.0)
-				draw_set_transform(ip,0.3*i-0.3,Vector2.ONE)
-				draw_style_box(UIKit.box(Color(0.9,0.97,1.0,0.8),5,INK,2),Rect2(Vector2(-10,-10),Vector2(20,20)))
-				draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-		# Coffee drinks get a golden crema on top.
-		if id in ["latte","vienna","coffee_float","matchalatte"] and level > 0.2:
-			ellipse(o+Vector2(85,y_top+1),half*0.92,5.5,Color("e9c48a"))
-	# Jug tips over the cup while the finger is down.
-	var tilt = lerpf(0.0,-0.62,1.0 if holding else 0.0)
-	var jug_at = c+Vector2(34,-112)
-	if holding:
-		# The stream leaves the lip of the spout wherever the tilt has put it.
-		var from = jug_at+Vector2(-47,-36).rotated(tilt)+Vector2(0,4)
-		var to = Vector2(from.x+2,o.y+lerpf(166.0,44.0,level))
-		draw_line(from,to,INK,13,true)
-		draw_line(from,to,drink,9,true)
-		draw_line(from+Vector2(-2,0),to+Vector2(-2,0),Color(1,1,1,0.5),2.5,true)
-	draw_set_transform(jug_at,tilt,Vector2.ONE)
-	tex("jug",Vector2(-75,-65),Color.WHITE,0.72)
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	tex("cup_front",o)
-	draw_gauge()
-
-## What gets piped, from the dish: each topping has its own look and motion.
-func topping() -> String:
-	var id = str(dish.get("id",""))
-	var kind = str(dish.get("kind",""))
-	var flavor = str(dish.get("flavor",""))
-	if kind == "drink_float": return "scoop"
-	if kind == "drink_foam": return "foam"
-	if kind == "drink_vienna": return "tower"
-	if flavor == "honey" or id in ["castella"]: return "honey"
-	if flavor == "choco" or id in ["brownie","lava"]: return "choco"
-	if kind == "toast" and flavor == "berry": return "jam"
-	return "cream"
-
-func topping_color() -> Color:
-	match topping():
-		"choco": return Color("5a2c18")
-		"honey": return Color("f3a62c")
-		"jam": return Color("d63650")
-		"foam": return Color("fff4e2")
-	return Color("fff6e4")
-
-func is_drink() -> bool:
-	return str(dish.get("kind","")).begins_with("drink")
-
-## A filled cup to pipe onto (drinks).
-func draw_cup_full(o: Vector2) -> void:
-	tex("cup_back",o)
-	var drink = recipe_color.lerp(Color("fff3d6"),0.15)
-	var y_top = 50.0
-	var y_bottom = 166.0
-	var xl = func(y): return 24.0+(y-30.0)*12.0/128.0+4.0
-	var xr = func(y): return 146.0-(y-30.0)*12.0/128.0-4.0
-	var body = PackedVector2Array([o+Vector2(xl.call(y_top),y_top),o+Vector2(xr.call(y_top),y_top),o+Vector2(xr.call(y_bottom)-4,y_bottom-3),o+Vector2(xr.call(y_bottom)-12,y_bottom+2),o+Vector2(xl.call(y_bottom)+12,y_bottom+2),o+Vector2(xl.call(y_bottom)+4,y_bottom-3)])
-	draw_colored_polygon(body,drink.darkened(0.08))
-	var half = (xr.call(y_top)-xl.call(y_top))*0.5
-	ellipse(o+Vector2(85,y_top),half,7.5,drink.lightened(0.28))
-	tex("cup_front",o)
-
-func draw_piping() -> void:
-	var c = Vector2(size.x*0.5-34,size.y*0.56)
-	var k = clampf(fill,0.0,1.0)
-	var col = topping_color()
-	var tip: Vector2
-	var top: Vector2
-	if is_drink():
-		var o = c-Vector2(85,90)
-		draw_cup_full(o)
-		top = o+Vector2(85,46)
-	else:
-		var o2 = c-Vector2(120,85)
-		tex("cake",o2,Color.WHITE.lerp(recipe_color.lightened(0.5),0.25))
-		top = o2+Vector2(120,60)
-	match topping():
-		"cream", "tower":
-			# A star-tip swirl: ridged rope winding inward and upward.
-			var tall = 1.0 if topping() == "cream" else 1.8
-			var turns = 3.3 if topping() == "cream" else 4.2
-			var radius = 66.0 if not is_drink() else 50.0
-			var pts = PackedVector2Array()
-			var count = int(k*turns*26)+1
-			for i in range(count):
-				var u = float(i)/(turns*26)
-				var aa = u*turns*TAU-PI*0.5
-				var rr = radius*(1.0-u*0.9)
-				pts.append(top+Vector2(cos(aa)*rr,sin(aa)*rr*0.33-u*18.0*tall))
-			tip = pts[pts.size()-1]
-			if pts.size() > 1:
-				draw_polyline(pts,INK,20,true)
-				draw_polyline(pts,col,15,true)
-				for side in [-4.0,4.0]:
-					var ridge = PackedVector2Array()
-					for q in pts: ridge.append(q+Vector2(0,side*0.6))
-					draw_polyline(ridge,col.darkened(0.12),2.0,true)
-				var lifted = PackedVector2Array()
-				for q in pts: lifted.append(q+Vector2(-2,-5))
-				draw_polyline(lifted,Color(1,1,1,0.85),3.5,true)
-				draw_circle(tip,9.5,INK,true,-1,true)
-				draw_circle(tip,7,col,true,-1,true)
-		"choco", "honey":
-			# A glossy zigzag drizzle laid from left to right, with drips.
-			var pts = PackedVector2Array()
-			var n = int(k*40)+1
-			for i in range(n):
-				var u = float(i)/40.0
-				pts.append(top+Vector2(-62+u*124,sin(u*TAU*3.0)*14.0-6.0))
-			tip = pts[pts.size()-1]
-			if pts.size() > 1:
-				draw_polyline(pts,INK,13,true)
-				draw_polyline(pts,col,9,true)
-				var shine = PackedVector2Array()
-				for q in pts: shine.append(q+Vector2(-1,-2.5))
-				draw_polyline(shine,col.lightened(0.45),2.5,true)
-			for d in range(4):
-				var u = 0.15+d*0.22
-				if k > u:
-					var dp = top+Vector2(-62+u*124,sin(u*TAU*3.0)*14.0-6.0)
-					var len = minf(1.0,(k-u)*4.0)*(10.0+6.0*float(d%3))
-					draw_line(dp,dp+Vector2(0,len),INK,9,true)
-					draw_line(dp,dp+Vector2(0,len),col,6,true)
-					draw_circle(dp+Vector2(0,len),4.5,col,true,-1,true)
-		"jam":
-			# Jam spreading out in a glossy pool, seeds appearing.
-			var r = 8.0+k*62.0
-			ellipse(top+Vector2(0,4),r+3,r*0.34+3,INK)
-			ellipse(top+Vector2(0,4),r,r*0.34,col)
-			ellipse(top+Vector2(-r*0.3,0),r*0.35,r*0.08,Color(1,1,1,0.45))
-			for i in range(int(k*9)):
-				var a = i*2.3
-				draw_circle(top+Vector2(cos(a)*r*0.6,4+sin(a)*r*0.2),1.8,Color("ffe08a"),true,-1,true)
-			tip = top+Vector2(r*0.5,-4)
-		"scoop":
-			# An ice-cream scoop growing on the glass, a cherry to finish.
-			var r = 6.0+k*44.0
-			var base = top+Vector2(0,-r*0.55)
-			draw_circle(base+Vector2(0,3),r+3,INK,true,-1,true)
-			draw_circle(base,r,Color("fff6e6"),true,-1,true)
-			for i in range(9):
-				var a = PI*(0.05+0.1*i)
-				draw_circle(base+Vector2(cos(a)*r*0.95,sin(a)*r*0.5+r*0.35),r*0.16,Color("fff6e6"),true,-1,true)
-			draw_circle(base+Vector2(-r*0.35,-r*0.35),r*0.22,Color(1,1,1,0.7),true,-1,true)
-			if k > 0.85:
-				var ch = base+Vector2(r*0.15,-r-6)
-				draw_line(ch,ch+Vector2(8,-16),Color("6b8f3a"),3,true)
-				UIKit.inked_circle(self,ch,9,Color("d42a3c"),2.5)
-			tip = base+Vector2(0,-r)
-		"foam":
-			# A thick foam cap rising over the tea.
-			var h = 6.0+k*30.0
-			var rect = Rect2(top+Vector2(-56,-h+6),Vector2(112,h))
-			draw_style_box(UIKit.box(INK,14),rect.grow(3))
-			draw_style_box(UIKit.box(col,12),rect)
-			for i in range(int(k*12)):
-				draw_circle(rect.position+Vector2(10+fposmod(i*37.0,92.0),6+fposmod(i*13.0,maxf(4.0,h-10))),2.2,Color(1,1,1,0.8),true,-1,true)
-			tip = rect.position+Vector2(56,-4)
-	# The bag (tinted with what it holds) follows the tip and pulses while squeezed.
-	var squeeze = 1.0+(0.07*sin(t*22.0) if holding else 0.0)
-	draw_set_transform(tip+Vector2(0,-4),0.22,Vector2(squeeze,2.0-squeeze))
-	tex("piping_bag",Vector2(-55,-184),Color.WHITE.lerp(col,0.35),0.66)
-	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-	draw_gauge()
 
 func draw_verdict() -> void:
 	pass

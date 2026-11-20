@@ -409,8 +409,12 @@ func is_holiday(day: int = -1) -> bool:
 func station(index: int) -> String:
 	var r = recipe(clampi(index,0,catalog.recipes.size()-1))
 	if str(r.get("kind","")).begins_with("drink"): return "bar"
-	if r.get("steps",["whisk","oven"]).has("oven"): return "oven"
+	for verb in r.get("steps",["whisk","bake"]):
+		if verb in HEAT_STEPS: return "oven"
 	return "prep"
+
+## Steps that cook with heat happen at the oven station.
+const HEAT_STEPS = ["bake","toast","waffle","fry","griddle","crepe","oven"]
 
 func steps_for(index: int) -> Array:
 	var r = recipe(clampi(index,0,catalog.recipes.size()-1))
@@ -472,6 +476,25 @@ func minimum_rarity() -> int:
 	if data.pity_epic >= 19: return 2
 	return 0
 
+## Starting tier of a chest before the taps (see draw()).
+const DRAW_BASE = [0.86,0.10,0.026,0.012,0.002]
+const TAP_CHANCE = 0.3
+
+## Chance of ending on each tier (start tier, then three 30% taps).
+func draw_odds() -> Array:
+	var taps = [pow(1.0-TAP_CHANCE,3),3*TAP_CHANCE*pow(1.0-TAP_CHANCE,2),3*TAP_CHANCE*TAP_CHANCE*(1.0-TAP_CHANCE),pow(TAP_CHANCE,3)]
+	var out = [0.0,0.0,0.0,0.0,0.0]
+	for b in range(5):
+		for k in range(4): out[mini(4,b+k)] += float(DRAW_BASE[b])*taps[k]
+	return out
+
+func rarity_from_weights(roll: float, weights: Array) -> int:
+	var target = clampf(roll,0.0,0.999999)
+	for i in range(weights.size()):
+		target -= float(weights[i])
+		if target < 0.0: return i
+	return weights.size()-1
+
 func rarity_from_roll(roll: float, minimum: int = 0) -> int:
 	var total = 0.0
 	for i in range(minimum, catalog.rarities.size()): total += float(catalog.rarities[i].weight)
@@ -490,9 +513,20 @@ func rarity_from_roll(roll: float, minimum: int = 0) -> int:
 func draw() -> Dictionary:
 	if data.stars < 3: return {}
 	data.stars -= 3
-	var rarity = rarity_from_roll(rng.randf(), minimum_rarity())
+	# The chest starts at a rolled tier and each of the three taps has a 30%
+	# chance to raise it one tier (never more than one per tap). The whole
+	# path is decided here, applied and saved before the show replays it.
+	var base = rarity_from_weights(rng.randf(), DRAW_BASE)
+	var steps: Array = []
+	for i in range(3): steps.append(rng.randf() < TAP_CHANCE)
+	var ups = steps.count(true)
+	var floor_tier = minimum_rarity()
+	# Pity: lift the starting tier so base + taps reaches the guaranteed tier.
+	if base+ups < floor_tier: base = floor_tier-ups
+	base = mini(base,4)
+	var rarity = mini(4,base+ups)
 	var lv = level()
-	var out = {"rarity":rarity,"id":"box"}
+	var out = {"rarity":rarity,"id":"box","base":base,"steps":steps}
 	match rarity:
 		0:
 			var n = 30+lv*8
