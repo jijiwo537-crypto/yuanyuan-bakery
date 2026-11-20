@@ -1901,7 +1901,7 @@ func show_results() -> void:
 				fx.sparkle(at,10)
 				UIKit.punch(p,0.025,0.3))
 	# 2. Each row slides in and its number rolls up with little ticks.
-	var rows = [["今日營收",earned,"%d","coin"],["服務客人",int(day_stats.get("served",0)),"%d 位",""],["最高連續",int(day_stats.get("best",0)),"%d HITS",""],["完美步驟",int(day_stats.get("perfect",0)),"%d 次",""],["好感度提升",int(day_stats.get("hearts",0)),"%d 次","heart"]]
+	var rows = [["今日營收",earned,"%d","coin"],["服務客人",int(day_stats.get("served",0)),"%d 位",""],["完美步驟",int(day_stats.get("perfect",0)),"%d 次",""],["好感度提升",int(day_stats.get("hearts",0)),"%d 次","heart"]]
 	var rows_start = 1.35 if motion else 0.0
 	var first_row: Control
 	for i in range(rows.size()):

@@ -376,3 +376,12 @@ func shot_tutorial() -> void:
 		if tour.at >= 3: break
 	await wait(40)
 	await capture("tut_pin")
+
+func shot_results() -> void:
+	game.day_stats = {"earned":180,"served":9,"arrived":9,"missed":0,"tips":12,"best":0,"perfect":5,"hearts":2,"stars":2}
+	game.show_results()
+	await wait(150)
+	await capture("results")
+	game.show_settings()
+	await wait(40)
+	await capture("settings_text")

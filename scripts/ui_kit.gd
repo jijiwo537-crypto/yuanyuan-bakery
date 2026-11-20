@@ -40,7 +40,8 @@ static func bold() -> FontVariation:
 	if _bold == null:
 		_bold = FontVariation.new()
 		_bold.base_font = font()
-		_bold.variation_embolden = 0.6
+		# Only a light synthetic weight: heavier made strokes merge.
+		_bold.variation_embolden = 0.32
 		_bold.spacing_glyph = 2
 	return _bold
 
@@ -140,7 +141,9 @@ static func label(parent: Node, text: String, rect: Rect2, size: int = 20, color
 	l.add_theme_font_size_override("font_size",size)
 	l.add_theme_color_override("font_color",color)
 	if outline > 0:
-		l.add_theme_constant_override("outline_size",outline)
+		# An outline wider than about a quarter of the type size fills the
+		# gaps between strokes and letters run together.
+		l.add_theme_constant_override("outline_size",mini(outline,maxi(3,int(size*0.26))))
 		l.add_theme_color_override("font_outline_color",outline_color)
 	parent.add_child(l)
 	return l

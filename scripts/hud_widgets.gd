@@ -697,9 +697,20 @@ class BigStar extends Control:
 				var a = TAU*i/12.0+t*0.6
 				draw_line(c+Vector2(cos(a),sin(a))*r*0.9,c+Vector2(cos(a),sin(a))*r*1.35,Color(1,0.9,0.5,0.5),4,true)
 			draw_circle(c,r*1.05,Color(1,0.92,0.55,0.3+0.1*sin(t*4)))
-		UIKit.inked_polygon(self,UIKit.star_points(c+Vector2(0,4),r,r*0.48),Color(0,0,0,0.12),0.01)
-		UIKit.inked_polygon(self,UIKit.star_points(c,r,r*0.48),Color("f8c85e") if lit else Color("eadcc3"),4.0)
-		if lit: draw_colored_polygon(UIKit.star_points(c+Vector2(-r*0.15,-r*0.2),r*0.35,r*0.16),Color(1,1,1,0.55))
+		# The faceted 3D gem star (same cut and shader family as the diamond).
+		var tex = IconStudio.tex("gold_star" if lit else "gold_star_dim")
+		if tex:
+			var side = r*2.5
+			draw_texture_rect(tex,Rect2(c-Vector2(side,side)*0.5,Vector2(side,side)),false,Color(1,1,1,1.0 if lit else 0.75))
+			if lit:
+				# Twinkles around the gem.
+				for i in range(3):
+					var a2 = t*1.3+i*2.1
+					var p = c+Vector2(cos(a2),sin(a2)*0.8)*r*1.15
+					var k = 0.5+0.5*sin(t*5.0+i*1.7)
+					draw_colored_polygon(UIKit.star_points(p,r*0.16*k+1.0,r*0.04*k+0.5,4,0.0),Color(1,1,0.9,0.9*k))
+		else:
+			UIKit.inked_polygon(self,UIKit.star_points(c,r,r*0.48),Color("f8c85e") if lit else Color("eadcc3"),4.0)
 
 
 ## Floating tag over an upgradable object in the after-hours shop.
