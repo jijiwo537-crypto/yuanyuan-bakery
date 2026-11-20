@@ -54,7 +54,7 @@ func go(target: Vector3) -> void:
 
 func hold(recipe: int) -> void:
 	for c in carry.get_children(): c.queue_free()
-	if recipe >= 0: world.dessert(carry,Vector3.ZERO,recipe,0.32)
+	if recipe >= 0: world.dessert_copy(carry,Vector3.ZERO,recipe,0.32)
 
 func _process(delta: float) -> void:
 	if busy_timer > 0:

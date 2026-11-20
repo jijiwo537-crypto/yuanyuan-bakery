@@ -724,10 +724,15 @@ func manager_arrived(action: String, index: int) -> void:
 				if day_running and day_length-day_time <= 20.0: state.data.coins += int(result.coins*0.5)
 				var gained = int(state.data.coins)-before_coins
 				var from = world_to_ui((guest.global_position if is_instance_valid(guest) else Vector3.ZERO)+Vector3(0,1.2,0))
+				# Next guest waits a moment, so a serve and an arrival never share a frame.
+				world.next_arrival_time = maxf(world.next_arrival_time,world.t+0.4)
 				served_fx(guest,from,result,gained)
 				reward_fly(coin_pill,"coin",from,gained)
-				reward_fly(star_pill,"star",from+Vector2(20,-10),int(state.data.stars)-before_stars)
-				xp_visual(from+Vector2(-70,-20),int(state.data.xp)-before_xp,before_level,before_xp)
+				# The rest of the reward follows a few frames later, spread out.
+				var gems = int(state.data.stars)-before_stars
+				var xp_gain = int(state.data.xp)-before_xp
+				get_tree().create_timer(0.06).timeout.connect(func(): reward_fly(star_pill,"star",from+Vector2(20,-10),gems))
+				get_tree().create_timer(0.12).timeout.connect(func(): xp_visual(from+Vector2(-70,-20),xp_gain,before_level,before_xp))
 				if not stays: world.release_guest(index)
 				state.save_soon()
 				refresh()
@@ -1751,6 +1756,8 @@ func make_recipe_icons() -> void:
 	add_child(icons)
 	icons.build(world,"hud")
 	for index in range(state.catalog.recipes.size()): recipe_icons.append(IconStudio.recipe(index))
+	# Pre-build the shop-floor models of every dish on the menu.
+	world.prebuild_desserts(state.unlocked_recipes())
 
 # ------------------------------------------------------------------ day loop
 const WEATHER_NAMES = {"sunny":"晴天","rain":"雨天","snow":"下雪"}
@@ -2032,7 +2039,16 @@ func gain_xp(amount: int, at: Vector2) -> void:
 	refresh()
 
 # ------------------------------------------------------------ achievements
+## Many events ask for an achievement check; they are gathered into one
+## check a moment later, off the frame where the event happened.
+var achievement_check_pending = false
 func check_achievements() -> void:
+	if achievement_check_pending: return
+	achievement_check_pending = true
+	get_tree().create_timer(0.25).timeout.connect(run_achievement_check)
+
+func run_achievement_check() -> void:
+	achievement_check_pending = false
 	var fresh = state.check_achievements()
 	for a in fresh:
 		# The stars were paid already; hold them on the pill until they fly in.

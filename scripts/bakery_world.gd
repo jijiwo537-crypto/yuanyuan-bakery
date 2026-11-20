@@ -81,6 +81,7 @@ var chairs: Array = []
 var tables: Array = []
 var fx: WorldFX
 var door_open_request = false
+var counter_items: Array = []
 var oven_node: Node3D
 var sign_node: Node3D
 var state_ref: BakeryState
@@ -1372,6 +1373,28 @@ func warm_up() -> void:
 static var recipe_kinds: Array = []
 static var recipe_flavors: Array = []
 
+## A dessert for the shop floor: built once per dish as a template, then
+## placed as a copy that shares the template's meshes and materials (building
+## every model from scratch cost a visible frame each time one appeared).
+var dessert_templates := {}
+func dessert_copy(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Node3D:
+	if not dessert_templates.has(index):
+		var holder = Node3D.new()
+		dessert_templates[index] = dessert(holder,Vector3.ZERO,index,1.0)
+	var copy: Node3D = dessert_templates[index].duplicate()
+	copy.position = pos
+	copy.scale = Vector3.ONE*size
+	parent.add_child(copy)
+	return copy
+
+## Builds the menu's templates ahead of time, one per frame, while loading.
+func prebuild_desserts(indices: Array) -> void:
+	for i in indices:
+		if not dessert_templates.has(i):
+			var holder = Node3D.new()
+			dessert_templates[i] = dessert(holder,Vector3.ZERO,i,1.0)
+			await get_tree().process_frame
+
 func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Node3D:
 	if recipe_kinds.is_empty():
 		for r in JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json")).recipes:
@@ -1523,7 +1546,7 @@ func sync(state: BakeryState) -> void:
 		carry_root.visible = not last_cargo.is_empty()
 		for i in range(last_cargo.size()):
 			var centred_x = (float(i)-float(last_cargo.size()-1)*0.5)*0.18
-			dessert(carry_root,Vector3(centred_x,0.04,0),int(last_cargo[i]),0.35)
+			dessert_copy(carry_root,Vector3(centred_x,0.04,0),int(last_cargo[i]),0.35)
 	for pot in room_extra.get_children(): pot.visible = int(pot.get_meta("unlock",9)) <= int(state.data.expansion)
 	if int(state.data.expansion) > dining_level: build_dining(int(state.data.expansion),synced_once)
 	synced_once = true
@@ -1578,13 +1601,24 @@ func sync(state: BakeryState) -> void:
 	var total_stock = state.stock_total()
 	if total_stock != last_stock:
 		last_stock = total_stock
-		for child in cake_root.get_children(): child.queue_free()
-		var count = 0
+		# Ready desserts on the counter: only the slots whose dish changed are
+		# rebuilt (rebuilding all five models at once cost a visible frame).
+		var want: Array = []
 		for index in range(state.data.stock.size()):
 			for j in range(mini(3,state.data.stock[index])):
-				if count >= 5: break
-				dessert(cake_root,Vector3(-0.15+count*0.32,1.36,-0.65),index,0.4)
-				count += 1
+				if want.size() < 5: want.append(index)
+		for slot in range(maxi(want.size(),counter_items.size())):
+			var have = counter_items[slot] if slot < counter_items.size() else null
+			var dish = int(want[slot]) if slot < want.size() else -1
+			if have != null and is_instance_valid(have) and int(have.get_meta("dish",-2)) == dish: continue
+			if have != null and is_instance_valid(have): have.queue_free()
+			var node: Node3D = null
+			if dish >= 0:
+				node = dessert_copy(cake_root,Vector3(-0.15+slot*0.32,1.36,-0.65),dish,0.4)
+				node.set_meta("dish",dish)
+			if slot < counter_items.size(): counter_items[slot] = node
+			else: counter_items.append(node)
+		while counter_items.size() > want.size() and counter_items.back() == null: counter_items.pop_back()
 	if false and state.data.equipped != last_equipped:
 		last_equipped = state.data.equipped
 		for child in display_root.get_children(): child.queue_free()

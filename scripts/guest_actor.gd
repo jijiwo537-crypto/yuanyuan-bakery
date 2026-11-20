@@ -130,7 +130,7 @@ func start_eating(recipe: int, stay: bool = false) -> void:
 	meal_time = 0.0
 	meal_length = minf(MEAL_LENGTH,maxf(1.0,world.closing_in-12.0))
 	if not chair.is_empty():
-		meal = world.dessert(world,world.table_serving_position(chair),recipe,0.74)
+		meal = world.dessert_copy(world,world.table_serving_position(chair),recipe,0.74)
 
 ## Table slab (apron and top) relative to a seated body, and its radius.
 const TABLE_RADIUS = 0.79

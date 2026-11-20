@@ -33,6 +33,10 @@ func run() -> void:
 		await process_frame
 		var now = Time.get_ticks_usec()
 		times.append([(now-last)/1000.0,f])
+		# What the game itself noted just before this frame (FrameMeter labels).
+		if FrameMeter.instance:
+			for e in FrameMeter.instance.events:
+				if now-int(e[0]) < 40000: note(str(e[1]))
 		last = now
 		if int(game.state.data.served) != served:
 			served = int(game.state.data.served)
@@ -52,10 +56,11 @@ func run() -> void:
 	var total = 0.0
 	for t in times: total += t[0]
 	print("frames %d  average %.2f ms  served %d" % [times.size(),total/times.size(),served])
-	for i in range(12):
+	for i in range(20):
 		var fr = sorted[i][1]
 		var near = []
-		for e in events: if e[0] <= fr and e[0] > fr-3: near.append(e[1])
+		for e in events:
+			if e[0] <= fr and e[0] > fr-3 and not near.has(e[1]): near.append(e[1])
 		print("  %6.2f ms at frame %d  %s" % [sorted[i][0],fr,", ".join(near)])
 	for path in [game.state.save_path,game.state.save_path+".bak"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)

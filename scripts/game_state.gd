@@ -79,6 +79,8 @@ const ACHIEVEMENTS = [
 
 ## Records a moment for the "feat:" achievements. mode "max" keeps the best,
 ## "add" counts, "set" overwrites.
+static var STORY_IDS: Array = []
+
 func feat(name: String, value: int = 1, mode: String = "max") -> void:
 	if not data.has("feats") or not data.feats is Dictionary: data.feats = {}
 	var old = int(data.feats.get(name,0))
@@ -101,10 +103,11 @@ func achievement_value(stat: String) -> int:
 				if affection_level(str(c.id)) >= 3: n += 1
 			return n
 		"story_all":
-			var st = JSON.parse_string(FileAccess.get_file_as_string("res://data/story.json"))
+			if STORY_IDS.is_empty():
+				for e in JSON.parse_string(FileAccess.get_file_as_string("res://data/story.json")).events: STORY_IDS.append(str(e.id))
 			var done = data.get("story",{}).get("done",{}) if data.get("story",{}) is Dictionary else {}
-			for e in st.events:
-				if not done.has(e.id): return 0
+			for id in STORY_IDS:
+				if not done.has(id): return 0
 			return 1
 		"donuts":
 			var n = 0
