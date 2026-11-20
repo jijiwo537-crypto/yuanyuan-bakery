@@ -147,10 +147,28 @@ func clip(p: PackedVector2Array, n: Vector2, d: float) -> PackedVector2Array:
 		if (da <= 0.0) != (db <= 0.0): out.append(a.lerp(b,da/(da-db)))
 	return out
 
-## Raw → golden (at the perfect moment) → burnt.
+## The perfect moment of a timed step and its golden window (the PERFECT
+## grade's range). Everything a scene shows is timed to it: colour, rise and
+## melt arrive exactly as the window opens and hold through all of it, and
+## only past it does anything start to overcook.
+const PERFECT = 0.62
+
+func zone() -> float:
+	return m.zone_half()
+
+## 0 → 1 while it cooks, reaching 1 where the golden window opens.
+func cooked(d: float) -> float:
+	return smoothstep(0.0,PERFECT-zone(),d)
+
+## 0 → 1 after the golden window closes, towards burnt.
+func overdone(d: float) -> float:
+	return smoothstep(PERFECT+zone(),1.0,d)
+
+## Raw → the ideal colour, held through the whole golden window → burnt.
 func cook(raw: Color, gold: Color, burnt: Color, d: float) -> Color:
-	if d < 0.62: return raw.lerp(gold,smoothstep(0.0,0.62,d))
-	return gold.lerp(burnt,smoothstep(0.62,1.0,d))
+	if d <= PERFECT-zone(): return raw.lerp(gold,cooked(d))
+	if d <= PERFECT+zone(): return gold
+	return gold.lerp(burnt,overdone(d))
 
 ## A solid shape with depth. For a convex face the swept side is exactly the
 ## hull of the face and its copy lowered by `depth`: one shaded polygon and
@@ -231,7 +249,7 @@ func bread_face(c: Vector2, s: float) -> PackedVector2Array:
 func toast(c: Vector2, s: float, d: float) -> PackedVector2Array:
 	var face = bread_face(c,s)
 	var crust = cook(Color("e9c690"),Color("c47c34"),Color("43281a"),d)
-	var crumb = cook(Color("fbf3e2"),Color("ecc174"),Color("6b4426"),d*0.92)
+	var crumb = cook(Color("fbf3e2"),Color("efc879"),Color("6b4426"),d)
 	# The loaf's sides are upright, so its depth is the face with everything
 	# below the middle let down: one shape, the dent between the lobes intact.
 	var side = PackedVector2Array()
@@ -246,7 +264,7 @@ func toast(c: Vector2, s: float, d: float) -> PackedVector2Array:
 	# Crumb texture: tiny pores, toasting into darker flecks.
 	for i in range(18):
 		var pp = c+Vector2((rng_unit(i)-0.5)*90*s,(rng_unit(i,1.0)-0.55)*44*s)
-		dot(pp,1.2*s,Color(crumb.darkened(0.12+0.25*d),0.7))
+		dot(pp,1.2*s,Color(crumb.darkened(0.12+0.12*cooked(d)+0.3*overdone(d)),0.7))
 	return inner
 
 func waffle_round(c: Vector2, r: float, col: Color, depth: float = 12.0) -> PackedVector2Array:
@@ -818,12 +836,12 @@ func pudding_bath(p: Vector2, d: float) -> void:
 		var caramel = clip(cup,Vector2(0,-1),-(cp.y-16))
 		vgrad(caramel,Color("b8642a"),Color("7a3a14"))
 		var top = cook(Color("fff1c4"),Color("fbd97e"),Color("8a5420"),d)
-		var wob = (1.0-smoothstep(0.2,0.6,d))*sin(m.t*8.0+i)*1.5
+		var wob = (1.0-cooked(d))*sin(m.t*8.0+i)*1.5
 		fill(ell(cp+Vector2(0,-62+wob),31,8),top)
 		if d < 0.45:
 			g.draw_arc(cp+Vector2(0,-62+wob),14,0,TAU,20,Color(1,1,1,0.4*(1.0-d*2)),1.5,true)
-		if d > 0.76:
-			for b in range(int((d-0.76)*40)): dot(cp+Vector2(-18+fposmod(b*11.0,36.0),-63+fposmod(b*3.0,6.0)),1.6,Color(INK,0.45))
+		if overdone(d) > 0.1:
+			for b in range(int(overdone(d)*10)): dot(cp+Vector2(-18+fposmod(b*11.0,36.0),-63+fposmod(b*3.0,6.0)),1.6,Color(INK,0.45))
 		fill(cup,Color(1,1,1,0.12))
 		outline(cup,2.5)
 		outline(ell(cp+Vector2(0,-70),34,9),2.0,Color(INK,0.7))
@@ -851,7 +869,7 @@ func bake(c: Vector2) -> void:
 		"pudding":
 			pudding_bath(p,d)
 		"strawberry","cheesecake","prism","roll","brownie","castella":
-			var rise = 4.0+22.0*smoothstep(0.05,0.55,d)-(6.0*smoothstep(0.85,1.0,d))
+			var rise = 4.0+22.0*cooked(d)-6.0*overdone(d)
 			var top_col = cook(batter.lightened(0.2),Color("d9984a"),Color("3d2416"),d)
 			if kind == "brownie": top_col = cook(Color("6b3a22"),Color("4a2718"),Color("1e0f08"),d)
 			if kind == "castella": top_col = cook(Color("fbe3a0"),Color("8a4a1e"),Color("24140c"),d)
@@ -875,14 +893,14 @@ func bake(c: Vector2) -> void:
 				outline(tin_body)
 				line(arc(tin+Vector2(0,-46),82,23,0.0,PI,24),INK,W)
 				gloss(tin+Vector2(-56,-24),4,14,0.6)
-			steam(p+Vector2(0,-90),50,smoothstep(0.3,0.6,d)*0.8,3)
+			steam(p+Vector2(0,-90),50,smoothstep(0.3,PERFECT-zone(),d)*0.8,3)
 		"cupcake":
 			ink(rrect(Rect2(p+Vector2(-120,-8),Vector2(240,10)),4),Color("b9c4ca"),3.0)
 			var dome = cook(batter.lightened(0.1),Color("d99a52"),Color("3d2416"),d)
-			var rise2 = 2.0+16.0*smoothstep(0.05,0.55,d)
+			var rise2 = 2.0+16.0*cooked(d)
 			for i in range(3):
 				cupcake(p+Vector2(-76+i*76,-8),1.1,[Color("f7b6c8"),Color("bfe6d3"),Color("fde3a8")][i],dome,rise2)
-			steam(p+Vector2(0,-80),60,smoothstep(0.3,0.6,d)*0.8,3)
+			steam(p+Vector2(0,-80),60,smoothstep(0.3,PERFECT-zone(),d)*0.8,3)
 		"cookie":
 			var tray = PackedVector2Array([p+Vector2(-120,-56),p+Vector2(110,-56),p+Vector2(126,0),p+Vector2(-136,0)])
 			extrude(tray,8,Color("98a6ae"),Color("cfd8de"))
@@ -890,7 +908,7 @@ func bake(c: Vector2) -> void:
 			var edge = cook(Color("f6dca0"),Color("b8712e"),Color("2a160c"),d)
 			for i in range(6):
 				var cp = p+Vector2(-80+(i%3)*80+(i/3)*-10,-40+(i/3)*24)
-				butter_cookie(cp,1.0+0.1*smoothstep(0.1,0.6,d),dough,edge)
+				butter_cookie(cp,1.0+0.1*cooked(d),dough,edge)
 		"tart","matcha":
 			var shell = cook(Color("fbe3b0"),Color("dc9a4c"),Color("3d2416"),d)
 			var inside = tart_shell(p+Vector2(0,-36),84,shell)
@@ -902,7 +920,7 @@ func bake(c: Vector2) -> void:
 		"puff":
 			var tray2 = PackedVector2Array([p+Vector2(-120,-40),p+Vector2(110,-40),p+Vector2(126,0),p+Vector2(-136,0)])
 			extrude(tray2,8,Color("98a6ae"),Color("cfd8de"))
-			var puff = smoothstep(0.05,0.55,d)
+			var puff = cooked(d)
 			var col = cook(Color("f9e6b8"),Color("d99a4a"),Color("3d2416"),d)
 			for i in range(3):
 				var cp = p+Vector2(-76+i*76,-18)
@@ -918,7 +936,7 @@ func bake(c: Vector2) -> void:
 					line(PackedVector2Array([cj,cj+Vector2(4,-3),cj+Vector2(8,1)]),Color(col.lightened(0.3),puff),2.0)
 				gloss(cp+Vector2(-r*0.4,-r*0.6*(0.6+0.5*puff)),r*0.3,r*0.12,0.3)
 		"souffle","lava":
-			var rise3 = smoothstep(0.05,0.6,d)*(30.0 if kind == "souffle" else 8.0)
+			var rise3 = cooked(d)*(30.0 if kind == "souffle" else 8.0)
 			var crown = cook(Color("fbe8b8"),Color("d08a3a"),Color("2e1a10"),d)
 			if kind == "lava": crown = cook(Color("5a2c18"),Color("4a2618"),Color("1a0c06"),d)
 			if str(m.dish.get("flavor","")) == "matcha": crown = cook(Color("d8e8b0"),Color("8fb36a"),Color("3a3a1a"),d)
@@ -930,7 +948,7 @@ func bake(c: Vector2) -> void:
 				if kind == "lava" and d > 0.4:
 					for j in range(4):
 						var cj = cp+Vector2(-24+j*16,-62-rise3+sin(j*2.0)*4)
-						line(PackedVector2Array([cj,cj+Vector2(5,3),cj+Vector2(10,-1)]),Color(Color("8a5a40"),smoothstep(0.4,0.7,d)),2.0)
+						line(PackedVector2Array([cj,cj+Vector2(5,3),cj+Vector2(10,-1)]),Color(Color("8a5a40"),smoothstep(0.4,PERFECT-zone(),d)),2.0)
 				var ram = PackedVector2Array()
 				ram.append_array(arc(cp+Vector2(0,-56),50,14,PI,0.0,20))
 				ram.append_array(arc(cp,50,14,0.0,PI,20))
@@ -945,12 +963,12 @@ func bake(c: Vector2) -> void:
 			var bun = cook(Color("f6e3be"),Color("c97a32"),Color("3a2214"),d)
 			for i in range(2):
 				var cp = p+Vector2(-56+i*112,-18)
-				var r = 44.0+4.0*smoothstep(0.0,0.5,d)
+				var r = 44.0+4.0*cooked(d)
 				var pts = PackedVector2Array()
 				pts.append_array(arc(cp,r,r*0.62,PI,TAU,24))
 				pts.append_array(arc(cp,r,r*0.18,0.0,PI,12))
 				ink(pts,bun)
-				gloss(cp+Vector2(-r*0.3,-r*0.38),r*0.35,r*0.1,0.2+0.4*smoothstep(0.2,0.6,d))
+				gloss(cp+Vector2(-r*0.3,-r*0.38),r*0.35,r*0.1,0.2+0.4*cooked(d))
 				for j in range(7): dot(cp+Vector2(-12+fposmod(j*9.0,24.0),-r*0.45+fposmod(j*5.0,10.0)),1.6,Color("fff6dc"))
 				inked_dot(cp+Vector2(0,-r*0.5),5,Color("8a3a2a"),1.5)
 		"eggtart":
@@ -965,18 +983,19 @@ func bake(c: Vector2) -> void:
 					var fl = 1.0+0.06*cos(a*10.0)
 					rim.append(cp+Vector2(cos(a)*34*fl,sin(a)*12*fl))
 				extrude(rim,10,Color("dfe7ec"),pastry)
-				var custard = Color("fbe07a").lerp(Color("f5c84a"),smoothstep(0.2,0.6,d))
+				var custard = Color("fbe07a").lerp(Color("f5c84a"),cooked(d))
 				fill(ell(cp+Vector2(0,-1),25,8),custard)
 				# Caramelised blisters: a few at perfect, black all over when burnt.
-				var spots = int(smoothstep(0.4,1.0,d)*12)
+				# A few caramel blisters is the ideal tart; black all over is burnt.
+				var spots = int(cooked(d)*4.0+overdone(d)*10.0)
 				for j in range(spots):
 					var sp = cp+Vector2(-16+fposmod(j*13.0,32.0),-4+fposmod(j*5.0,8.0))
 					spot(sp,3.5+fposmod(j*1.7,2.5),2.2,cook(Color("e0a050"),Color("8a4a1a"),Color("1a0c06"),d))
 		_:
 			var face2 = ell(p+Vector2(0,-50),70,20)
 			extrude(face2,30,cook(batter,Color("c98a45"),Color("3d2416"),d).darkened(0.2),cook(batter,Color("d9984a"),Color("3d2416"),d))
-	if d > 0.86:
-		steam(p+Vector2(0,-110),50,(d-0.86)*6.0,3,Color(0.35,0.3,0.3))
+	if overdone(d) > 0.3:
+		steam(p+Vector2(0,-110),50,(overdone(d)-0.3)*1.4,3,Color(0.35,0.3,0.3))
 	oven_glass(c)
 
 ## Thick toast crisping in the little toaster oven: the crumb goes golden from
@@ -988,21 +1007,21 @@ func toast_oven(c: Vector2) -> void:
 	var face = toast(p+Vector2(0,-30),1.2,d)
 	spread_on(face,p+Vector2(0,-35),1.0,d)
 	steam(p+Vector2(0,-62),30,smoothstep(0.35,0.65,d)*0.7,3)
-	if d > 0.86: steam(p+Vector2(0,-62),36,(d-0.86)*6.0,3,Color(0.35,0.3,0.3))
+	if overdone(d) > 0.3: steam(p+Vector2(0,-62),36,(overdone(d)-0.3)*1.4,3,Color(0.35,0.3,0.3))
 	oven_glass(c+Vector2(-40,0),true)
 
 ## The spread on a slice: `cover` how much is on, `melt` how far it has melted.
 func spread_on(face: PackedVector2Array, center: Vector2, cover: float, melt: float, xmax: float = INF) -> void:
 	var flavor = str(m.dish.get("flavor",""))
 	var col = spread_color(flavor)
-	var melted = smoothstep(0.15,0.7,melt)
+	var melted = smoothstep(0.1,PERFECT-zone(),melt)
 	var area = scaled(face,center,Vector2(0.9+0.08*melted,0.9+0.08*melted))
 	if xmax < INF: area = clip(area,Vector2(1,0),xmax)
 	if area.size() < 3: return
 	var c2 = col
-	if flavor == "crumble": c2 = col.lerp(Color("eab04a"),smoothstep(0.3,0.8,melt))
+	if flavor == "crumble": c2 = col.lerp(Color("eab04a"),smoothstep(0.25,PERFECT-zone(),melt))
 	if flavor == "peanut": c2 = col.darkened(0.12*melted)
-	c2 = c2.lerp(Color("4a2a16"),smoothstep(0.8,1.0,melt)*0.6)
+	c2 = c2.lerp(Color("4a2a16"),overdone(melt)*0.6)
 	fill(area,c2)
 	# Knife strokes in the spread, softening away as it melts.
 	for i in range(5):
@@ -1073,8 +1092,8 @@ func waffle_iron(c: Vector2) -> void:
 	inked_line(PackedVector2Array([at+Vector2(-168,-6),at+Vector2(-128,-6)]),Color("e3b07a"),12)
 	# Ready lamp: amber while heating.
 	inked_dot(at+Vector2(96,20),6,Color("ffb03a").lerp(Color("fff1a8"),0.5+0.5*sin(m.t*6.0)),2.0)
-	steam(at+Vector2(0,-30),56,1.0-smoothstep(0.2,0.62,d)*0.8,4)
-	if d > 0.86: steam(at+Vector2(0,-30),60,(d-0.86)*6.0,3,Color(0.35,0.3,0.3))
+	steam(at+Vector2(0,-30),56,1.0-smoothstep(0.2,PERFECT-zone(),d)*0.8,4)
+	if overdone(d) > 0.3: steam(at+Vector2(0,-30),60,(overdone(d)-0.3)*1.4,3,Color(0.35,0.3,0.3))
 
 
 ## Donuts frying in a pot of oil, bubbling, with the pale ring round the waist.
@@ -1099,7 +1118,7 @@ func fry(c: Vector2) -> void:
 			g.draw_arc(bp,1.5+life*3.5,0,TAU,10,Color(1,1,0.9,0.85*(1.0-life)),1.6,true)
 		donut(dc+Vector2(0,-8),46,col,true)
 	steam(at+Vector2(0,-30),70,0.5,3)
-	if d > 0.86: steam(at+Vector2(0,-30),70,(d-0.86)*6.0,3,Color(0.35,0.3,0.3))
+	if overdone(d) > 0.3: steam(at+Vector2(0,-30),70,(overdone(d)-0.3)*1.4,3,Color(0.35,0.3,0.3))
 
 ## Pancakes on a griddle: dorayaki bubble up, flip and show their even brown;
 ## soufflé pancakes rise tall under a glass dome.
@@ -1119,7 +1138,7 @@ func griddle(c: Vector2) -> void:
 	for i in range(count):
 		var pc = at+Vector2((-70+i*70) if fluffy else (-56+i*112),-6)
 		var r = 34.0 if fluffy else 50.0
-		var h = (8.0+40.0*smoothstep(0.0,0.5,d)) if fluffy else 5.0
+		var h = (8.0+40.0*cooked(d)) if fluffy else 5.0
 		var sy = absf(cos(flip_t*PI)) if flip_t < 1.0 else 1.0
 		var top = ell(pc+Vector2(0,-h),r,r*0.32*maxf(0.2,sy))
 		var face = batter.lerp(Color("fff5dc"),0.3) if not flipped else under
@@ -1144,7 +1163,7 @@ func griddle(c: Vector2) -> void:
 		line(arc(at+Vector2(0,-4),118,104,PI*1.15,PI*1.4,10),Color(1,1,1,0.7),5)
 		for j in range(14): dot(at+Vector2(-100+fposmod(j*29.0,200.0),-30-fposmod(j*17.0,80.0)),1.8,Color(1,1,1,0.6))
 	steam(at+Vector2(0,-40),60,0.5,3)
-	if d > 0.86: steam(at+Vector2(0,-40),60,(d-0.86)*6.0,3,Color(0.35,0.3,0.3))
+	if overdone(d) > 0.3: steam(at+Vector2(0,-40),60,(overdone(d)-0.3)*1.4,3,Color(0.35,0.3,0.3))
 
 ## A thin crêpe in its pan: glossy batter dries to matte with lacy spots and
 ## the edge starts to lift.
@@ -1159,25 +1178,34 @@ func crepe(c: Vector2) -> void:
 	var col = cook(batter.lightened(0.15),batter.lerp(Color("e8b060"),0.4),Color("4a2a16"),d)
 	fill(ell(at+Vector2(0,-2),122,36),col)
 	gloss(at+Vector2(-40,-10),50,8,0.4*(1.0-smoothstep(0.1,0.5,d)))
-	for i in range(int(smoothstep(0.25,0.8,d)*30)):
+	for i in range(int(cooked(d)*14.0+overdone(d)*18.0)):
 		var pp = at+Vector2((rng_unit(i)-0.5)*200,(rng_unit(i,1.0)-0.5)*52)
 		if pow((pp.x-at.x)/120.0,2)+pow((pp.y-at.y)/34.0,2) < 0.9:
 			spot(pp,3+rng_unit(i,2.0)*3,2,Color(col.darkened(0.25),0.6))
-	line(arc(at+Vector2(0,-2),122,36,0.0,TAU,40),Color(col.darkened(0.15+0.3*d),1),2.0+3.0*smoothstep(0.3,0.7,d))
+	line(arc(at+Vector2(0,-2),122,36,0.0,TAU,40),Color(col.darkened(0.15+0.15*cooked(d)+0.3*overdone(d)),1),2.0+3.0*smoothstep(0.3,PERFECT-zone(),d))
 	steam(at+Vector2(0,-20),60,0.5,3)
-	if d > 0.86: steam(at+Vector2(0,-20),60,(d-0.86)*6.0,3,Color(0.35,0.3,0.3))
+	if overdone(d) > 0.3: steam(at+Vector2(0,-20),60,(overdone(d)-0.3)*1.4,3,Color(0.35,0.3,0.3))
 
 # ======================================================================
 # HOLD steps (`k` is the fill, 0..1; over the band = too much)
 # ======================================================================
+## Hold steps finish exactly at the centre of the gold band (the PERFECT
+## spot): the piping is just complete, the glass just full. Past the band
+## it is too much, and `over` shows it spilling.
 func fillk() -> float:
-	return clampf(m.fill,0.0,1.0)
+	var b = m.band()
+	return clampf(m.fill/((b.x+b.y)*0.5),0.0,1.0)
 
 func over() -> float:
-	return clampf((m.fill-m.band().y)/0.2,0.0,1.0)
+	var b = m.band()
+	return clampf((m.fill-b.y)/maxf(0.05,1.05-b.y),0.0,1.0)
 
 ## The piping bag above whatever is being piped.
 func bag(tip: Vector2, col: Color) -> void:
+	if over() > 0.05:
+		# Squeezed too long: an extra blob piles up under the tip.
+		var o = over()
+		ink(ell(tip+Vector2(4,6+4*o),6+16*o,4+9*o),col.lightened(0.5).lerp(Color("fff8ec"),0.6),2.5)
 	var squeeze = 1.0+(0.07*sin(m.t*22.0) if m.holding else 0.0)
 	g.draw_set_transform(tip+Vector2(0,-4),0.22,Vector2(squeeze,2.0-squeeze))
 	tex("piping_bag",Vector2(-55,-184),Color.WHITE.lerp(col,0.35),0.66)
@@ -1407,10 +1435,12 @@ func pour(c: Vector2) -> void:
 			fill(ell(surf,78,20),Color("a8703e").lerp(Color("c99a6a"),k*0.5))
 			# Crema flecks.
 			for i in range(12): dot(surf+Vector2(-60+fposmod(i*31.0,120.0),-10+fposmod(i*7.0,20.0)),1.3,Color("6b3a1e"))
-			var bloom = smoothstep(0.05,0.55,k)
+			# The white bloom spreads, then is pulled through into a heart that
+			# is just complete at the perfect moment.
+			var bloom = smoothstep(0.05,0.6,k)
 			if bloom > 0.0:
 				var r = 10.0+34.0*bloom
-				var heart = smoothstep(0.55,0.75,k)
+				var heart = smoothstep(0.6,1.0,k)
 				var art = PackedVector2Array()
 				for i in range(40):
 					var a = TAU*i/40.0
@@ -1483,7 +1513,7 @@ func pour(c: Vector2) -> void:
 				if m.holding: stream(spout2,target,top_col,8)
 				return
 			glass_back(glass,o)
-			var level = k*0.92
+			var level = k*0.92+over()*0.08
 			var info: Dictionary
 			if id == "strawberrymilk":
 				# Milk over strawberry purée: the pink marbles up into white.
@@ -1512,7 +1542,15 @@ func pour(c: Vector2) -> void:
 					var by = lerpf(o.y-10,info.y+4,life)
 					if level > 0.05: dot(Vector2(o.x-30+fposmod(i*17.0,60.0),by),1.6+fposmod(i*0.9,1.6),Color(1,1,1,0.7))
 			glass_front(glass,o)
-			if id == "vienna": pass
+			if over() > 0.15:
+				# Overfilled: it runs over the rim and down the glass.
+				var top_y = o.y+glass_top(glass)
+				var hw = absf(glass_inner(glass,o)[0].x-o.x)
+				for i in range(3):
+					var x = o.x+(-hw+8 if i == 0 else (hw-6 if i == 1 else hw*0.3))
+					var len = (over()-0.15)*90.0*(0.6+0.3*i)
+					inked_line(PackedVector2Array([Vector2(x,top_y-2),Vector2(x+(2 if i == 1 else -2),top_y+len)]),top_col,6)
+					dot(Vector2(x+(2 if i == 1 else -2),top_y+len),4.5,top_col)
 			var spout = jug(o+Vector2(96,glass_top(glass)-50),tilt)
 			if m.holding: stream(spout,Vector2(spout.x+2,info.y),top_col,8)
 
