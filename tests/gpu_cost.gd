@@ -18,7 +18,7 @@ func sample(label: String, frames: int = 12) -> void:
 		cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
 		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
 		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
-	print("%-28s gpu %7.2f ms  cpu %6.2f ms  draws %5.0f  (%s)" % [label,gpu/frames,cpu/frames,draws/frames,game.viewport.size])
+	print("%-28s gpu %7.2f ms  cpu %6.2f ms  draws %5.0f  prims %8.0f  (%s)" % [label,gpu/frames,cpu/frames,draws/frames,Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),game.viewport.size])
 
 func run() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
