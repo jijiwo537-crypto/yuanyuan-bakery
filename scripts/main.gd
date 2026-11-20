@@ -187,7 +187,7 @@ func fit_playfield() -> void:
 		node.position.x = float(node.get_meta("base_x"))+game_margin.x-inset.y
 	# The XP track starts at pos + 30; the clock track starts at x + h*0.42.
 	# Place it after safe-area movement so both tracks share the same left edge.
-	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x+day_clock.size.y*0.42-30.0,177)
+	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x+day_clock.size.y*0.42-30.0,192)
 
 ## Left and right safe-area insets in canvas units (zero on desktop).
 func safe_insets(extent: Vector2) -> Vector2:
@@ -777,6 +777,7 @@ func start_minigame(index: int, slot: int) -> void:
 	world.set_station(state.station(index))
 	action_label.text = ""
 	minigame.guided = tutorial_active
+	minigame.dish = state.recipe(index)
 	minigame.start(state.steps_for(index),{"whisk":state.data.whisk,"oven":state.data.oven,"piping":state.data.piping},Color(state.recipe(index).color))
 	UIKit.pop_in(minigame,0.0,0.6)
 
@@ -1151,17 +1152,17 @@ func show_gacha() -> void:
 	gacha_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(gacha_ui)
 	var title = HUD.Ribbon.new()
-	title.text = "許願蛋糕"
+	title.text = "甜點寶箱"
 	title.font_px = 32
 	title.size = Vector2(380,62)
 	title.position = Vector2(610,26)
 	gacha_ui.add_child(title)
 	chip(gacha_ui,Rect2(590,104,200,40),"擁有 %d 顆" % state.data.stars,"star")
 	chip(gacha_ui,Rect2(810,104,200,40),"菜單 %d / %d" % [state.menu_count(),state.catalog.recipes.size()],"","book")
-	var b = button(gacha_ui,"許個願  {star}3",Rect2(580,716,440,78),draw_prize,"strawberry",30)
+	var b = button(gacha_ui,"打開寶箱  {star}3",Rect2(580,716,440,78),draw_prize,"strawberry",30)
 	b.breathe = state.data.motion and state.data.stars >= 3
 	b.disabled = state.data.stars < 3
-	button(gacha_ui,"願望裡有什麼",Rect2(690,806,220,46),show_rates,"paper",18,true)
+	button(gacha_ui,"寶箱裡有什麼",Rect2(690,806,220,46),show_rates,"paper",18,true)
 	var close = button(gacha_ui,"",Rect2(1480,30,64,66),close_sheet,"strawberry")
 	close.radius = 30
 	var cross = BakeryIcon.new()
@@ -1275,7 +1276,7 @@ func gacha_result() -> void:
 	var desc_text = str(item.description)
 	label(c,desc_text,Rect2(24,128 if show_stars else 100,612,34),18,MUTED,HORIZONTAL_ALIGNMENT_CENTER,0,true)
 	var keep = button(c,"返回" if preview else "收下  {heart}",Rect2(60,170,260,56),show_gacha,"honey" if tier >= 3 else "strawberry",24)
-	var again = button(c,"再許一個願  {star}3",Rect2(340,170,260,56),draw_prize,"mint",22)
+	var again = button(c,"再開一箱  {star}3",Rect2(340,170,260,56),draw_prize,"mint",22)
 	again.disabled = state.data.stars < 3
 	if motion:
 		UIKit.pop_in(keep,0.6,0.5)
@@ -1287,7 +1288,7 @@ func show_prism(item: Dictionary, preview: bool) -> void:
 
 func show_rates() -> void:
 	active_tab = "rates"
-	var p = new_sheet("願望裡有什麼","每一盒都會開出下面其中一種。",770,720,true)
+	var p = new_sheet("寶箱裡有什麼","每一盒都會開出下面其中一種。",770,720,true)
 	var c = card(p,Rect2(40,96,640,312))
 	for i in range(state.catalog.rarities.size()):
 		var r = state.catalog.rarities[i]

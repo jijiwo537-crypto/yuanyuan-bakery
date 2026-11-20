@@ -46,6 +46,8 @@ var card: Control
 ## Tutorial mode: whisking has no clock, and the oven needle / the filling
 ## stop right on the perfect spot until the player acts, with a big prompt.
 var guided = false
+## The dish being made (catalog entry): picks the topping, vessel and liquid.
+var dish: Dictionary = {}
 var guide_text = ""
 
 func _ready() -> void:
@@ -108,7 +110,9 @@ func _gui_input(event: InputEvent) -> void:
 			armed = true
 			return
 	elif not armed:
-		if current() == "whisk": armed = true
+		# Only a hold (piping/pouring) has to wait for the previous finger to
+		# lift; a tap on the whisk or the oven always counts.
+		if current() in ["whisk","oven"]: armed = true
 		else: return
 	match current():
 		"whisk":
@@ -431,10 +435,24 @@ func draw_pour() -> void:
 		var wob = sin(t*9.0)*1.5 if holding else 0.0
 		ellipse(o+Vector2(85,y_top+wob),half,7.5,drink.lightened(0.28))
 		ellipse(o+Vector2(85-half*0.3,y_top+wob-1),half*0.4,2.5,Color(1,1,1,0.5))
-		if holding:
+		var id = str(dish.get("id",""))
+		var kind = str(dish.get("kind",""))
+		var fizzy = id.begins_with("soda") or kind == "drink_float"
+		var cold = fizzy or kind in ["drink_iced","drink_foam","drink_glass"]
+		# Fizz: a steady column of bubbles; still drinks only bubble while pouring.
+		for i in range(8 if fizzy else (3 if holding else 0)):
+			var bp = fposmod(t*(1.3+0.2*i)+i*0.37,1.0)
+			draw_circle(o+Vector2(44+fposmod(i*23.0,84.0),lerpf(y_bottom-8,y_top+8,bp)),2.0+float(i%3),Color(1,1,1,0.55),true,-1,true)
+		# Ice cubes bob at the surface of cold drinks.
+		if cold and level > 0.3:
 			for i in range(3):
-				var bp = fposmod(t*1.3+i*0.37,1.0)
-				draw_circle(o+Vector2(60+i*24,lerpf(y_bottom-8,y_top+8,bp)),3.0,Color(1,1,1,0.5),true,-1,true)
+				var ip = o+Vector2(58+i*24,y_top+6+sin(t*2.0+i)*2.0)
+				draw_set_transform(ip,0.3*i-0.3,Vector2.ONE)
+				draw_style_box(UIKit.box(Color(0.9,0.97,1.0,0.8),5,INK,2),Rect2(Vector2(-10,-10),Vector2(20,20)))
+				draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+		# Coffee drinks get a golden crema on top.
+		if id in ["latte","vienna","coffee_float","matchalatte"] and level > 0.2:
+			ellipse(o+Vector2(85,y_top+1),half*0.92,5.5,Color("e9c48a"))
 	# Jug tips over the cup while the finger is down.
 	var tilt = lerpf(0.0,-0.62,1.0 if holding else 0.0)
 	var jug_at = c+Vector2(34,-112)
@@ -451,33 +469,144 @@ func draw_pour() -> void:
 	tex("cup_front",o)
 	draw_gauge()
 
+## What gets piped, from the dish: each topping has its own look and motion.
+func topping() -> String:
+	var id = str(dish.get("id",""))
+	var kind = str(dish.get("kind",""))
+	var flavor = str(dish.get("flavor",""))
+	if kind == "drink_float": return "scoop"
+	if kind == "drink_foam": return "foam"
+	if kind == "drink_vienna": return "tower"
+	if flavor == "honey" or id in ["castella"]: return "honey"
+	if flavor == "choco" or id in ["brownie","lava"]: return "choco"
+	if kind == "toast" and flavor == "berry": return "jam"
+	return "cream"
+
+func topping_color() -> Color:
+	match topping():
+		"choco": return Color("5a2c18")
+		"honey": return Color("f3a62c")
+		"jam": return Color("d63650")
+		"foam": return Color("fff4e2")
+	return Color("fff6e4")
+
+func is_drink() -> bool:
+	return str(dish.get("kind","")).begins_with("drink")
+
+## A filled cup to pipe onto (drinks).
+func draw_cup_full(o: Vector2) -> void:
+	tex("cup_back",o)
+	var drink = recipe_color.lerp(Color("fff3d6"),0.15)
+	var y_top = 50.0
+	var y_bottom = 166.0
+	var xl = func(y): return 24.0+(y-30.0)*12.0/128.0+4.0
+	var xr = func(y): return 146.0-(y-30.0)*12.0/128.0-4.0
+	var body = PackedVector2Array([o+Vector2(xl.call(y_top),y_top),o+Vector2(xr.call(y_top),y_top),o+Vector2(xr.call(y_bottom)-4,y_bottom-3),o+Vector2(xr.call(y_bottom)-12,y_bottom+2),o+Vector2(xl.call(y_bottom)+12,y_bottom+2),o+Vector2(xl.call(y_bottom)+4,y_bottom-3)])
+	draw_colored_polygon(body,drink.darkened(0.08))
+	var half = (xr.call(y_top)-xl.call(y_top))*0.5
+	ellipse(o+Vector2(85,y_top),half,7.5,drink.lightened(0.28))
+	tex("cup_front",o)
+
 func draw_piping() -> void:
 	var c = Vector2(size.x*0.5-34,size.y*0.56)
-	var o = c-Vector2(120,85)
-	tex("cake",o,Color.WHITE.lerp(recipe_color.lightened(0.5),0.25))
-	var top = o+Vector2(120,60)
-	# Cream spiral: winds inward and piles up as the bag is squeezed.
-	var pts = PackedVector2Array()
-	var count = int(minf(fill,1.0)*3.3*26)+1
-	for i in range(count):
-		var u = float(i)/(3.3*26)
-		var aa = u*3.3*TAU-PI*0.5
-		var rr = 66.0*(1.0-u*0.92)
-		pts.append(top+Vector2(cos(aa)*rr,sin(aa)*rr*0.33-u*18.0))
-	var tip = top+Vector2(0,-22)
-	if pts.size() > 1:
-		tip = pts[pts.size()-1]
-		var lifted = PackedVector2Array()
-		for p2 in pts: lifted.append(p2+Vector2(-2,-4))
-		draw_polyline(pts,INK,19,true)
-		draw_polyline(pts,Color("fff6e4"),14,true)
-		draw_polyline(lifted,Color(1,1,1,0.9),4,true)
-		draw_circle(tip,9.5,INK,true,-1,true)
-		draw_circle(tip,7,Color("fff6e4"),true,-1,true)
-	# Bag follows the end of the spiral and pulses while squeezing.
+	var k = clampf(fill,0.0,1.0)
+	var col = topping_color()
+	var tip: Vector2
+	var top: Vector2
+	if is_drink():
+		var o = c-Vector2(85,90)
+		draw_cup_full(o)
+		top = o+Vector2(85,46)
+	else:
+		var o2 = c-Vector2(120,85)
+		tex("cake",o2,Color.WHITE.lerp(recipe_color.lightened(0.5),0.25))
+		top = o2+Vector2(120,60)
+	match topping():
+		"cream", "tower":
+			# A star-tip swirl: ridged rope winding inward and upward.
+			var tall = 1.0 if topping() == "cream" else 1.8
+			var turns = 3.3 if topping() == "cream" else 4.2
+			var radius = 66.0 if not is_drink() else 50.0
+			var pts = PackedVector2Array()
+			var count = int(k*turns*26)+1
+			for i in range(count):
+				var u = float(i)/(turns*26)
+				var aa = u*turns*TAU-PI*0.5
+				var rr = radius*(1.0-u*0.9)
+				pts.append(top+Vector2(cos(aa)*rr,sin(aa)*rr*0.33-u*18.0*tall))
+			tip = pts[pts.size()-1]
+			if pts.size() > 1:
+				draw_polyline(pts,INK,20,true)
+				draw_polyline(pts,col,15,true)
+				for side in [-4.0,4.0]:
+					var ridge = PackedVector2Array()
+					for q in pts: ridge.append(q+Vector2(0,side*0.6))
+					draw_polyline(ridge,col.darkened(0.12),2.0,true)
+				var lifted = PackedVector2Array()
+				for q in pts: lifted.append(q+Vector2(-2,-5))
+				draw_polyline(lifted,Color(1,1,1,0.85),3.5,true)
+				draw_circle(tip,9.5,INK,true,-1,true)
+				draw_circle(tip,7,col,true,-1,true)
+		"choco", "honey":
+			# A glossy zigzag drizzle laid from left to right, with drips.
+			var pts = PackedVector2Array()
+			var n = int(k*40)+1
+			for i in range(n):
+				var u = float(i)/40.0
+				pts.append(top+Vector2(-62+u*124,sin(u*TAU*3.0)*14.0-6.0))
+			tip = pts[pts.size()-1]
+			if pts.size() > 1:
+				draw_polyline(pts,INK,13,true)
+				draw_polyline(pts,col,9,true)
+				var shine = PackedVector2Array()
+				for q in pts: shine.append(q+Vector2(-1,-2.5))
+				draw_polyline(shine,col.lightened(0.45),2.5,true)
+			for d in range(4):
+				var u = 0.15+d*0.22
+				if k > u:
+					var dp = top+Vector2(-62+u*124,sin(u*TAU*3.0)*14.0-6.0)
+					var len = minf(1.0,(k-u)*4.0)*(10.0+6.0*float(d%3))
+					draw_line(dp,dp+Vector2(0,len),INK,9,true)
+					draw_line(dp,dp+Vector2(0,len),col,6,true)
+					draw_circle(dp+Vector2(0,len),4.5,col,true,-1,true)
+		"jam":
+			# Jam spreading out in a glossy pool, seeds appearing.
+			var r = 8.0+k*62.0
+			ellipse(top+Vector2(0,4),r+3,r*0.34+3,INK)
+			ellipse(top+Vector2(0,4),r,r*0.34,col)
+			ellipse(top+Vector2(-r*0.3,0),r*0.35,r*0.08,Color(1,1,1,0.45))
+			for i in range(int(k*9)):
+				var a = i*2.3
+				draw_circle(top+Vector2(cos(a)*r*0.6,4+sin(a)*r*0.2),1.8,Color("ffe08a"),true,-1,true)
+			tip = top+Vector2(r*0.5,-4)
+		"scoop":
+			# An ice-cream scoop growing on the glass, a cherry to finish.
+			var r = 6.0+k*44.0
+			var base = top+Vector2(0,-r*0.55)
+			draw_circle(base+Vector2(0,3),r+3,INK,true,-1,true)
+			draw_circle(base,r,Color("fff6e6"),true,-1,true)
+			for i in range(9):
+				var a = PI*(0.05+0.1*i)
+				draw_circle(base+Vector2(cos(a)*r*0.95,sin(a)*r*0.5+r*0.35),r*0.16,Color("fff6e6"),true,-1,true)
+			draw_circle(base+Vector2(-r*0.35,-r*0.35),r*0.22,Color(1,1,1,0.7),true,-1,true)
+			if k > 0.85:
+				var ch = base+Vector2(r*0.15,-r-6)
+				draw_line(ch,ch+Vector2(8,-16),Color("6b8f3a"),3,true)
+				UIKit.inked_circle(self,ch,9,Color("d42a3c"),2.5)
+			tip = base+Vector2(0,-r)
+		"foam":
+			# A thick foam cap rising over the tea.
+			var h = 6.0+k*30.0
+			var rect = Rect2(top+Vector2(-56,-h+6),Vector2(112,h))
+			draw_style_box(UIKit.box(INK,14),rect.grow(3))
+			draw_style_box(UIKit.box(col,12),rect)
+			for i in range(int(k*12)):
+				draw_circle(rect.position+Vector2(10+fposmod(i*37.0,92.0),6+fposmod(i*13.0,maxf(4.0,h-10))),2.2,Color(1,1,1,0.8),true,-1,true)
+			tip = rect.position+Vector2(56,-4)
+	# The bag (tinted with what it holds) follows the tip and pulses while squeezed.
 	var squeeze = 1.0+(0.07*sin(t*22.0) if holding else 0.0)
 	draw_set_transform(tip+Vector2(0,-4),0.22,Vector2(squeeze,2.0-squeeze))
-	tex("piping_bag",Vector2(-55,-184),Color.WHITE,0.66)
+	tex("piping_bag",Vector2(-55,-184),Color.WHITE.lerp(col,0.35),0.66)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 	draw_gauge()
 

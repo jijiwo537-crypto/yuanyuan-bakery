@@ -425,6 +425,33 @@ func eased(key: String, value, delta: float, rate: float = 1.2):
 	light_state[key] = light_state[key].lerp(value,w) if value is Color else lerpf(light_state[key],value,w)
 	return light_state[key]
 
+## Values sent to the renderer last time. A light, sky or shader value is only
+## re-sent when it has changed by a visible amount: re-sending ~30 of them
+## ten times a second (sun angle included, which re-renders its shadows) made
+## the day's light changes cost frames for no visible difference.
+var sent := {}
+
+func changed(key: String, value, eps: float) -> bool:
+	if sent.has(key):
+		var old = sent[key]
+		var diff = 0.0
+		if value is Color: diff = maxf(maxf(absf(value.r-old.r),absf(value.g-old.g)),maxf(absf(value.b-old.b),absf(value.a-old.a)))
+		elif value is Vector3 or value is Vector4: diff = (value-old).abs()[(value-old).abs().max_axis_index()]
+		elif value is bool: diff = 0.0 if value == old else 1.0
+		else: diff = absf(float(value)-float(old))
+		if diff < eps: return false
+	sent[key] = value
+	return true
+
+func put(obj: Object, prop: String, value) -> void:
+	if obj == null: return
+	var eps = 0.15 if prop == "rotation_degrees" else 0.004
+	if changed(str(obj.get_instance_id())+prop,value,eps): obj.set(prop,value)
+
+func put_param(mat: Object, param: String, value) -> void:
+	if mat == null: return
+	if changed(str(mat.get_instance_id())+param,value,0.004): mat.set_shader_parameter(param,value)
+
 func apply_light(delta: float) -> void:
 	weather_amount = move_toward(weather_amount,1.0,delta*0.3)
 	var d = daytime
@@ -451,47 +478,50 @@ func apply_light(delta: float) -> void:
 	amb_e = eased("amb_e",amb_e,delta)
 	sky_top = eased("sky_top",sky_top,delta)
 	sky_h = eased("sky_h",sky_h,delta)
-	world.sun.light_color = sun_col
-	world.sun.light_energy = energy
+	put(world.sun,"light_color",sun_col)
+	put(world.sun,"light_energy",energy)
 	# The sun stays on at night (energy 0): toggling it rebuilt pipelines.
-	world.sun.rotation_degrees = Vector3(pitch,yaw,0)
-	world.env.ambient_light_color = amb
-	world.env.ambient_light_energy = amb_e+gloom*0.12
-	world.env.background_color = sky_h.lerp(sky_top,0.5).darkened(0.3)
+	put(world.sun,"rotation_degrees",Vector3(pitch,yaw,0))
+	put(world.env,"ambient_light_color",amb)
+	put(world.env,"ambient_light_energy",amb_e+gloom*0.12)
+	put(world.env,"background_color",sky_h.lerp(sky_top,0.5).darkened(0.3))
 	# Window beams use the sun's real direction, colour and height.
 	# Sunbeams are real geometry swept along the sun's own direction; the old
 	# screen-space haze is switched off.
-	if world.atmosphere: world.atmosphere.set_shader_parameter("sun_strength",0.0)
+	if world.atmosphere: put_param(world.atmosphere,"sun_strength",0.0)
 	# Sunlight still enters through the windows (real shadows); no fake beams.
 	if world.shafts: world.shafts.visible = false
 	var night = smoothstep(0.8,1.0,d)
-	if world.river: world.river.set_light(sky_h.lerp(sky_top,0.4),night)
-	if world.lake: world.lake.set_light(sky_h.lerp(sky_top,0.4),night)
+	var water = sky_h.lerp(sky_top,0.4)
+	if changed("water",Vector4(water.r,water.g,water.b,night),0.004):
+		if world.river: world.river.set_light(water,night)
+		if world.lake: world.lake.set_light(water,night)
 	var wm: ShaderMaterial = world.window_material
 	if wm:
-		wm.set_shader_parameter("sky_top",sky_top)
-		wm.set_shader_parameter("sky_horizon",sky_h)
-		wm.set_shader_parameter("lawn",Color("82b85a").lerp(Color("3d4f6e"),night*0.85).lerp(Color("c98a52"),smoothstep(0.66,0.8,d)*(1.0-night)*0.35))
-		wm.set_shader_parameter("light_tint",sun_col.lerp(Color.WHITE,0.4).lerp(Color("8a9ae0"),night))
-		wm.set_shader_parameter("brightness",lerpf(1.0,0.5,night))
-		wm.set_shader_parameter("night",night)
-		wm.set_shader_parameter("rain",weather_amount if weather == "rain" else 0.0)
-		wm.set_shader_parameter("snow",weather_amount if weather == "snow" else 0.0)
+		put_param(wm,"sky_top",sky_top)
+		put_param(wm,"sky_horizon",sky_h)
+		put_param(wm,"lawn",Color("82b85a").lerp(Color("3d4f6e"),night*0.85).lerp(Color("c98a52"),smoothstep(0.66,0.8,d)*(1.0-night)*0.35))
+		put_param(wm,"light_tint",sun_col.lerp(Color.WHITE,0.4).lerp(Color("8a9ae0"),night))
+		put_param(wm,"brightness",lerpf(1.0,0.5,night))
+		put_param(wm,"night",night)
+		put_param(wm,"rain",weather_amount if weather == "rain" else 0.0)
+		put_param(wm,"snow",weather_amount if weather == "snow" else 0.0)
 	# Colour grade: golden afternoon warms, blue hour cools, rain mutes.
 	var golden = smoothstep(0.58,0.74,d)*(1.0-smoothstep(0.8,0.9,d))
 	var blue = smoothstep(0.82,0.95,d)
-	world.env.adjustment_enabled = true
-	world.env.adjustment_saturation = eased("sat",1.0+0.2*golden+0.08*blue-0.25*(gloom if weather == "rain" else 0.0),delta)
-	world.env.adjustment_contrast = eased("con",1.0+0.05*golden+0.05*blue,delta)
-	world.env.adjustment_brightness = eased("bri",1.0-0.2*blue-0.12*(gloom if weather == "rain" else 0.0)+0.05*(gloom if weather == "snow" else 0.0),delta)
+	put(world.env,"adjustment_enabled",true)
+	put(world.env,"adjustment_saturation",eased("sat",1.0+0.2*golden+0.08*blue-0.25*(gloom if weather == "rain" else 0.0),delta))
+	put(world.env,"adjustment_contrast",eased("con",1.0+0.05*golden+0.05*blue,delta))
+	put(world.env,"adjustment_brightness",eased("bri",1.0-0.2*blue-0.12*(gloom if weather == "rain" else 0.0)+0.05*(gloom if weather == "snow" else 0.0),delta))
 	if overlay:
-		overlay.material.set_shader_parameter("rain",weather_amount if weather == "rain" else 0.0)
-		overlay.material.set_shader_parameter("snow",weather_amount if weather == "snow" else 0.0)
+		put_param(overlay.material,"rain",weather_amount if weather == "rain" else 0.0)
+		put_param(overlay.material,"snow",weather_amount if weather == "snow" else 0.0)
 	# Evening: lots of small warm lights instead of the big pendants.
 	if world.ambience: world.ambience.set_level(smoothstep(0.7,0.92,d)+(0.35*gloom if weather == "rain" else 0.0))
 	# The pendant shades glow when the evening lights come on.
 	var lights_on = smoothstep(0.7,0.92,d)
-	for lamp in world.lamp_materials: lamp.set_shader_parameter("lamp",float(lamp.get_meta("base_lamp",0.6))+1.4*lights_on)
+	if changed("lamps",lights_on,0.003):
+		for lamp in world.lamp_materials: lamp.set_shader_parameter("lamp",float(lamp.get_meta("base_lamp",0.6))+1.4*lights_on)
 
 func _process(delta: float) -> void:
 	t += delta

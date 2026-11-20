@@ -100,6 +100,10 @@ func setup(owner_main: Node, w: BakeryWorld, fb: BakeryFeedback, moving: bool) -
 	view.texture = vp.get_texture()
 	# The 3D view fills this stage exactly (fixed offsets used to push the
 	# picture off centre on some screens).
+	# The texture is rendered larger than the stage; without ignoring its
+	# size the rect grew to the texture and pushed the picture down-right.
+	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	view.stretch_mode = TextureRect.STRETCH_SCALE
 	view.position = Vector2.ZERO
 	view.size = Vector2(1600,900)
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -237,62 +241,16 @@ func build_stage() -> void:
 	build_machine()
 	build_capsule()
 
-## The wishing cake: a three-tier celebration cake on a filigree gold stand.
-## Lathe-turned tiers with glossy glaze drips, piped rosettes, gold pearls,
-## strawberries, a satin ribbon and a striped candle. The diamond lights the
-## candle; taps turn the flame to the tier's colour; the top tier lifts like a
-## music-box lid and the prize rises out of the light.
-var turntable: Node3D
+## The dessert treasure chest: a cream wooden chest with plank grain, gold
+## corner brackets and straps, a gem clasp holding a real cut diamond, and a
+## barrel lid dressed like a cake (pink glaze drips, piped rosettes, a
+## macaron and strawberries). Light leaks from the seam in the tier colour.
 var lid: Node3D
-var candle: Node3D
-var flame: MeshInstance3D
-var steam: Array = []    # sparks drifting up from the flame
-
-func lathe_mesh(profile: Array, segments: int = 64) -> ArrayMesh:
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(profile.size()-1):
-		for j in range(segments):
-			var a0 = TAU*j/segments
-			var a1 = TAU*(j+1)/segments
-			for q in [[i,a0],[i+1,a1],[i+1,a0],[i,a0],[i,a1],[i+1,a1]]:
-				var r: float = profile[q[0]][0]
-				var y: float = profile[q[0]][1]
-				st.add_vertex(Vector3(cos(q[1])*r,y,sin(q[1])*r))
-	st.index()
-	st.generate_normals()
-	return st.commit()
-
-## One cake tier: a softly bulged drum with a rounded top edge.
-func tier_mesh(r: float, h: float) -> ArrayMesh:
-	var prof = [[0.001,0.0],[r*0.96,0.0],[r,h*0.06]]
-	for k in range(1,8):
-		var y = h*0.06+(h*0.84)*k/8.0
-		prof.append([r*(1.0+0.025*sin(PI*k/8.0)),y])
-	prof.append_array([[r*0.985,h*0.95],[r*0.94,h*0.995],[r*0.8,h],[0.001,h]])
-	return lathe_mesh(prof)
-
-## Glaze running over a tier's top edge: rounded drips of varied length.
-func drips(parent: Node3D, r: float, top: float, count: int, mat: Material, seed_n: int) -> void:
-	var rng = RandomNumberGenerator.new()
-	rng.seed = seed_n
-	var ring = MeshInstance3D.new()
-	ring.mesh = cyl(r+0.012,r+0.012,0.045,64)
-	ring.position = Vector3(0,top-0.02,0)
-	ring.material_override = mat
-	parent.add_child(ring)
-	for i in range(count):
-		var a = TAU*i/count+rng.randf()*0.15
-		var len = rng.randf_range(0.06,0.17)
-		var d = mesh(parent,capsule_mesh(0.03,len),Vector3(cos(a)*(r+0.012),top-0.02-len*0.42,sin(a)*(r+0.012)),mat)
-		d.scale = Vector3(1,1,0.6)
-		d.rotation.y = -a
-
-## A piped rosette: a swirl ring with a soft peak.
-func rosette(parent: Node3D, at: Vector3, s: float, mat: Material) -> void:
-	var t1 = mesh(parent,torus(0.025*s,0.06*s),at,mat)
-	t1.scale = Vector3(1,1.4,1)
-	mesh(parent,sphere(0.04*s,false,12),at+Vector3(0,0.035*s,0),mat)
+var clasp: Node3D
+var seam: MeshInstance3D
+var steam: Array = []    # sparkles escaping the seam
+const LID_PIVOT = Vector3(0,1.02,-0.5)
+const CHEST_MOUTH = Vector3(0,1.0,0.0)
 
 func capsule_mesh(r: float, h: float) -> CapsuleMesh:
 	var c = CapsuleMesh.new()
@@ -302,104 +260,127 @@ func capsule_mesh(r: float, h: float) -> CapsuleMesh:
 	c.rings = 6
 	return c
 
+func rosette(parent: Node3D, at: Vector3, s: float, mat: Material) -> void:
+	var t1 = mesh(parent,torus(0.025*s,0.06*s),at,mat)
+	t1.scale = Vector3(1,1.4,1)
+	mesh(parent,sphere(0.04*s,false,12),at+Vector3(0,0.035*s,0),mat)
+
 func build_machine() -> void:
 	var gold = toon("f6c453",1.0)
+	var wood = toon("f7e1c0")
+	var grain = toon("e9c99a")
 	var cream = toon("fff6ea")
-	var pearl = toon("fff1d6",0.6)
+	var pink = toon("f590a0")
+	pink.set_shader_parameter("gloss",0.6)
 	# Round dais with chasing lights.
 	mesh(machine,cyl(1.62,1.7,0.14,64),Vector3(0,0.07,0),toon("7a5a8c"))
 	mesh(machine,torus(1.58,1.67),Vector3(0,0.145,0),gold)
 	for i in range(24):
 		var a = TAU*i/24.0
 		bulbs.append(mesh(machine,sphere(0.045,false,12),Vector3(cos(a)*1.5,0.18,sin(a)*1.5),toon("fff1c9",0.0,0.6)))
-	# Filigree gold cake stand: foot, fluted stem, plate with a pearl rim.
-	mesh(machine,lathe_mesh([[0.001,0.14],[0.5,0.14],[0.52,0.17],[0.4,0.22],[0.16,0.3],[0.12,0.45],[0.14,0.55],[0.24,0.62],[0.9,0.66],[0.94,0.7],[0.001,0.7]]),Vector3.ZERO,gold)
-	for i in range(36):
-		var a = TAU*i/36.0
-		mesh(machine,sphere(0.035,false,10),Vector3(cos(a)*0.93,0.69,sin(a)*0.93),pearl)
-	# The cake turns on its stand.
-	turntable = Node3D.new()
-	machine.add_child(turntable)
-	crank = turntable
-	var tiers = [[0.78,0.46,"f8c4d0","f590a0"],[0.58,0.4,"fff4e4","f2d39a"],[0.4,0.34,"cfeadf","8fd1b8"]]
-	var y = 0.7
-	var tier_nodes = []
+	# Gold ball feet.
+	for x in [-0.66,0.66]:
+		for z in [-0.4,0.4]: mesh(machine,sphere(0.08,false,16),Vector3(x,0.2,z),gold)
+	# The body: a rounded box with plank grain.
+	mesh(machine,rounded_block(1.5,0.78,1.0,0.12,0.05),Vector3(0,0.24,0),wood)
 	for k in range(3):
-		var r: float = tiers[k][0]
-		var h: float = tiers[k][1]
-		var node = Node3D.new()
-		node.position = Vector3(0,y,0)
-		turntable.add_child(node)
-		tier_nodes.append(node)
-		mesh(node,tier_mesh(r,h),Vector3.ZERO,toon(tiers[k][2]))
-		var glaze = toon(tiers[k][3],0.0,0.0)
-		glaze.set_shader_parameter("gloss",0.6)
-		drips(node,r,h,18+k*2,glaze,7+k)
-		# Pearls round the base, rosettes round the top.
-		for i in range(int(28*r)):
-			var a = TAU*i/int(28*r)
-			mesh(node,sphere(0.026,false,10),Vector3(cos(a)*(r+0.01),0.03,sin(a)*(r+0.01)),pearl)
-		for i in range(int(14*r)):
-			var a = TAU*i/int(14*r)+0.2
-			rosette(node,Vector3(cos(a)*(r*0.86),h+0.01,sin(a)*(r*0.86)),1.0,cream)
-		y += h
-	# Satin ribbon and bow on the bottom tier.
-	var ribbon = toon("f36f9f")
-	ribbon.set_shader_parameter("gloss",0.5)
-	mesh(tier_nodes[0],cyl(0.795,0.795,0.07,64),Vector3(0,0.2,0),ribbon)
-	var bow = Node3D.new()
-	bow.position = Vector3(0,0.2,0.8)
-	tier_nodes[0].add_child(bow)
+		var plank = BoxMesh.new()
+		plank.size = Vector3(1.46,0.012,0.012)
+		mesh(machine,plank,Vector3(0,0.45+k*0.2,0.505),grain)
+	# Gold straps and corner brackets.
+	for x in [-0.45,0.45]:
+		var strap = BoxMesh.new()
+		strap.size = Vector3(0.12,0.8,1.04)
+		mesh(machine,strap,Vector3(x,0.63,0),gold)
+	for x in [-0.72,0.72]:
+		for z in [-0.48,0.48]:
+			var b = BoxMesh.new()
+			b.size = Vector3(0.1,0.8,0.1)
+			mesh(machine,b,Vector3(x,0.63,z),gold)
+			for y in [0.32,0.95]: mesh(machine,sphere(0.03,false,10),Vector3(x+0.02*signf(x),y,z+0.02*signf(z)),toon("fff1b8",1.0))
+	# The seam: where the light leaks out before the reveal.
+	cap_mat = toon("ffc46b",0.0,0.9)
+	cap_mat.set_shader_parameter("glow_color",TIER_COLORS[0])
+	var seam_box = BoxMesh.new()
+	seam_box.size = Vector3(1.42,0.03,0.94)
+	seam = mesh(machine,seam_box,Vector3(0,1.02,0),cap_mat)
+	# The lid: a barrel top on a hinge at the back.
+	lid = Node3D.new()
+	lid.position = LID_PIVOT
+	machine.add_child(lid)
+	var barrel = mesh(lid,cyl(0.5,0.5,1.5,48),Vector3(0,0.0,0.5),wood)
+	barrel.rotation.z = PI*0.5
+	barrel.scale = Vector3(1,1,0.62)
+	for x in [-0.45,0.45]:
+		var band = mesh(lid,torus(0.47,0.53),Vector3(x,0.0,0.5),gold)
+		band.rotation.z = PI*0.5
+		band.scale = Vector3(1,0.62,1)
+	for x in [-0.75,0.75]:
+		var cap = mesh(lid,cyl(0.5,0.5,0.04,48),Vector3(x,0.0,0.5),gold)
+		cap.rotation.z = PI*0.5
+		cap.scale = Vector3(1,0.62,1)
+	# Pink glaze running down the lid, rosettes along the top, a macaron and
+	# strawberries in the middle.
+	for i in range(13):
+		var x = -0.66+i*0.11
+		var len = 0.08+0.07*abs(sin(i*1.9))
+		var drip = mesh(lid,capsule_mesh(0.04,len),Vector3(x,0.04-len*0.3,0.83),pink)
+		drip.scale = Vector3(1,1,0.55)
+	var glaze = mesh(lid,cyl(0.505,0.505,1.42,48),Vector3(0,0.0,0.5),pink)
+	glaze.rotation.z = PI*0.5
+	glaze.scale = Vector3(1,1,0.64)
+	glaze.position.y = 0.012
+	glaze.visible = false
+	for i in range(9):
+		rosette(lid,Vector3(-0.6+i*0.15,0.31,0.38),1.0,cream)
+	var mac = Node3D.new()
+	mac.position = Vector3(0,0.37,0.44)
+	lid.add_child(mac)
+	mesh(mac,sphere(0.12,false,20),Vector3(0,0.05,0),toon("f7b6c8")).scale = Vector3(1,0.45,1)
+	mesh(mac,sphere(0.12,false,20),Vector3(0,-0.02,0),toon("f7b6c8")).scale = Vector3(1,0.45,1)
+	mesh(mac,cyl(0.1,0.1,0.04,20),Vector3(0,0.015,0),cream)
 	for side in [-1,1]:
-		var loop = mesh(bow,torus(0.05,0.1),Vector3(side*0.1,0.02,0),ribbon)
-		loop.rotation = Vector3(0,0,side*0.4)
-		loop.scale = Vector3(1,1,0.5)
-		var tail = mesh(bow,capsule_mesh(0.025,0.2),Vector3(side*0.06,-0.1,0.01),ribbon)
-		tail.rotation.z = side*0.35
-	mesh(bow,sphere(0.045,false,12),Vector3.ZERO,ribbon)
-	# Strawberries round the middle tier's top.
-	for i in range(7):
-		var a = TAU*i/7.0
 		var berry = Node3D.new()
-		berry.position = Vector3(cos(a)*0.4,0.43,sin(a)*0.4)
-		tier_nodes[1].add_child(berry)
+		berry.position = Vector3(side*0.2,0.36,0.46)
+		berry.rotation.z = side*0.4
+		lid.add_child(berry)
 		var body = CylinderMesh.new()
-		body.top_radius = 0.055
-		body.bottom_radius = 0.008
-		body.height = 0.1
+		body.top_radius = 0.06
+		body.bottom_radius = 0.01
+		body.height = 0.11
 		body.radial_segments = 14
 		mesh(berry,body,Vector3(0,0.05,0),toon("e2475a"))
-		mesh(berry,sphere(0.055,false,12),Vector3(0,0.1,0),toon("e2475a")).scale = Vector3(1,0.4,1)
-		mesh(berry,sphere(0.05,false,8),Vector3(0,0.12,0),toon("5fa04a")).scale = Vector3(1,0.25,1)
-	# The top tier is the lid: it lifts away at the reveal.
-	lid = tier_nodes[2]
-	# A striped candle with a wick and flame on top.
-	candle = Node3D.new()
-	candle.position = Vector3(0,0.34,0)
-	lid.add_child(candle)
-	mesh(candle,cyl(0.05,0.05,0.42,24),Vector3(0,0.21,0),toon("fff6ea"))
-	for k in range(5):
-		var stripe = mesh(candle,torus(0.045,0.058),Vector3(0,0.06+k*0.08,0),toon("f590a0"))
-		stripe.rotation.z = 0.35
-	mesh(candle,cyl(0.006,0.006,0.05,8),Vector3(0,0.445,0),toon("3a2420"))
-	cap_mat = toon("ffb36b",0.0,0.9)
-	cap_mat.set_shader_parameter("glow_color",TIER_COLORS[0])
-	flame = mesh(candle,sphere(0.07,false,16),Vector3(0,0.52,0),cap_mat)
-	flame.scale = Vector3(0.75,1.5,0.75)
-	flame.visible = false
-	for i in range(8):
-		var sp = mesh(machine,sphere(0.02,false,8),Vector3.ZERO,toon("fff1c9",0.0,1.0))
-		sp.visible = false
-		steam.append(sp)
-	# The diamond that lights the wish.
-	coin = Node3D.new()
+		mesh(berry,sphere(0.055,false,10),Vector3(0,0.11,0),toon("5fa04a")).scale = Vector3(1,0.25,1)
+	# Gem clasp on the front: a gold plate holding a cut diamond.
+	clasp = Node3D.new()
+	clasp.position = Vector3(0,0.98,0.53)
+	machine.add_child(clasp)
+	var plate = mesh(clasp,rounded_block(0.3,0.04,0.34,0.08,0.015),Vector3(0,-0.17,0),gold)
+	plate.rotation.x = PI*0.5
+	mesh(clasp,torus(0.08,0.11),Vector3(0,0,0.03),gold).rotation.x = PI*0.5
 	var gem = MeshInstance3D.new()
 	gem.mesh = IconStudio.brilliant_mesh()
 	var gm = ShaderMaterial.new()
 	gm.shader = preload("res://shaders/diamond.gdshader")
 	gem.material_override = gm
-	gem.scale = Vector3.ONE*0.3
-	coin.add_child(gem)
+	gem.scale = Vector3.ONE*0.2
+	gem.rotation.x = PI*0.5
+	gem.position = Vector3(0,0,0.05)
+	gem.visible = false
+	gem.name = "Gem"
+	clasp.add_child(gem)
+	crank = clasp
+	for i in range(10):
+		var sp = mesh(machine,sphere(0.022,false,8),Vector3.ZERO,toon("fff1c9",0.0,1.0))
+		sp.visible = false
+		steam.append(sp)
+	# The diamond that unlocks the chest.
+	coin = Node3D.new()
+	var fly = MeshInstance3D.new()
+	fly.mesh = IconStudio.brilliant_mesh()
+	fly.material_override = gm
+	fly.scale = Vector3.ONE*0.28
+	coin.add_child(fly)
 	coin.visible = false
 	machine.add_child(coin)
 
@@ -407,7 +388,7 @@ func build_capsule() -> void:
 	capsule = Node3D.new()
 	capsule.visible = false
 	stage.add_child(capsule)
-	cap_halves = [lid,candle]
+	cap_halves = [lid,clasp]
 	prize_beam = MeshInstance3D.new()
 	prize_beam.mesh = cyl(0.55,0.75,4.0,32)
 	var beam = ShaderMaterial.new()
@@ -417,9 +398,6 @@ func build_capsule() -> void:
 	prize_beam.position = LAND+Vector3(0,1.6,-0.3)
 	prize_beam.visible = false
 	stage.add_child(prize_beam)
-
-const CAKE_TOP = Vector3(0,2.24,0)
-const LID_REST = Vector3(0,1.56,0)
 
 ## The prize as a model, scaled to fit a fixed box so nothing leaves the frame.
 func prize_model(parent: Node3D, it: Dictionary) -> void:
@@ -492,10 +470,10 @@ func play(prize_item: Dictionary, is_preview: bool) -> void:
 	pt = 0.0
 	ticks_done = 0
 	charge = 0.0
-	lid.position = LID_REST
+	lid.position = LID_PIVOT
 	lid.rotation = Vector3.ZERO
-	turntable.rotation = Vector3.ZERO
-	flame.visible = false
+	clasp.rotation = Vector3.ZERO
+	clasp.get_node("Gem").visible = false
 	capsule.visible = false
 	prize_beam.visible = false
 	if is_instance_valid(prize): prize.queue_free()
@@ -621,7 +599,7 @@ func _process(delta: float) -> void:
 	cam.look_at(cam_look)
 	position = Vector2(randf_range(-1,1),randf_range(-1,1))*shake*40.0
 	if tier == 4: cap_mat.set_shader_parameter("pigment",Color("2c3488").lerp(Color("5b55c8"),0.5+0.5*sin(t*1.6)))
-	elif tier == 0: cap_mat.set_shader_parameter("pigment",Color("ffc46b"))
+	elif tier == 0: cap_mat.set_shader_parameter("pigment",Color("ffd98a"))
 	cap_mat.set_shader_parameter("glow",0.15*tier+0.6*charge+0.25*sin(t*6.0)*float(tier > 0))
 	spot.light_energy = lerpf(spot.light_energy,0.5+0.5*tier if phase in ["tap","ready","kakutei","open"] else 0.0,delta*4)
 	var power = 0.45+0.22*tier+(0.7 if phase in ["open","done"] else 0.0)+charge*0.4
@@ -634,74 +612,74 @@ func _process(delta: float) -> void:
 		var on = 0.5+0.5*sin(t*rate-i*0.9)
 		(bulbs[i].material_override as ShaderMaterial).set_shader_parameter("glow",0.15+on*(0.9 if phase != "idle" else 0.55))
 	stir = move_toward(stir,1.0 if phase in ["coin","crank"] else 0.0,delta*3.0)
-	# Sparks rising from the lit candle, more as the wish charges.
-	var heat = 0.3+0.25*tier+0.6*charge
-	var lit = flame.visible
-	if lit:
-		var fl = 1.0+0.12*sin(t*23.0)+0.08*sin(t*37.0)+0.5*charge+0.15*tier
-		flame.scale = Vector3(0.75,1.5,0.75)*fl
-	var flame_at = turntable.global_transform*Vector3.ZERO+lid.position+candle.position+Vector3(0,0.55,0)
+	# Light leaking from the seam, brighter as the chest charges.
+	var heat = 0.0 if phase in ["idle","coin"] else 0.35+0.25*tier+0.7*charge
+	seam.visible = heat > 0.0
+	seam.scale = Vector3(1,1.0+heat*2.0,1)
 	for i in range(steam.size()):
 		var sp: MeshInstance3D = steam[i]
-		var life = fposmod(t*(0.6+0.4*heat)+i/float(steam.size()),1.0)
-		sp.visible = lit
-		sp.position = flame_at+Vector3(sin(life*7.0+i*2.0)*0.12*life,life*0.7*(0.6+heat),cos(life*5.0+i)*0.08*life)
-		sp.scale = Vector3.ONE*(1.0-life)*(0.8+heat)
+		var life = fposmod(t*(0.5+0.5*heat)+i/float(steam.size()),1.0)
+		sp.visible = heat > 0.0 and phase != "open"
+		var side = float(i%5)/4.0-0.5
+		sp.position = Vector3(side*1.3,1.04+life*0.8*(0.5+heat),0.45+sin(i*3.0)*0.1)
+		sp.scale = Vector3.ONE*(1.0-life)*(0.7+heat)
 	machine.rotation.y = lerpf(machine.rotation.y,sin(t*0.5)*0.12 if phase == "idle" else 0.0,delta*3.0)
 	match phase:
 		"idle":
-			turntable.rotation.y += delta*0.15
-			cam_goal_pos = Vector3(sin(t*0.25)*0.35,1.9,9.0)
-			cam_goal_look = Vector3(0,1.25,0)
+			cam_goal_pos = Vector3(sin(t*0.25)*0.35,1.9,8.4)
+			cam_goal_look = Vector3(0,0.95,0)
 		"coin":
-			# The diamond floats in and settles on the wick: the candle lights.
+			# The diamond flies into the clasp.
 			coin.visible = true
-			var k = clampf(pt/0.7,0,1)
-			var from = Vector3(1.4,2.9,1.6)
-			var to = CAKE_TOP+Vector3(0,0.3,0)
+			var k = clampf(pt/0.65,0,1)
+			var from = Vector3(1.4,2.6,1.6)
+			var to = clasp.position+Vector3(0,0,0.06)
 			coin.position = from.lerp(to,ShopCeremony.out_cubic(k))+Vector3(0,sin(k*PI)*0.35,0)
 			coin.rotation = Vector3(0.1,k*TAU*2.0,0)
-			coin.scale = Vector3.ONE*(1.0-0.8*maxf(0,k-0.7)/0.3)
-			cam_goal_pos = Vector3(0,2.0,7.6)
-			cam_goal_look = Vector3(0,1.5,0)
-			if pt > 0.7:
+			coin.scale = Vector3.ONE*(1.0-0.3*maxf(0,k-0.7)/0.3)
+			cam_goal_pos = Vector3(0,1.6,6.8)
+			cam_goal_look = Vector3(0,0.95,0.3)
+			if pt > 0.65:
 				coin.visible = false
-				flame.visible = true
-				flash = 0.6
-				flash_col = Color(1,0.85,0.5)
+				clasp.get_node("Gem").visible = true
+				flash = 0.5
+				flash_col = Color(1,0.85,0.95)
 				if feedback: feedback.sound("coin",-5.0,-4.0)
 				phase = "crank"
 				pt = 0.0
 		"crank":
-			# The cake turns a third at a time, like a music box.
+			# The clasp turns with three heavy clicks; the chest jolts each time.
 			var tick = int(pt/0.3)
 			var sub = fposmod(pt,0.3)/0.3
 			var turn = tick+ShopCeremony.out_back(clampf(sub/0.6,0,1),2.0)
-			turntable.rotation.y = -turn*TAU/3.0
+			clasp.rotation.z = -turn*PI/6.0
+			var thump = maxf(0,1.0-sub*4.0)
+			machine.scale = Vector3(1.0+0.02*thump,1.0-0.03*thump,1.0+0.02*thump)
 			if tick > ticks_done and tick <= 3:
 				ticks_done = tick
 				if feedback:
 					feedback.sound("crank_tick",ticks_done*2.0)
 					feedback.buzz(0.5,18)
-				shake = maxf(shake,0.04)
+				shake = maxf(shake,0.05)
 			if pt > 0.95:
 				phase = "drop"
 				pt = 0.0
+				machine.scale = Vector3.ONE
 				if feedback: feedback.play("capsule_drop")
 		"drop":
-			cam_goal_pos = Vector3(0,2.3,7.2)
-			cam_goal_look = Vector3(0,1.55,0.2)
-			if pt > 0.5:
+			cam_goal_pos = Vector3(0,1.7,6.4)
+			cam_goal_look = Vector3(0,0.95,0.3)
+			if pt > 0.45:
 				phase = "tap"
 				pt = 0.0
 		"tap","ready","kakutei":
 			idle_tap += delta
-			# Anticipation: the cake hums, the flame leaps with every charge.
-			var wob = shake*0.15+0.004*tier
-			machine.position = Vector3(randf_range(-wob,wob),0,randf_range(-wob,wob))
-			turntable.rotation.y += delta*(0.2+0.3*tier)
-			cam_goal_pos = Vector3(0,2.3,7.2)
-			cam_goal_look = Vector3(0,1.55,0.2)
+			# The chest rattles and the lid peeks up a little with every charge.
+			var wob = shake*0.18+0.004*tier
+			machine.position = Vector3(randf_range(-wob,wob),randf_range(0,wob),0)
+			lid.rotation.x = lerpf(lid.rotation.x,-(0.05+0.04*tier+0.12*charge),delta*12.0)
+			cam_goal_pos = Vector3(0,1.7,6.4)
+			cam_goal_look = Vector3(0,0.95,0.3)
 			if phase == "tap" and idle_tap > 2.2: tap()
 			if phase == "ready" and pt > 2.4: open_capsule()
 			if phase == "kakutei":
@@ -712,20 +690,18 @@ func _process(delta: float) -> void:
 					flash_col = rainbow(randi()%8)
 					shake = 0.25
 					pillar = 1.0
-					bolts.append({"a":randf()*TAU,"life":0.3,"len":randf_range(500,900)})
 					if feedback: feedback.buzz(0.9,40)
 				if pt > 2.6: phase = "ready"; pt = 2.0
 		"open":
-			# The top tier lifts and turns away; the prize rises from the light.
+			# The lid swings open and the prize rises out of the light.
 			machine.position = machine.position.lerp(Vector3.ZERO,delta*8.0)
-			var k = clampf(pt/0.6,0,1)
-			lid.position = LID_REST+Vector3(-0.9*k,2.2*ShopCeremony.out_cubic(k),-0.6*k)
-			lid.rotation = Vector3(-0.6*k,k*2.5,0.4*k)
+			var k = clampf(pt/0.5,0,1)
+			lid.rotation.x = -ShopCeremony.out_back(k,1.4)*1.9
 			var e = clampf((pt-0.2)/0.7,0,1)
 			prize_beam.scale = Vector3(ShopCeremony.out_back(e),1,ShopCeremony.out_back(e))
 			if is_instance_valid(prize):
 				prize.scale = Vector3.ONE*maxf(0.01,ShopCeremony.out_elastic(e))*1.25
-				prize.position = Vector3(0,1.6,0).lerp(LAND+Vector3(0,0.27,0.1),ShopCeremony.out_cubic(e))
+				prize.position = CHEST_MOUTH.lerp(LAND+Vector3(0,0.27,0.1),ShopCeremony.out_cubic(e))
 				prize.rotation.y += delta*(10.0*(1.0-e)+0.7)
 			cam_goal_pos = Vector3(0,1.6,6.6)
 			cam_goal_look = Vector3(0,1.15,1.0)

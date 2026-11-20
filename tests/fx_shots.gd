@@ -385,3 +385,20 @@ func shot_results() -> void:
 	game.show_settings()
 	await wait(40)
 	await capture("settings_text")
+
+func shot_piping() -> void:
+	var m = game.minigame
+	var ids = ["cupcake","waffle_choco","waffle_honey","toast_berry","soda_blue","foam_tea","vienna","latte"]
+	for id in ids:
+		var i = game.state.recipe_index(id)
+		var r = game.state.recipe(i)
+		m.dish = r
+		var step = "pour" if id == "latte" else "piping"
+		m.start([step],{"whisk":0,"oven":0,"piping":0},Color(r.color))
+		m.visible = true
+		m.intro = 0.0
+		m.holding = true
+		m.fill = 0.95 if step == "piping" else 0.75
+		await wait(6)
+		await capture("pipe_"+id)
+	m.visible = false
