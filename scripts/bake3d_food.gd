@@ -10,7 +10,7 @@ extends "res://scripts/bake3d.gd"
 const PERFECT = 0.62
 
 const FOOD_SCENES = {
-	"pudding": ["bake"], "strawberry": ["bake","pipe"], "cheesecake": ["bake","ladle"], "prism": ["bake","glaze"], "macaron": ["pipe"],
+	"creampuff": ["bake","fill"], "pudding": ["bake"], "strawberry": ["bake","pipe"], "cheesecake": ["bake","ladle"], "prism": ["bake","glaze"], "macaron": ["pipe"],
 	"roll": ["bake","spread"], "castella": ["bake"], "matcha": ["bake","pipe"], "tart": ["bake","ladle"], "cupcake": ["bake","pipe"],
 	"cookie": ["bake"], "souffle": ["bake"], "souffle_matcha": ["bake"], "lava": ["bake"], "redbean_bun": ["knead","bake"],
 	"waffle_honey": ["waffle","drizzle"], "waffle_choco": ["waffle","drizzle"], "waffle_berry": ["waffle","pipe"],
@@ -59,6 +59,7 @@ func build(s: BakeStage, d: Dictionary, v: String) -> bool:
 		"layer": build_layer_mille(id)
 		"ladle": build_ladle(id)
 		"glaze": build_glaze()
+		"fill": build_fill_puff()
 		_: return false
 	return true
 
@@ -172,6 +173,7 @@ func build_bake(id: String) -> void:
 		"cookie": item = cookies()
 		"souffle","souffle_matcha","lava": item = ramekins(id)
 		"redbean_bun": item = buns()
+		"creampuff": item = choux_item()
 	var steam = steam_cards(3,Vector3(0,1.25,0.2),0.7)
 	updater = func(s: Dictionary) -> void:
 		var d: float = s.get("d",0.0)
@@ -398,16 +400,24 @@ func bun(parent: Node3D, at: Vector3, mat: Material) -> Node3D:
 	st.create_from_arrays(arr)
 	st.generate_normals()
 	K.put(b,st.commit(),mat,Vector3(0,0.06,0))
-	var sesame = K.food(Color("1e1a1a"),{"gloss":1.2,"shine":50.0,"line":false})
+	# Black sesame, a little scatter of seeds pressed into the navel: each
+	# seed small, flat and tear-shaped, lying on the dough at its own angle.
+	var sesame = K.food(Color("2a2423"),{"gloss":1.3,"shine":60.0,"line":false,"rim":0.2})
 	var seed_mesh = SphereMesh.new()
-	seed_mesh.radius = 0.02
-	seed_mesh.height = 0.04
+	seed_mesh.radius = 0.013
+	seed_mesh.height = 0.026
 	seed_mesh.radial_segments = 8
 	seed_mesh.rings = 4
-	for i in range(16):
-		var a = i*2.399
-		var r = sqrt(fposmod(i*0.618,1.0))*0.11
-		K.put(b,seed_mesh,sesame,Vector3(cos(a)*r,0.06+0.32-0.07*exp(-r*r/0.012)+0.005,sin(a)*r),Vector3(0,a,0),Vector3(1.6,0.5,0.9))
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in range(26):
+		var a = i*2.399+rng.randf_range(-0.3,0.3)
+		var r = sqrt((i+0.5)/26.0)*0.085+rng.randf_range(-0.006,0.006)
+		var dome = 0.52*0.62*sqrt(maxf(0.0,1.0-pow(r/0.52,2.0)))
+		var y = 0.06+dome-0.09*exp(-r*r/0.012)+0.004
+		# Tilt with the slope of the navel's dip.
+		var slope = 0.09*2.0*r/0.012*exp(-r*r/0.012)-0.62*r/0.52
+		K.put(b,seed_mesh,sesame,Vector3(cos(a)*r,y,sin(a)*r),Vector3(0,rng.randf()*TAU,0).rotated(Vector3.UP,0)+Vector3(atan(slope)*0.6*sin(a),0,-atan(slope)*0.6*cos(a)),Vector3(1.5,0.45,0.85))
 	return b
 
 # ================================================================ irons & pans
@@ -1382,7 +1392,7 @@ func food_model_impl(id: String) -> void:
 			var crust = K.food(Color("e6a75a"),{"grain":0.6,"grain_color":Color("b8722c"),"grain_scale":18.0,"gloss":0.3,"wrap":0.35,"dust_color":Color(1,1,1)})
 			var lid_m = crust.duplicate()
 			lid_m.set_shader_parameter("dust",0.8)
-			var base = K.blob(0.62,0.08,2.2,7,0.55,32)
+			var base = K.blob(0.62,0.08,2.2,7,0.55,32,true)
 			var arr = base.surface_get_arrays(0)
 			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 			for i in range(v.size()):
@@ -1408,3 +1418,76 @@ func food_model_impl(id: String) -> void:
 			pl6.add_child(slice)
 			var cake3 = mille_cake(slice,flavor,22,0.0,0.8,1.0)
 			mille_top(slice,flavor,cake3.get_meta("height"),0.0,0.8,1.0)
+
+# ================================================================ cream puff
+## One big choux under its craquelin: it puffs up in the oven, the crackled
+## crust colouring to deep gold.
+func choux_item() -> Dictionary:
+	tray(Vector3.ZERO,Vector2(2.4,1.6))
+	var paper = K.food(Color("fffaf0"),{"line":false})
+	K.put(root,K.rounded_box(Vector3(2.3,0.01,1.5),0.005,1),paper,Vector3(0,0.06,0))
+	var crust = bake_mat(Color("f3d7a0"),Color("e0a050"),{"brown_top":0.6,"grain":0.55,"grain_color":Color("b8722c"),"grain_scale":18.0})
+	var puff = K.put(root,K.blob(0.62,0.08,2.2,7,0.62,32,true),crust,Vector3(0,0.06,0))
+	return {"update":func(d: float, z: float) -> void:
+		var c = cooked(d,z)
+		puff.scale = Vector3(lerpf(0.62,1.0,c),lerpf(0.35,1.0,c),lerpf(0.62,1.0,c))
+		puff.position.y = 0.06+0.38*lerpf(0.35,1.0,c)*0.62
+		set_brown([crust],d,z)
+	}
+
+## Cut open, filled: custard piped in, a crown of cream, the lid set on top
+## and dusted with sugar: the finished shu cream.
+func build_fill_puff() -> void:
+	var pl = plate(Vector3.ZERO,1.1)
+	var crust = K.food(Color("e6a75a"),{"grain":0.6,"grain_color":Color("b8722c"),"grain_scale":18.0,"gloss":0.3,"wrap":0.35,"dust_color":Color(1,1,1)})
+	var lid_m = crust.duplicate()
+	var base = K.blob(0.62,0.08,2.2,7,0.55,32,true)
+	var arr = base.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for i in range(v.size()):
+		if v[i].y > 0.12: v[i].y = 0.12+(v[i].y-0.12)*0.15
+		if v[i].y < -0.1: v[i].y = -0.1+(v[i].y+0.1)*0.4
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = null
+	var st = SurfaceTool.new()
+	st.create_from_arrays(arr)
+	st.generate_normals()
+	K.put(pl,st.commit(),crust,Vector3(0,0.14,0))
+	var custard_m = K.food(Color("f9da6a"),{"wrap":0.6,"gloss":0.8,"shine":30.0})
+	var whip = K.food(Color("fffaf2"),{"wrap":0.6,"gloss":0.5})
+	var custard = K.put(pl,K.blob(0.54,0.08,2.0,3,0.32,28),custard_m,Vector3(0,0.3,0))
+	var swirl = piped_swirl(Vector3.ZERO,0.38,2.6,0.22,0.09)
+	var cream = K.put(pl,swirl,whip,Vector3(0,0.34,0))
+	# The cut-off cap: a dome, waiting on the table behind the plate.
+	var cap = K.blob(0.58,0.1,2.2,9,0.5,30,true)
+	var ca = cap.surface_get_arrays(0)
+	var cv: PackedVector3Array = ca[Mesh.ARRAY_VERTEX]
+	for i in range(cv.size()):
+		if cv[i].y < -0.04: cv[i].y = -0.04+(cv[i].y+0.04)*0.25
+	ca[Mesh.ARRAY_VERTEX] = cv
+	ca[Mesh.ARRAY_NORMAL] = null
+	var cst = SurfaceTool.new()
+	cst.create_from_arrays(ca)
+	cst.generate_normals()
+	var lid_from = Vector3(1.32,0.02,-1.12)
+	var lid = K.put(pl,cst.commit(),lid_m,lid_from,Vector3(0,0.5,0),Vector3(1,0.85,1))
+	var bag = piping_bag()
+	frame(Vector3(0,3.0,3.6),Vector3(0,0.4,0),30)
+	updater = func(s: Dictionary) -> void:
+		var k: float = s.get("k",0.0)
+		var cu = clampf(k/0.5,0.0,1.0)
+		custard.scale = Vector3(maxf(0.05,cu),maxf(0.05,cu),maxf(0.05,cu))
+		custard.visible = k > 0.01
+		var cr = clampf((k-0.5)/0.4,0.0,1.0)
+		whip.set_shader_parameter("reveal",cr)
+		(whip.next_pass as ShaderMaterial).set_shader_parameter("reveal",cr)
+		cream.visible = cr > 0.01
+		var lk = smoothstep(0.9,1.0,k)
+		# Lifted in an arc from the table onto the cream.
+		lid.position = lid_from.lerp(Vector3(0.04,0.62,-0.04),lk)+Vector3(0,sin(lk*PI)*0.5,0)
+		lid.rotation = Vector3(0,0.5,0).lerp(Vector3(0.18,0.2,0.1),lk)
+		lid_m.set_shader_parameter("dust",0.8*lk)
+		var tip = pl.global_transform*(Vector3(0,0.45,0) if k < 0.5 else swirl_point(Vector3(0,0.34,0),0.38,2.6,0.22,cr))
+		bag.position = tip+Vector3(0,0.1,0)
+		bag.rotation = Vector3(0,0,0.25)
+		bag.visible = k < 0.9

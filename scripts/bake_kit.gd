@@ -199,16 +199,20 @@ static func disc(radius: float, seg: int = 64, rx: float = -1.0) -> ArrayMesh:
 	return commit(verts,norms,uvs,idx)
 
 ## A lumpy ball: a sphere pushed in and out by noise (dough, ice cream).
-static func blob(radius: float, lump: float, freq: float, seed_n: int = 1, squash: float = 1.0, rings: int = 24) -> ArrayMesh:
+static func blob(radius: float, lump: float, freq: float, seed_n: int = 1, squash: float = 1.0, rings: int = 24, no_poles: bool = false) -> ArrayMesh:
 	var noise = FastNoiseLite.new()
 	noise.seed = seed_n
 	noise.frequency = freq
-	var sph = SphereMesh.new()
-	sph.radius = radius
-	sph.height = radius*2.0
-	sph.radial_segments = rings*2
-	sph.rings = rings
-	var arr = sph.get_mesh_arrays()
+	var arr: Array
+	if no_poles:
+		arr = cube_sphere(radius,maxi(4,rings/2))
+	else:
+		var sph = SphereMesh.new()
+		sph.radius = radius
+		sph.height = radius*2.0
+		sph.radial_segments = rings*2
+		sph.rings = rings
+		arr = sph.get_mesh_arrays()
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	for i in range(v.size()):
 		var p = v[i]
@@ -223,6 +227,53 @@ static func blob(radius: float, lump: float, freq: float, seed_n: int = 1, squas
 	st.create_from_arrays(arr)
 	st.generate_normals()
 	return st.commit()
+
+## A sphere made from a subdivided cube: even quads everywhere, no pole
+## fans to pinch the shading on top of a puff or bun. Vertices are shared
+## across the cube's edges so normals stay smooth there.
+static func cube_sphere(radius: float, n: int) -> Array:
+	var verts = PackedVector3Array()
+	var uvs = PackedVector2Array()
+	var idx = PackedInt32Array()
+	var lookup = {}
+	var axes = [[Vector3.RIGHT,Vector3.UP,Vector3.BACK],[Vector3.LEFT,Vector3.UP,Vector3.FORWARD],
+		[Vector3.UP,Vector3.BACK,Vector3.RIGHT],[Vector3.DOWN,Vector3.FORWARD,Vector3.RIGHT],
+		[Vector3.BACK,Vector3.UP,Vector3.LEFT],[Vector3.FORWARD,Vector3.UP,Vector3.RIGHT]]
+	for f in axes:
+		var nrm: Vector3 = f[0]
+		var u: Vector3 = f[1]
+		var w: Vector3 = f[2]
+		var ids = []
+		for j in range(n+1):
+			for i in range(n+1):
+				# Integer key: the same grid point on two faces maps to one vertex.
+				var a = float(i)/n*2.0-1.0
+				var b = float(j)/n*2.0-1.0
+				var c = nrm+w*a+u*b
+				var key = Vector3i(roundi(c.x*n),roundi(c.y*n),roundi(c.z*n))
+				if not lookup.has(key):
+					# Spherified cube mapping: evenly sized cells.
+					var x2 = c.x*c.x
+					var y2 = c.y*c.y
+					var z2 = c.z*c.z
+					var s = Vector3(c.x*sqrt(1.0-y2*0.5-z2*0.5+y2*z2/3.0),c.y*sqrt(1.0-z2*0.5-x2*0.5+z2*x2/3.0),c.z*sqrt(1.0-x2*0.5-y2*0.5+x2*y2/3.0))
+					lookup[key] = verts.size()
+					verts.append(s*radius)
+					uvs.append(Vector2(atan2(s.x,s.z)/TAU+0.5,acos(clampf(s.y,-1.0,1.0))/PI))
+				ids.append(lookup[key])
+		for j in range(n):
+			for i in range(n):
+				var a0 = ids[j*(n+1)+i]
+				var a1 = ids[j*(n+1)+i+1]
+				var b0 = ids[(j+1)*(n+1)+i]
+				var b1 = ids[(j+1)*(n+1)+i+1]
+				idx.append_array([a0,a1,b0,a1,b1,b0])
+	var arr = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	return arr
 
 # ======================================================================
 # Materials
