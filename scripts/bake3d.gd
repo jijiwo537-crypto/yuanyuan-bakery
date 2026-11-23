@@ -658,6 +658,38 @@ static func swirl_point(base: Vector3, radius: float, turns: float, height: floa
 	var r = radius*(1.0-u*0.92)
 	return base+Vector3(cos(a)*r,u*height+0.03,sin(a)*r)
 
+## The swirl parameter where a given fraction of its length has been piped
+## (the reveal runs by length, the spiral tightens as it rises).
+static func swirl_u_at(radius: float, turns: float, height: float, f: float) -> float:
+	var n = 160
+	var total = 0.0
+	var lens = [0.0]
+	var prev = swirl_point(Vector3.ZERO,radius,turns,height,0.0)
+	for i in range(1,n+1):
+		var p = swirl_point(Vector3.ZERO,radius,turns,height,float(i)/n)
+		total += p.distance_to(prev)
+		lens.append(total)
+		prev = p
+	var want = clampf(f,0.0,1.0)*total
+	for i in range(1,n+1):
+		if lens[i] >= want:
+			var seg = maxf(0.00001,lens[i]-lens[i-1])
+			return (i-1+(want-lens[i-1])/seg)/n
+	return 1.0
+
+## The rounded bead of cream at the nozzle, closing the open end of a swirl
+## while it is being piped.
+func cream_bead(parent: Node3D, cream: ShaderMaterial, tube: float) -> MeshInstance3D:
+	var m = cream.duplicate(true) as ShaderMaterial
+	m.set_shader_parameter("reveal",9.0)
+	if m.next_pass: (m.next_pass as ShaderMaterial).set_shader_parameter("reveal",9.0)
+	var b = K.put(parent,K.blob(tube,0.12,4.0,3,0.9,10),m)
+	b.visible = false
+	return b
+
+static func swirl_tube(tube: float, u: float) -> float:
+	return tube*lerpf(1.15,0.55,u)*(1.0 if u < 0.97 else lerpf(1.0,0.2,(u-0.97)/0.03))
+
 ## A cloth piping bag with a metal star nozzle, tip at the origin.
 func piping_bag() -> Node3D:
 	var bag = Node3D.new()

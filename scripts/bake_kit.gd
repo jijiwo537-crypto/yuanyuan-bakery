@@ -195,7 +195,8 @@ static func disc(radius: float, seg: int = 64, rx: float = -1.0) -> ArrayMesh:
 		verts.append(Vector3(cos(a)*rxx,0,sin(a)*ry))
 		norms.append(Vector3.UP)
 		uvs.append(Vector2(0.5+cos(a)*0.5,0.5+sin(a)*0.5))
-	for i in range(seg): idx.append_array([0,i+2,i+1])
+	# Clockwise seen from above: the face looks up (+Y).
+	for i in range(seg): idx.append_array([0,i+1,i+2])
 	return commit(verts,norms,uvs,idx)
 
 ## A lumpy ball: a sphere pushed in and out by noise (dough, ice cream).

@@ -844,6 +844,10 @@ func build_pipe_food(id: String) -> void:
 	var parts = []          # [node, start, end] in progress, appearing in turn
 	var tip_of = []          # tip position for each part
 	var dust_mat: ShaderMaterial = null
+	var dust_mats = []       # other surfaces sugar settles on
+	var swirl = []           # [base, radius, turns, height] of a single big swirl
+	var reveal_mats = []
+	var late = []            # set on after the cream (strawberries)
 	match id:
 		"strawberry":
 			var pl = plate(Vector3.ZERO,1.25)
@@ -900,30 +904,61 @@ func build_pipe_food(id: String) -> void:
 				base_y = 0.27
 				spots = [Vector3(0,0,0),Vector3(-0.5,0,0.05),Vector3(0.48,0,-0.05),Vector3(-0.15,0,0.48),Vector3(0.2,0,-0.48)]
 			else:
-				var pl3 = plate(Vector3.ZERO,1.2)
-				var mat3 = bake_mat(Color("fbe8c0"),Color("b8692c"),{"brown_top":1.0,"grain":0.06,"gloss":0.6})
+				# Three soufflé pancakes, tall and soft: domed tops, bellied
+				# sides, each settling a little onto the one below.
+				var pl3 = plate(Vector3.ZERO,1.25)
+				# Browned on both griddled faces, pale round the side.
+				var mat3 = bake_mat(Color("fdeec8"),Color("c07a36"),{"brown_band":1.0,"brown_top":0.0,"grain":0.12,"grain_color":Color("e8c88a"),"gloss":0.45,"dust_color":Color(1,1,1)})
 				mat3.set_shader_parameter("brown",1.0)
+				dust_mats.append(mat3)
+				var y3 = 0.08
 				for i in range(3):
-					K.put(pl3,K.lathe(profile([[0,0],[0.42,0],[0.45,0.05],[0.45,0.26],[0.4,0.3],[0,0.31]]),64),mat3,Vector3(sin(i*2.1)*0.06,0.08+i*0.3,cos(i*2.1)*0.04))
-				base_y = 1.0
+					var sq = [0.9,0.95,1.0][i]
+					K.put(pl3,soft_pancake(i+3),mat3,Vector3(sin(i*2.1)*0.05,y3,cos(i*2.1)*0.04),Vector3(0,i*1.3,(i-1)*0.025),Vector3(1.0+(1.0-sq)*0.4,sq,1.0+(1.0-sq)*0.4))
+					y3 += 0.335*sq-0.02
+				base_y = y3+0.06
 				spots = [Vector3.ZERO]
 				dust_mat = K.food(Color("fffaf2"),{"wrap":0.6,"gloss":0.5,"shine":22.0,"dust_color":Color(1,1,1)})
 				cream = dust_mat
+				# Strawberries set on after the cream: one crowning the swirl,
+				# more round the stack on the plate.
+				var red3 = K.food(Color("e02a44"),{"gloss":1.1,"shine":45.0,"translucency":0.25})
+				var top_b = strawberry(root,red3)
+				top_b.position = Vector3(0.02,base_y+0.5,0.0)
+				top_b.rotation = Vector3(0.2,0.6,0.15)
+				top_b.scale = Vector3.ONE*1.35
+				late.append(top_b)
+				for j in range(4):
+					var a = 0.5+j*0.62
+					var b3 = strawberry(pl3,red3)
+					b3.position = Vector3(cos(a)*0.78,0.13,sin(a)*0.78)
+					b3.rotation = Vector3(PI*0.5,-a+0.4*j,0.0)
+					b3.scale = Vector3.ONE*1.3
+					late.append(b3)
 			var red2 = K.food(Color("e02a44"),{"gloss":1.1,"shine":45.0,"translucency":0.25})
 			for i in range(spots.size()):
 				var ro2 = Node3D.new()
 				root.add_child(ro2)
 				ro2.position = spots[i]+Vector3(0,base_y,0)
 				var big = id in ["cupcake","fluffy"]
-				K.put(ro2,piped_swirl(Vector3.ZERO,0.36 if big else 0.17,3.0 if big else 2.0,0.42 if big else 0.2,0.1 if big else 0.07),cream)
-				if id in ["waffle_berry","fluffy"]:
+				if big:
+					# One big swirl, piped round and up as you hold.
+					swirl = [ro2.position,0.36,3.0,0.42,cream_bead(root,cream,0.1)]
+					K.put(ro2,piped_swirl(Vector3.ZERO,0.36,3.0,0.42,0.1),cream)
+					reveal_mats.append(cream)
+					continue
+				K.put(ro2,piped_swirl(Vector3.ZERO,0.17,2.0,0.2,0.07),cream)
+				if id == "waffle_berry":
 					var b2 = strawberry(ro2,red2)
 					b2.position = Vector3(0.12,0.12,0.1)
 					b2.rotation = Vector3(0.5,i,0.9)
 					b2.scale = Vector3.ONE*1.3
 				parts.append(ro2)
-				tip_of.append(ro2.position+Vector3(0,0.5 if big else 0.25,0))
-			frame(Vector3(0,3.2 if id != "fluffy" else 3.6,3.9),Vector3(0,base_y*0.7,0),30)
+				tip_of.append(ro2.position+Vector3(0,0.25,0))
+			match id:
+				"cupcake": frame(Vector3(0,2.1,2.6),Vector3(0,0.6,0),30)
+				"fluffy": frame(Vector3(0,3.0,3.6),Vector3(0,0.75,0),30)
+				_: frame(Vector3(0,3.2,3.9),Vector3(0,base_y*0.7,0),30)
 		"macaron":
 			var stand = plate(Vector3.ZERO,1.0)
 			var cols = [Color("f7b6c8"),Color("bfe6d3"),Color("fde3a8"),Color("c9b6f0"),Color("f9c8a6")]
@@ -942,19 +977,62 @@ func build_pipe_food(id: String) -> void:
 			frame(Vector3(0,2.9,4.0),Vector3(0,0.65,0),30)
 	updater = func(s: Dictionary) -> void:
 		var k: float = s.get("k",0.0)
-		var count = parts.size()
-		var shown = k*count
-		for i in range(count):
-			var g = clampf(shown-i,0.0,1.0)
-			parts[i].visible = g > 0.02
-			parts[i].scale = Vector3.ONE*lerpf(0.4,1.0,g)
-		var next = mini(int(shown),count-1)
-		bag.position = tip_of[next]+Vector3(0,0.12,0)
-		bag.rotation = Vector3(0,0,0.25)
 		var sq = 1.0+(0.05*sin(t*20.0) if s.get("holding",false) else 0.0)
+		bag.rotation = Vector3(0,0,0.25)
 		bag.scale = Vector3(sq,2.0-sq,sq)
-		bag.visible = k < 0.995
-		if dust_mat: dust_mat.set_shader_parameter("dust",0.5*smoothstep(0.9,1.0,k))
+		if not swirl.is_empty():
+			# Cream first (to 0.8), then the berries go on, then sugar.
+			var pipe_end = 0.8 if not late.is_empty() else 0.97
+			var cr = clampf(k/pipe_end,0.0,1.0)
+			for m in reveal_mats:
+				m.set_shader_parameter("reveal",cr)
+				(m.next_pass as ShaderMaterial).set_shader_parameter("reveal",cr)
+			var su = swirl_u_at(swirl[1],swirl[2],swirl[3],cr)
+			var at = swirl_point(swirl[0],swirl[1],swirl[2],swirl[3],su)
+			bag.position = at+Vector3(0,0.03,0)
+			swirl[4].position = at
+			swirl[4].scale = Vector3.ONE*swirl_tube(1.0,su)
+			swirl[4].visible = cr > 0.01 and cr < 0.97
+			bag.visible = cr < 0.999
+			for j in range(late.size()):
+				var g = smoothstep(0.8+j*0.03,0.86+j*0.03,k)
+				late[j].visible = g > 0.01
+				late[j].scale = Vector3.ONE*1.3*lerpf(0.6,1.0,g)
+		else:
+			var count = parts.size()
+			var shown = k*count
+			for i in range(count):
+				var g = clampf(shown-i,0.0,1.0)
+				parts[i].visible = g > 0.02
+				parts[i].scale = Vector3.ONE*lerpf(0.4,1.0,g)
+			var next = mini(int(shown),count-1)
+			bag.position = tip_of[next]+Vector3(0,0.12,0)
+			bag.visible = k < 0.995
+		var dust = 0.5*smoothstep(0.92,1.0,k)
+		if dust_mat: dust_mat.set_shader_parameter("dust",dust)
+		for m in dust_mats: m.set_shader_parameter("dust",dust*0.8)
+
+## A soufflé pancake: tall and airy, the top domed, the sides bellied and
+## a touch uneven, the way a ring-less pancake rises on the griddle.
+func soft_pancake(seed_n: int) -> ArrayMesh:
+	var m = K.lathe(profile([[0,0],[0.36,0],[0.42,0.012],[0.448,0.045],[0.458,0.1],[0.46,0.17],[0.456,0.245],[0.44,0.29],[0.4,0.318],[0.3,0.336],[0.15,0.344],[0,0.347]]),64)
+	var arr = m.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var noise = FastNoiseLite.new()
+	noise.seed = seed_n
+	noise.frequency = 2.2
+	for i in range(v.size()):
+		var p = v[i]
+		var r = Vector2(p.x,p.z).length()
+		if r > 0.001:
+			var f = 1.0+0.035*noise.get_noise_3d(p.x*2.0,p.y*3.0,p.z*2.0)
+			p.x *= f
+			p.z *= f
+		v[i] = p
+	arr[Mesh.ARRAY_VERTEX] = v
+	var out = ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+	return out
 
 ## A macaron: two domed shells with ruffled feet and a band of filling.
 func macaron3d(parent: Node3D, c: Color) -> Node3D:
@@ -1119,44 +1197,121 @@ func build_dust() -> void:
 ## Swiss roll: cream spread over the sponge with a palette knife, then the
 ## sheet rolled up into a log, its spiral showing at the end.
 func build_spread_roll() -> void:
-	var board = K.food(Color("fffaf0"),{"wrap":0.5,"line":false})
-	K.put(root,K.rounded_box(Vector3(3.4,0.02,2.2),0.01,1),board,Vector3(0,0.01,0))
+	# The baked sheet turned out onto parchment, golden skin up.
+	var paper = K.food(Color("f6f0e4"),{"wrap":0.5,"gloss":0.15,"line":false})
+	K.put(root,K.rounded_box(Vector3(3.3,0.01,2.15),0.004,1),paper,Vector3(0,0.006,0))
 	contact_shadow(root,Vector3.ZERO,1.8)
-	var sponge = bake_mat(Color("fbe6a8"),Color("cf8a3e"),{"brown_top":1.0,"grain":0.2})
+	var sponge = bake_mat(Color("fbe9b4"),Color("d9aa66"),{"brown_top":1.0,"grain":0.55,"grain_color":Color("c08446"),"grain_scale":26.0,"gloss":0.2})
 	sponge.set_shader_parameter("brown",1.0)
-	var sheet = K.put(root,K.rounded_box(Vector3(2.8,0.14,1.7),0.05,4),sponge,Vector3(0,0.09,0))
-	var cream_m = K.food(Color("fffaf2"),{"wrap":0.6,"gloss":0.45,"shine":20.0})
-	var cream = K.put(root,K.rounded_box(Vector3(2.7,0.1,1.6),0.05,4),cream_m,Vector3(0,0.2,0))
+	var sheet = K.put(root,K.rounded_box(Vector3(2.8,0.13,1.7),0.05,4),sponge,Vector3(0,0.075,0))
+	# Fresh cream laid on with an offset spatula: thick at the near edge where
+	# the roll starts, thinner toward the far edge, a margin left bare, the
+	# spatula's sweeps leaving soft ridges. Revealed from left to right.
+	# A shade under white so the lit ridges don't clip flat.
+	var cream_m = K.food(Color("f3ece2"),{"wrap":0.25,"gloss":0.8,"shine":26.0,"rim":0.15,"shade":Color(0.8,0.79,0.86)})
+	var w = 2.6
+	var dz = 1.52
+	var cream = K.put(root,cream_bed(w,dz,0.2,0.07),cream_m,Vector3(0,0.14,0))
+	# The roll of cream pushed ahead of the spatula, used up as it spreads.
+	var mound_path = PackedVector3Array()
+	var mound_r = PackedFloat32Array()
+	for i in range(25):
+		var u = float(i)/24.0
+		mound_path.append(Vector3(sin(u*9.0)*0.025,0.0,lerpf(-dz*0.5+0.05,dz*0.5-0.05,u)))
+		mound_r.append(0.2*sqrt(sin(u*PI))*(1.0+0.1*sin(u*17.0)))
+	var mound = K.put(root,K.sweep(mound_path,K.circle_section(16,0.62),mound_r,0.0,true),cream_m,Vector3(-w*0.5,0.16,0))
+	# Offset spatula: long round-tipped steel blade, a bent neck, wood handle.
+	var spat = Node3D.new()
+	root.add_child(spat)
+	var steel = K.steel()
+	K.put(spat,K.rounded_box(Vector3(0.13,0.01,1.0),0.004,1),steel)
+	K.put(spat,K.rounded_box(Vector3(0.05,0.012,0.18),0.004,1),steel,Vector3(0,0.05,0.56),Vector3(0.55,0,0))
+	var wood = K.food(Color("c98f57"),{"gloss":0.35,"grain":0.3,"grain_color":Color("a86e3a"),"grain_scale":10.0})
+	K.put(spat,K.lathe(profile([[0,0],[0.045,0],[0.055,0.05],[0.058,0.5],[0.05,0.56],[0,0.57]]),20),wood,Vector3(0,0.1,0.62),Vector3(PI*0.5-0.28,0,0))
+	# The finished roll: thin golden sponge round a thick cream core.
 	var log = Node3D.new()
 	root.add_child(log)
-	var crumb = K.food(Color("f8e2a6"),{"wrap":0.4,"grain":0.2,"grain_color":Color("e8c880")})
-	K.put(log,K.sweep(PackedVector3Array([Vector3(-1.2,0.42,0),Vector3(1.2,0.42,0)]),K.circle_section(48),PackedFloat32Array([0.42,0.42]),0.0,false),sponge)
+	var skin = K.food(Color("dcaa66"),{"grain":0.3,"grain_color":Color("c99252"),"grain_scale":12.0,"gloss":0.35,"wrap":0.4})
+	K.put(log,K.sweep(PackedVector3Array([Vector3(-1.2,0.42,0),Vector3(1.2,0.42,0)]),K.circle_section(48),PackedFloat32Array([0.42,0.42]),0.0,false),skin)
+	# Cut ends: golden skin round the edge, pale crumb, a big core of cream.
+	var crumb = K.food(Color("fbecc0"),{"grain":0.45,"grain_color":Color("ead097"),"grain_scale":40.0,"wrap":0.5,"line":false})
+	var core = K.food(Color("fbf6ee"),{"wrap":0.6,"gloss":0.4,"line":false})
 	for e in [-1.2,1.2]:
-		var face = K.liquid_top(Color("f6dc9a"),Color("c98a3e"))
-		face.set_shader_parameter("swirl",1.0)
-		face.set_shader_parameter("swirl_speed",0.0)
-		face.set_shader_parameter("swirl_color",Color("fffaf2"))
-		face.set_shader_parameter("ripple",0.0)
-		face.set_shader_parameter("highlight",0.0)
-		K.put(log,K.disc(0.42,48),face,Vector3(e,0.42,0),Vector3(0,0,-PI*0.5 if e > 0 else PI*0.5))
+		var sgn = 1.0 if e > 0 else -1.0
+		var rot = Vector3(0,0,-PI*0.5*sgn)
+		K.put(log,K.disc(0.42,48),skin,Vector3(e,0.42,0),rot)
+		K.put(log,K.disc(0.395,48),crumb,Vector3(e+0.003*sgn,0.42,0),rot)
+		K.put(log,K.disc(0.25,40),core,Vector3(e+0.006*sgn,0.45,0.0),rot)
 	log.visible = false
-	var knife = Node3D.new()
-	root.add_child(knife)
-	var steel = K.steel()
-	K.put(knife,K.rounded_box(Vector3(0.12,0.012,0.9),0.005,1),steel,Vector3(0,0,0.0))
-	K.put(knife,K.rounded_box(Vector3(0.1,0.08,0.5),0.04,3),K.food(Color("c98f57"),{"gloss":0.3}),Vector3(0,0.12,0.7),Vector3(-0.4,0,0))
-	frame(Vector3(0,3.4,3.6),Vector3(0,0.2,0),31)
+	log.rotation.y = -0.95
+	log.position = Vector3(-0.35,0,-0.25)
+	# One slice cut off and laid flat, showing the cream core.
+	var slice = Node3D.new()
+	log.add_child(slice)
+	slice.position = Vector3(1.75,0.0,0.15)
+	K.put(slice,K.lathe(profile([[0,0],[0.42,0],[0.42,0.22],[0,0.22]]),48),skin)
+	K.put(slice,K.disc(0.395,48),crumb,Vector3(0,0.222,0))
+	K.put(slice,K.disc(0.25,40),core,Vector3(0.02,0.224,0.03))
+	frame(Vector3(0,2.3,3.5),Vector3(0,0.15,0.1),31)
 	updater = func(s: Dictionary) -> void:
 		var k: float = s.get("k",0.0)
 		var cover = clampf(k/0.94,0.0,1.0)
-		cream.scale = Vector3(maxf(0.01,cover),1,1)
-		cream.position.x = -1.35*(1.0-cover)
-		cream.visible = cover > 0.01 and k < 0.97
-		sheet.visible = k < 0.97
-		log.visible = k >= 0.97
-		knife.position = Vector3(-1.35+2.7*cover,0.27,sin(t*8.0)*0.35*(1.0 if s.get("holding",false) else 0.0))
-		knife.rotation = Vector3(0,0,-0.25)
-		knife.visible = k < 0.97
+		var front = -w*0.5+w*cover
+		cream_m.set_shader_parameter("reveal",cover)
+		(cream_m.next_pass as ShaderMaterial).set_shader_parameter("reveal",cover)
+		var done = k >= 0.97
+		cream.visible = cover > 0.005 and not done
+		sheet.visible = not done
+		log.visible = done
+		mound.visible = not done and cover < 0.985
+		var left = lerpf(1.1,0.3,cover)
+		mound.scale = Vector3(left,left,1.0)
+		mound.position = Vector3(front+0.06*left,0.14+lerpf(0.2,0.07,cover)*0.5,0)
+		var wig = sin(t*7.0)*0.18 if s.get("holding",false) else 0.0
+		spat.position = Vector3(front-0.06,0.14+lerpf(0.2,0.07,cover)+0.02,wig)
+		spat.rotation = Vector3(0,0,-0.32)
+		spat.visible = not done
+
+## The cream layer as a height field over the sheet: UV.x runs left to
+## right for the reveal, thickness tapers from near to far, soft edges.
+func cream_bed(w: float, d: float, thick0: float, thick1: float) -> ArrayMesh:
+	var nx = 96
+	var nz = 44
+	var noise = FastNoiseLite.new()
+	noise.seed = 5
+	noise.frequency = 1.6
+	var verts = PackedVector3Array()
+	var uvs = PackedVector2Array()
+	var idx = PackedInt32Array()
+	for j in range(nz+1):
+		for i in range(nx+1):
+			var u = float(i)/nx
+			var v = float(j)/nz
+			var x = -w*0.5+w*u
+			var z = -d*0.5+d*v
+			# Soft, uneven borders: spread cream never stops in a straight line.
+			var wob = 0.05*noise.get_noise_2d(x*2.2,z*2.2+7.0)
+			var edge = smoothstep(0.0,0.12,minf(v,1.0-v)*d+wob)*smoothstep(0.0,0.08,minf(u,1.0-u)*w+wob*0.6)
+			var ridge = 0.036*sin(x*10.0+sin(z*2.3)*1.6)+0.016*noise.get_noise_2d(x*3.0,z*3.0)
+			var h = (lerpf(thick0,thick1,u)+ridge)*edge
+			verts.append(Vector3(x,maxf(0.002,h),z))
+			uvs.append(Vector2(u,v))
+	for j in range(nz):
+		for i in range(nx):
+			var a0 = j*(nx+1)+i
+			var a1 = a0+1
+			var b0 = a0+nx+1
+			var b1 = b0+1
+			idx.append_array([a0,a1,b0,a1,b1,b0])
+	var arr = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	var st = SurfaceTool.new()
+	st.create_from_arrays(arr)
+	st.generate_normals()
+	return st.commit()
 
 # ==================================================================== layer
 func mille_layers(flavor: String) -> Array:
@@ -1458,6 +1613,7 @@ func build_fill_puff() -> void:
 	var custard = K.put(pl,K.blob(0.54,0.08,2.0,3,0.32,28),custard_m,Vector3(0,0.3,0))
 	var swirl = piped_swirl(Vector3.ZERO,0.38,2.6,0.22,0.09)
 	var cream = K.put(pl,swirl,whip,Vector3(0,0.34,0))
+	var bead = cream_bead(pl,whip,0.09)
 	# The cut-off cap: a dome, waiting on the table behind the plate.
 	var cap = K.blob(0.58,0.1,2.2,9,0.5,30,true)
 	var ca = cap.surface_get_arrays(0)
@@ -1487,7 +1643,11 @@ func build_fill_puff() -> void:
 		lid.position = lid_from.lerp(Vector3(0.04,0.62,-0.04),lk)+Vector3(0,sin(lk*PI)*0.5,0)
 		lid.rotation = Vector3(0,0.5,0).lerp(Vector3(0.18,0.2,0.1),lk)
 		lid_m.set_shader_parameter("dust",0.8*lk)
-		var tip = pl.global_transform*(Vector3(0,0.45,0) if k < 0.5 else swirl_point(Vector3(0,0.34,0),0.38,2.6,0.22,cr))
-		bag.position = tip+Vector3(0,0.1,0)
+		var su = swirl_u_at(0.38,2.6,0.22,cr)
+		var tip = pl.global_transform*(Vector3(0,0.45,0) if k < 0.5 else swirl_point(Vector3(0,0.34,0),0.38,2.6,0.22,su))
+		bag.position = tip+Vector3(0,0.03,0)
+		bead.position = swirl_point(Vector3(0,0.34,0),0.38,2.6,0.22,su)
+		bead.scale = Vector3.ONE*swirl_tube(1.0,su)
+		bead.visible = cr > 0.01 and cr < 0.97
 		bag.rotation = Vector3(0,0,0.25)
 		bag.visible = k < 0.9
