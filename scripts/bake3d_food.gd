@@ -31,10 +31,11 @@ static func has_model(id: String) -> bool:
 const FOOD_MODELS = ["dorayaki","redbean_bun","souffle","souffle_matcha","lava","creampuff","mille_berry","mille_matcha","mille_choco"]
 
 static func build_model(holder: Node3D, id: String) -> void:
-	var b = BakeFood3D.new()
-	b.root = holder
-	if id in FOOD_MODELS: b.food_model(id)
-	else: b.model(id)
+	K.instance_model(holder,id,func(t: Node3D) -> void:
+		var b = BakeFood3D.new()
+		b.root = t
+		if id in FOOD_MODELS: b.food_model(id)
+		else: b.model(id))
 
 func build(s: BakeStage, d: Dictionary, v: String) -> bool:
 	var id = str(d.get("id",""))
@@ -476,9 +477,37 @@ static var waffle_cache = {}
 ## The waffle as a fine height field over a disc (a square grid mapped onto
 ## the circle, so the rim is smooth), normals taken from the surface itself.
 ## Built once per size and shared.
-func waffle_mesh(r: float, h: float, n: int = 144) -> ArrayMesh:
+static func waffle_mesh(r: float, h: float, n: int = 144) -> ArrayMesh:
 	var key = "%.3f_%.3f_%d" % [r,h,n]
-	if waffle_cache.has(key): return waffle_cache[key]
+	if waffle_pending.has(key):
+		# Normally finished long ago, during the whisking step.
+		WorkerThreadPool.wait_for_task_completion(waffle_pending[key])
+		waffle_pending.erase(key)
+	waffle_lock.lock()
+	var hit = waffle_cache.get(key)
+	waffle_lock.unlock()
+	if hit: return hit
+	return waffle_store(key,waffle_mesh_build(r,h,n))
+
+static var waffle_pending := {}
+static var waffle_lock := Mutex.new()
+
+static func waffle_store(key: String, mesh: ArrayMesh) -> ArrayMesh:
+	waffle_lock.lock()
+	waffle_cache[key] = mesh
+	waffle_lock.unlock()
+	return mesh
+
+## Called when a dish is chosen: the waffle's fine mesh is built on a worker
+## thread during the first (whisking) step, so the iron opens without a hitch.
+static func prewarm(dish: Dictionary) -> void:
+	if not "waffle" in dish.get("steps",[]): return
+	for sz in [[1.02,0.18],[1.06,0.05],[1.0,0.18]]:
+		var key = "%.3f_%.3f_%d" % [sz[0],sz[1],144]
+		if waffle_cache.has(key) or waffle_pending.has(key): continue
+		waffle_pending[key] = WorkerThreadPool.add_task(func() -> void: waffle_store(key,waffle_mesh_build(sz[0],sz[1],144)),false,"waffle mesh")
+
+static func waffle_mesh_build(r: float, h: float, n: int) -> ArrayMesh:
 	var w = n+1
 	var verts = PackedVector3Array()
 	verts.resize(w*w)
@@ -511,9 +540,7 @@ func waffle_mesh(r: float, h: float, n: int = 144) -> ArrayMesh:
 			idx[c] = a0; idx[c+1] = a0+1; idx[c+2] = b0
 			idx[c+3] = a0+1; idx[c+4] = b0+1; idx[c+5] = b0
 			c += 6
-	var mesh = K.commit(verts,norms,uvs,idx)
-	waffle_cache[key] = mesh
-	return mesh
+	return K.commit(verts,norms,uvs,idx)
 
 func cast_pan(r: float, at: Vector3 = Vector3.ZERO) -> Node3D:
 	var pan = Node3D.new()
@@ -686,13 +713,17 @@ func build_knead(id: String) -> void:
 	var dough = K.food(dough_c,{"wrap":0.55,"gloss":1.1 if mochi else 0.35,"shine":30.0,"rim":0.35,"translucency":0.15 if mochi else 0.0,"grain":0.0 if mochi else 0.12,"grain_color":dough_c.darkened(0.1)})
 	var ball = K.put(root,K.blob(0.55,0.22,1.6,3,0.62,28),dough,Vector3(0,0.16,0))
 	n.last_k = -1.0
+	bake_keyframes("knead",KNEAD_KEYS+1,func(i: int) -> ArrayMesh:
+		var kk = float(i)/KNEAD_KEYS
+		return K.blob_build(0.55,lerpf(0.22,0.02,kk),lerpf(1.6,0.8,kk),3+int(kk*6.0),0.62,28))
 	frame(Vector3(0,3.4,3.9),Vector3(0,0.4,0),30)
 	updater = func(s: Dictionary) -> void:
 		var k: float = s.get("k",0.0)
 		var sh: float = s.get("shake",0.0)
 		if absf(k-float(n.last_k)) > 0.01:
 			n.last_k = k
-			ball.mesh = K.blob(0.55,lerpf(0.22,0.02,k),lerpf(1.6,0.8,k),3+int(k*6.0),0.62,28)
+			var km = keyframe("knead",roundi(k*KNEAD_KEYS))
+			if km: ball.mesh = km
 		# Each press flattens it, and it is folded over a quarter turn.
 		ball.scale = Vector3(1.0+0.3*sh,1.0-0.38*sh,1.0+0.22*sh)
 		ball.rotation.y = float(s.get("taps",0))*0.9+sh*0.3
@@ -714,16 +745,47 @@ func build_wrap() -> void:
 	berry.rotation = Vector3(PI,0,0)
 	berry.position = Vector3(0,0.68,0)
 	n.last_c = -1.0
+	skin.mesh = mochi_skin(0.0)
+	bake_keyframes("wrap",WRAP_KEYS+1,func(i: int) -> ArrayMesh: return mochi_skin(float(i)/WRAP_KEYS))
 	frame(Vector3(0,2.8,3.4),Vector3(0,0.45,0),30)
 	updater = func(s: Dictionary) -> void:
 		var k: float = s.get("k",0.0)
 		var c = smoothstep(0.0,1.0,k)
-		if absf(c-float(n.last_c)) > 0.008:
-			n.last_c = c
-			skin.mesh = mochi_skin(c)
+		if absf(c-float(n.last_c)) > 0.5/WRAP_KEYS:
+			var wm = keyframe("wrap",roundi(c*WRAP_KEYS))
+			if wm:
+				n.last_c = c
+				skin.mesh = wm
 		skin_mat.set_shader_parameter("dust",0.5*smoothstep(0.9,1.0,k))
 		paste.visible = c < 0.97
 		berry.visible = c < 0.97
+
+# ============================================================ keyframes
+## Shapes that change as you play (kneaded dough, the mochi skin closing)
+## are baked once as keyframes on a worker thread while the step opens,
+## instead of being rebuilt every frame; kept for the rest of the session.
+const KNEAD_KEYS = 12
+const WRAP_KEYS = 40
+static var keyframes := {}
+static var keyframe_tasks := {}
+
+func bake_keyframes(id: String, count: int, make: Callable) -> void:
+	if keyframes.has(id) or keyframe_tasks.has(id): return
+	var out = []
+	out.resize(count)
+	keyframes[id+"_pending"] = out
+	keyframe_tasks[id] = WorkerThreadPool.add_group_task(func(i: int) -> void: out[i] = make.call(i),count,-1,false,"bake keyframes "+id)
+
+func keyframe(id: String, i: int) -> ArrayMesh:
+	if not keyframes.has(id):
+		if not keyframe_tasks.has(id): return null
+		if not WorkerThreadPool.is_group_task_completed(keyframe_tasks[id]): return null
+		WorkerThreadPool.wait_for_group_task_completion(keyframe_tasks[id])
+		keyframes[id] = keyframes[id+"_pending"]
+		keyframes.erase(id+"_pending")
+		keyframe_tasks.erase(id)
+	var arr: Array = keyframes[id]
+	return arr[clampi(i,0,arr.size()-1)]
 
 ## The skin: a flat round at 0, its edge rising and folding over to close at 1.
 func mochi_skin(c: float) -> ArrayMesh:
@@ -1397,8 +1459,9 @@ func mille_cake(parent: Node3D, flavor: String, layers: int, a0: float, a1: floa
 	for i in range(layers):
 		var th = 0.032 if i%2 == 0 else 0.026
 		var m = mats[i%2]
-		var prof = profile([[0,y],[r,y],[r,y+th],[0,y+th]])
-		K.put(node,K.lathe(prof,64,true,a0,a1),m)
+		# Built at the origin and lifted into place: two shapes serve every layer.
+		var prof = profile([[0,0],[r,0],[r,th],[0,th]])
+		K.put(node,K.lathe(prof,64,true,a0,a1),m,Vector3(0,y,0))
 		if a1-a0 < TAU-0.001:
 			for a in [a0,a1]:
 				var quad = K.rounded_box(Vector3(r,th,0.002),0.0005,1)

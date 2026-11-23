@@ -107,6 +107,9 @@ func fit() -> void:
 	density = clampf(s*vs,1.0,2.4)
 	vp.size = Vector2i(maxi(8,int(size.x*density)),maxi(8,int(size.y*density)))
 	BakeKit.line_width = 1.7*density
+	# Rendered at 2x or more of the screen's points, 2x MSAA already gives
+	# 8+ samples per visible pixel: 4x would cost twice the fill for nothing.
+	vp.msaa_3d = Viewport.MSAA_2X if density >= 1.9 else Viewport.MSAA_4X
 	(view.material as ShaderMaterial).set_shader_parameter("size",size)
 
 ## Builds the scene for a step (once per step), returns false when this

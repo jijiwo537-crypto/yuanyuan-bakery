@@ -1121,9 +1121,10 @@ static func has_model(id: String) -> bool:
 ## Builds a finished dish under `holder` (used by the game world and icons):
 ## the same glasses, drinks and garnish the making scenes end with.
 static func build_model(holder: Node3D, id: String) -> void:
-	var b = Bake3D.new()
-	b.root = holder
-	b.model(id)
+	K.instance_model(holder,id,func(t: Node3D) -> void:
+		var b = Bake3D.new()
+		b.root = t
+		b.model(id))
 
 func model(id: String) -> void:
 	match id:

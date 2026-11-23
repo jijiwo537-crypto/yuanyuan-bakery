@@ -21,6 +21,60 @@ const STEAM = preload("res://shaders/bake/steam.gdshader")
 ## pixel density so lines stay the same weight on every screen).
 static var line_width := 2.0
 
+# ---------------------------------------------------------------- mesh memo
+## Every procedural mesh is built once and shared: the same plate, glass or
+## crêpe layer is never rebuilt when a step or a dish comes round again,
+## which is what made step changes hitch. Only the main thread uses the
+## memo (keyframes baked on worker threads build their own).
+static var memo := {}
+
+static func memo_get(key: int) -> ArrayMesh:
+	if OS.get_thread_caller_id() != OS.get_main_thread_id(): return null
+	return memo.get(key)
+
+static func memo_put(key: int, mesh: ArrayMesh) -> ArrayMesh:
+	if OS.get_thread_caller_id() != OS.get_main_thread_id(): return mesh
+	if memo.size() > 1500: memo.clear()
+	memo[key] = mesh
+	return mesh
+
+static func lathe(profile: PackedVector2Array, seg: int = 48, uv_v: bool = true, a_from: float = 0.0, a_to: float = TAU) -> ArrayMesh:
+	var key = hash(["lathe",profile,seg,uv_v,a_from,a_to])
+	var hit = memo_get(key)
+	if hit: return hit
+	return memo_put(key,lathe_build(profile,seg,uv_v,a_from,a_to))
+
+static func sweep(path: PackedVector3Array, section: PackedVector2Array, radii: PackedFloat32Array, twist: float = 0.0, cap: bool = true, up_hint: Vector3 = Vector3.UP) -> ArrayMesh:
+	var key = hash(["sweep",path,section,radii,twist,cap,up_hint])
+	var hit = memo_get(key)
+	if hit: return hit
+	return memo_put(key,sweep_build(path,section,radii,twist,cap,up_hint))
+
+static func rounded_box(size: Vector3, r: float, seg: int = 6) -> ArrayMesh:
+	var key = hash(["rounded_box",size,r,seg])
+	var hit = memo_get(key)
+	if hit: return hit
+	return memo_put(key,rounded_box_build(size,r,seg))
+
+static func disc(radius: float, seg: int = 64, rx: float = -1.0) -> ArrayMesh:
+	var key = hash(["disc",radius,seg,rx])
+	var hit = memo_get(key)
+	if hit: return hit
+	return memo_put(key,disc_build(radius,seg,rx))
+
+static func blob(radius: float, lump: float, freq: float, seed_n: int = 1, squash: float = 1.0, rings: int = 24, no_poles: bool = false) -> ArrayMesh:
+	var key = hash(["blob",radius,lump,freq,seed_n,squash,rings,no_poles])
+	var hit = memo_get(key)
+	if hit: return hit
+	return memo_put(key,blob_build(radius,lump,freq,seed_n,squash,rings,no_poles))
+
+static func fluted(profile: PackedVector2Array, flutes: int, depth: float, seg: int = 96, from_y: float = -1e9, to_y: float = 1e9) -> ArrayMesh:
+	var key = hash(["fluted",profile,flutes,depth,seg,from_y,to_y])
+	var hit = memo_get(key)
+	if hit: return hit
+	return memo_put(key,fluted_build(profile,flutes,depth,seg,from_y,to_y))
+
+
 # ======================================================================
 # Geometry
 # ======================================================================
@@ -28,7 +82,7 @@ static var line_width := 2.0
 ## Lathe a profile of (radius, height) points around the Y axis. The
 ## profile's order sets which way the surface faces: bottom → top for an
 ## outside surface, top → bottom for an inside one.
-static func lathe(profile: PackedVector2Array, seg: int = 48, uv_v: bool = true, a_from: float = 0.0, a_to: float = TAU) -> ArrayMesh:
+static func lathe_build(profile: PackedVector2Array, seg: int = 48, uv_v: bool = true, a_from: float = 0.0, a_to: float = TAU) -> ArrayMesh:
 	var verts = PackedVector3Array()
 	var norms = PackedVector3Array()
 	var uvs = PackedVector2Array()
@@ -71,7 +125,7 @@ static func commit(verts: PackedVector3Array, norms: PackedVector3Array, uvs: Pa
 ## each path point; `twist` turns it along the way (piped cream twists as it
 ## leaves the nozzle). UV.x runs 0 → 1 along the path, so a shader can reveal
 ## the shape as it is piped or poured.
-static func sweep(path: PackedVector3Array, section: PackedVector2Array, radii: PackedFloat32Array, twist: float = 0.0, cap: bool = true, up_hint: Vector3 = Vector3.UP) -> ArrayMesh:
+static func sweep_build(path: PackedVector3Array, section: PackedVector2Array, radii: PackedFloat32Array, twist: float = 0.0, cap: bool = true, up_hint: Vector3 = Vector3.UP) -> ArrayMesh:
 	var verts = PackedVector3Array()
 	var norms = PackedVector3Array()
 	var uvs = PackedVector2Array()
@@ -148,7 +202,7 @@ static func circle_section(n: int = 14, squash: float = 1.0) -> PackedVector2Arr
 	return p
 
 ## A box with rounded edges and corners, smooth normals throughout.
-static func rounded_box(size: Vector3, r: float, seg: int = 6) -> ArrayMesh:
+static func rounded_box_build(size: Vector3, r: float, seg: int = 6) -> ArrayMesh:
 	var st = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var half = size*0.5
@@ -183,7 +237,7 @@ static func rounded_box(size: Vector3, r: float, seg: int = 6) -> ArrayMesh:
 	return st.commit()
 
 ## A flat disc facing up, UVs spanning 0..1 across it (for drink surfaces).
-static func disc(radius: float, seg: int = 64, rx: float = -1.0) -> ArrayMesh:
+static func disc_build(radius: float, seg: int = 64, rx: float = -1.0) -> ArrayMesh:
 	var verts = PackedVector3Array([Vector3.ZERO])
 	var norms = PackedVector3Array([Vector3.UP])
 	var uvs = PackedVector2Array([Vector2(0.5,0.5)])
@@ -200,7 +254,7 @@ static func disc(radius: float, seg: int = 64, rx: float = -1.0) -> ArrayMesh:
 	return commit(verts,norms,uvs,idx)
 
 ## A lumpy ball: a sphere pushed in and out by noise (dough, ice cream).
-static func blob(radius: float, lump: float, freq: float, seed_n: int = 1, squash: float = 1.0, rings: int = 24, no_poles: bool = false) -> ArrayMesh:
+static func blob_build(radius: float, lump: float, freq: float, seed_n: int = 1, squash: float = 1.0, rings: int = 24, no_poles: bool = false) -> ArrayMesh:
 	var noise = FastNoiseLite.new()
 	noise.seed = seed_n
 	noise.frequency = freq
@@ -368,6 +422,66 @@ static func steam_mat(seed_n: float) -> ShaderMaterial:
 # Nodes
 # ======================================================================
 
+## Merges a finished, static model's pieces into one mesh per material, so
+## a dessert on a table costs a handful of draw calls instead of dozens.
+## Only pieces that look exactly the same after merging are touched: plain
+## food surfaces, unscaled (their crumb and seed texture is sized in object
+## space) and not browned by their own orientation. Glass, liquids and
+## anything else keep their own node.
+static func merge_static(root: Node3D) -> void:
+	var groups = {}
+	for mi in root.find_children("*","MeshInstance3D",true,false):
+		var m = mi.material_override as ShaderMaterial
+		if m == null or m.shader != FOOD or mi.mesh == null: continue
+		if not mi.visible or mi.get_child_count() > 0 or mi.mesh.get_surface_count() != 1: continue
+		if m.get_shader_parameter("heat_object"): continue
+		var xf = Transform3D.IDENTITY
+		var p: Node = mi
+		var ok = true
+		while p != root:
+			if not (p is Node3D) or not (p as Node3D).visible: ok = false; break
+			xf = (p as Node3D).transform*xf
+			p = p.get_parent()
+		if not ok: continue
+		var sc = xf.basis.get_scale()
+		var unscaled = absf(sc.x-1.0) < 0.01 and absf(sc.y-1.0) < 0.01 and absf(sc.z-1.0) < 0.01
+		# Untextured pieces may be scaled, as long as evenly (normals stay true).
+		var even = absf(sc.x-sc.y) < 0.01*sc.x and absf(sc.x-sc.z) < 0.01*sc.x
+		var g = m.get_shader_parameter("grain")
+		var du = m.get_shader_parameter("dust")
+		var textured = (g != null and float(g) > 0.0) or (du != null and float(du) > 0.0)
+		if not unscaled and (textured or not even): continue
+		var fmt = mi.mesh.surface_get_format(0) & (Mesh.ARRAY_FORMAT_VERTEX|Mesh.ARRAY_FORMAT_NORMAL|Mesh.ARRAY_FORMAT_TEX_UV|Mesh.ARRAY_FORMAT_INDEX)
+		var key = [m,mi.cast_shadow,fmt]
+		if not groups.has(key): groups[key] = []
+		groups[key].append([mi,xf])
+	for key in groups:
+		var list: Array = groups[key]
+		if list.size() < 2: continue
+		var st = SurfaceTool.new()
+		for e in list: st.append_from(e[0].mesh,0,e[1])
+		var n = MeshInstance3D.new()
+		n.mesh = st.commit()
+		n.material_override = key[0]
+		n.cast_shadow = key[1]
+		root.add_child(n)
+		for e in list:
+			e[0].get_parent().remove_child(e[0])
+			e[0].free()
+
+## Static models are built once per dish and copied after that: meshes and
+## materials are shared between every plate on every table.
+static var model_templates := {}
+
+static func instance_model(holder: Node3D, id: String, build: Callable) -> void:
+	if not model_templates.has(id):
+		var t = Node3D.new()
+		build.call(t)
+		merge_static(t)
+		model_templates[id] = t
+	for c in (model_templates[id] as Node3D).get_children():
+		holder.add_child(c.duplicate())
+
 static func put(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3 = Vector3.ZERO, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:
 	var n = MeshInstance3D.new()
 	n.mesh = mesh
@@ -380,7 +494,7 @@ static func put(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3 = Vector
 
 
 ## A lathe whose wall is fluted (tart tins, ramekins, paper liners).
-static func fluted(profile: PackedVector2Array, flutes: int, depth: float, seg: int = 96, from_y: float = -1e9, to_y: float = 1e9) -> ArrayMesh:
+static func fluted_build(profile: PackedVector2Array, flutes: int, depth: float, seg: int = 96, from_y: float = -1e9, to_y: float = 1e9) -> ArrayMesh:
 	var m = lathe(profile,seg)
 	var arr = m.surface_get_arrays(0)
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]

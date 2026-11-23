@@ -133,6 +133,7 @@ func start(recipe_steps: Array, tool_levels: Dictionary, color: Color) -> void:
 	steps = recipe_steps
 	tools = tool_levels
 	recipe_color = color
+	BakeFood3D.prewarm(dish)
 	if is_instance_valid(card): card.queue_redraw()
 	step = 0
 	quality = 0
