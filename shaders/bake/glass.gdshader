@@ -9,8 +9,12 @@ uniform float body = 0.05;
 uniform float edge = 0.6;
 uniform float reflections = 1.0;
 uniform float frost = 0.0;
+uniform float level = 99.0;
+varying vec3 opos;
+void vertex() { opos = VERTEX; }
 
 void fragment() {
+	if (opos.y > level) discard;
 	vec3 n = normalize(NORMAL);
 	float ndv = abs(dot(n, VIEW));
 	float fres = pow(1.0 - ndv, 2.6);

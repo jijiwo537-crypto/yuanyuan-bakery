@@ -14,6 +14,7 @@ var key: DirectionalLight3D
 var scene: Bake3D
 var density := 1.0
 var built_for := ""
+var backdrop: MeshInstance3D
 
 const BACKDROP = Color("f7ecdc")
 
@@ -97,6 +98,7 @@ func build_backdrop() -> void:
 	var mat = BakeKit.food(BACKDROP,{"line":false,"gloss":0.0,"rim":0.0,"wrap":1.0,"shade":Color(0.97,0.93,0.92)})
 	var n = BakeKit.put(world_root,mesh,mat)
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	backdrop = n
 
 func fit() -> void:
 	view.size = size
@@ -113,11 +115,12 @@ func build(dish: Dictionary, verb: String) -> bool:
 	var key_s = str(dish.get("id",""))+"/"+verb
 	if key_s == built_for and scene != null: return true
 	clear()
-	if not Bake3D.supports(dish,verb): return false
+	if not BakeFood3D.supports(dish,verb): return false
 	fit()
 	set_root = Node3D.new()
 	world_root.add_child(set_root)
-	scene = Bake3D.new()
+	backdrop.visible = true
+	scene = BakeFood3D.new()
 	if not scene.build(self,dish,verb):
 		clear()
 		return false

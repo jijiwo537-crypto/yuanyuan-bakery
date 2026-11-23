@@ -20,11 +20,21 @@ uniform float brown = 0.0;
 uniform vec4 gold_color : source_color = vec4(0.86, 0.56, 0.24, 1.0);
 uniform vec4 burnt_color : source_color = vec4(0.18, 0.09, 0.05, 1.0);
 uniform float brown_top : hint_range(0.0, 1.0) = 0.6;
+// Where the heat comes from (up for an oven's top element, down for a pan).
+uniform vec3 heat_dir = vec3(0.0, 1.0, 0.0);
+// Brown by the object's own faces (a pancake keeps its browned side when flipped).
+uniform bool heat_object = false;
+// 1 = brown both faces but keep a pale band round the middle (a fried donut).
+uniform float brown_band : hint_range(0.0, 1.0) = 0.0;
+// Fine dusting (powdered sugar, matcha) settled on upward faces.
+uniform float dust = 0.0;
+uniform vec4 dust_color : source_color = vec4(1.0);
 uniform float reveal = 9.0;
 uniform float alpha_cut = 0.0;
 
 varying vec3 opos;
 varying vec3 wnormal;
+varying vec3 onormal;
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vnoise(vec3 x) {
@@ -36,6 +46,7 @@ float vnoise(vec3 x) {
 void vertex() {
 	opos = VERTEX;
 	wnormal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	onormal = NORMAL;
 }
 
 void fragment() {
@@ -44,12 +55,19 @@ void fragment() {
 	float n = vnoise(opos * grain_scale) * 0.62 + vnoise(opos * grain_scale * 2.9) * 0.38;
 	if (grain > 0.0) c = mix(c, grain_color.rgb, clamp(grain * (n - 0.35) * 1.6, 0.0, 1.0));
 	if (brown > 0.001) {
-		float up = clamp(normalize(wnormal).y * 0.5 + 0.5, 0.0, 1.0);
-		float exposure = mix(1.0, 0.5 + 0.7 * up, brown_top) * (0.82 + 0.36 * n);
+		vec3 hn = heat_object ? normalize(onormal) : normalize(wnormal);
+		float up = clamp(dot(hn, normalize(heat_dir)) * 0.5 + 0.5, 0.0, 1.0);
+		float exposure = mix(1.0, 0.12 + 1.25 * smoothstep(0.3, 0.95, up), brown_top) * (0.82 + 0.36 * n);
+		exposure *= mix(1.0, smoothstep(0.18, 0.55, abs(normalize(wnormal).y)) * 1.25, brown_band);
 		float b1 = clamp(brown * exposure, 0.0, 1.0);
 		float b2 = clamp((brown - 1.0) * exposure * 1.15, 0.0, 1.0);
 		c = mix(c, gold_color.rgb, smoothstep(0.0, 1.0, b1));
 		c = mix(c, burnt_color.rgb, smoothstep(0.0, 1.0, b2));
+	}
+	if (dust > 0.0) {
+		float up2 = smoothstep(0.2, 0.75, normalize(wnormal).y);
+		float speck = smoothstep(0.45, 0.75, vnoise(opos * 90.0) * 0.6 + vnoise(opos * 31.0) * 0.4);
+		c = mix(c, dust_color.rgb, clamp(dust * up2 * (0.55 + 0.6 * speck), 0.0, 1.0));
 	}
 	ALBEDO = c;
 	float ndv = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0);

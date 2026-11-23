@@ -92,6 +92,11 @@ const GLASSES = {
 		"inner":[[0.478,1.96],[0.41,1.5],[0.322,1.03],[0.232,0.64],[0.15,0.44],[0.06,0.37],[0,0.36]],
 		"top":1.96,
 	},
+	"goblet": {
+		"outer":[[0,0],[0.38,0],[0.4,0.015],[0.38,0.04],[0.12,0.07],[0.07,0.12],[0.065,0.3],[0.09,0.34],[0.2,0.4],[0.4,0.52],[0.54,0.72],[0.58,0.95],[0.58,1.12]],
+		"inner":[[0.558,1.12],[0.558,0.95],[0.52,0.74],[0.38,0.55],[0.18,0.44],[0,0.42]],
+		"top":1.12,
+	},
 	"coupe": {
 		"outer":[[0,0],[0.4,0],[0.415,0.02],[0.4,0.045],[0.13,0.08],[0.1,0.16],[0.16,0.24],[0.36,0.36],[0.56,0.52],[0.64,0.66]],
 		"inner":[[0.62,0.66],[0.54,0.53],[0.35,0.39],[0.16,0.3],[0,0.28]],
@@ -165,6 +170,7 @@ func set_level(dr: Dictionary, k: float, fill_to: float = 0.9) -> float:
 	var g = dr.g
 	var y = lerpf(g.bottom+0.005,g.bottom+(g.top-g.bottom)*fill_to,clampf(k,0.0,1.0))
 	(dr.mat as ShaderMaterial).set_shader_parameter("level",y)
+	if dr.has("jelly") or dr.col.material_override != dr.mat: (dr.col.material_override as ShaderMaterial).set_shader_parameter("level",y)
 	var r = radius_at(g.inner,y)-0.008
 	dr.top.position = Vector3(0,y,0)
 	dr.top.scale = Vector3(r,1,r)
@@ -306,7 +312,7 @@ func drink_spec(id: String) -> Dictionary:
 		"foam_tea": return {"glass":"tumbler","top":Color("c9622a"),"bottom":Color("8a3414"),"clarity":0.9,"ice":5,"jug":Color("f3ece2"),"stream":Color("c25a26")}
 		"foam_matcha": return {"glass":"tumbler","top":Color("b9d48a"),"bottom":Color("86ad52"),"clarity":0.3,"ice":5,"jug":Color("f3ece2"),"stream":Color("a8c878")}
 		"vienna": return {"glass":"mug","top":Color("5a3020"),"bottom":Color("2a140a"),"clarity":0.55,"jug":Color("f3ece2"),"stream":Color("4a2616")}
-		"grape_jelly": return {"glass":"coupe","top":Color("c8ec7a"),"bottom":Color("8cc63e"),"clarity":0.95,"jug":Color("eef6e2"),"stream":Color("b4e06a")}
+		"grape_jelly": return {"glass":"goblet","top":Color("c8ec7a"),"bottom":Color("8cc63e"),"clarity":0.95,"jug":Color("eef6e2"),"stream":Color("b4e06a")}
 	return {"glass":"tumbler","top":Color("c9622a"),"bottom":Color("8a3414"),"clarity":0.8,"jug":Color("f3ece2"),"stream":Color("c25a26")}
 
 # ======================================================================= pour
@@ -337,7 +343,13 @@ func build_pour(id: String) -> void:
 	if spec.get("ice",0) > 0:
 		n.ice = ice_cubes(g.node,spec.ice,g.bottom+0.12,radius_at(g.inner,g.bottom+0.4)*0.45)
 	if spec.get("fizz",false): n.bubbles = fizz(g.node,22,radius_at(g.inner,g.top*0.7),g.bottom)
-	if id == "grape_jelly": grapes(g)
+	if id == "grape_jelly":
+		grapes(g)
+		# The jelly is clear: the column shows as tinted glass, the grapes
+		# visible through it.
+		dr.col.material_override = jelly_mat()
+		dr.top.material_override = jelly_top_mat()
+		dr["jelly"] = true
 	var jug = pitcher(spec.jug)
 	n.jug = jug
 	var gl_top = g.top
@@ -390,13 +402,14 @@ func berry_chunks(g: Dictionary) -> void:
 ## Whole green grapes set in the jelly.
 func grapes(g: Dictionary) -> void:
 	# Muscat grapes set into the jelly, their tops just breaking the surface.
-	var mat = K.food(Color("bfe36a"),{"gloss":1.6,"shine":70.0,"translucency":0.6,"rim":0.45})
-	var mesh = K.blob(0.11,0.03,1.0,7,1.1,16)
-	var top = g.bottom+(g.top-g.bottom)*0.96*0.9
-	for i in range(6):
-		var a = i*1.047+0.3
-		var r = 0.3 if i%2 == 0 else 0.14
-		K.put(g.node,mesh,mat,Vector3(cos(a)*r,top-0.05+(i%2)*0.02,sin(a)*r),Vector3(0,a,0.3))
+	var mat = K.food(Color("9cc84e"),{"gloss":1.8,"shine":80.0,"translucency":0.45,"rim":0.5})
+	var mesh = K.blob(0.085,0.03,1.0,7,1.12,16)
+	var top = g.bottom+(g.top-g.bottom)*0.9
+	for i in range(9):
+		var a = i*2.399+0.3
+		var r = 0.12+0.24*fposmod(i*0.618,1.0)
+		var y = lerpf(g.bottom+0.12,top-0.06,fposmod(i*0.37,1.0))
+		K.put(g.node,mesh,mat,Vector3(cos(a)*r,y,sin(a)*r),Vector3(0,a,0.3))
 
 # ======================================================================= latte
 ## Latte art: steamed milk poured from a steel pitcher into espresso; the
@@ -404,92 +417,84 @@ func grapes(g: Dictionary) -> void:
 func build_latte() -> void:
 	var cup = Node3D.new()
 	root.add_child(cup)
-	var ceramic = K.food(Color("fff8ef"),{"gloss":1.0,"shine":60.0,"rim":0.2,"wrap":0.3})
-	var saucer = profile([[0,0],[0.5,0],[0.56,0.02],[0.9,0.07],[1.05,0.13],[1.08,0.15],[1.04,0.155],[0.88,0.1],[0.56,0.06],[0,0.06]])
-	K.put(cup,K.lathe(saucer,72),ceramic)
-	var bowl = profile([[0,0.06],[0.28,0.06],[0.3,0.08],[0.29,0.11],[0.36,0.16],[0.55,0.38],[0.68,0.64],[0.72,0.76],[0.705,0.78],[0.69,0.76],[0.64,0.62],[0.5,0.38],[0.3,0.2],[0,0.18]])
-	K.put(cup,K.lathe(bowl,72),ceramic)
-	var path = PackedVector3Array()
-	for i in range(15):
-		var a = -PI*0.45+PI*0.9*i/14.0
-		path.append(Vector3(0.68+cos(a)*0.17,0.48+sin(a)*0.15,0))
-	var radii = PackedFloat32Array()
-	for i in range(15): radii.append(0.04)
-	K.put(cup,K.sweep(path,K.circle_section(10,0.7),radii,0.0,true,Vector3.FORWARD),ceramic)
-	contact_shadow(cup,Vector3.ZERO,1.0)
+	latte_cup(cup)
 	var surf_mat = K.liquid_top(Color("7a4524"),Color("b9804e"))
 	surf_mat.set_shader_parameter("crema",1.0)
 	surf_mat.set_shader_parameter("meniscus",0.5)
-	var surf = K.put(cup,K.disc(1.0,96),surf_mat,Vector3(0,0.7,0),Vector3.ZERO,Vector3(0.66,1,0.66))
+	var surf = K.put(cup,K.disc(1.0,96),surf_mat,Vector3(0,0.74,0),Vector3.ZERO,Vector3(0.68,1,0.68))
 	surf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var jug = pitcher(Color("a9b4bc"),true)
-	frame(Vector3(0.0,3.4,4.1),Vector3(0.15,0.55,0),28)
+	frame(Vector3(0.0,3.5,3.9),Vector3(0.1,0.55,0.1),28)
 	updater = func(s: Dictionary) -> void:
 		var k: float = s.get("k",0.0)
 		var holding: bool = s.get("holding",false)
-		var bloom = smoothstep(0.05,0.6,k)
-		var heart = smoothstep(0.6,1.0,k)
-		surf_mat.set_shader_parameter("art",bloom)
-		surf_mat.set_shader_parameter("heart",heart)
+		surf_mat.set_shader_parameter("art",k)
+		surf_mat.set_shader_parameter("heart",k)
 		surf_mat.set_shader_parameter("ripple",1.5 if holding else 0.3)
 		var cur = jug.node.get_meta("tilt",0.0)
 		cur = move_toward(cur,1.0 if holding else 0.0,0.12)
 		jug.node.set_meta("tilt",cur)
-		# Close to the surface to draw the art, a little higher to cut through.
-		var lift = 0.18+0.3*smoothstep(0.85,1.0,k)
+		var lift = 0.16+0.32*smoothstep(0.85,1.0,k)
 		jug.node.scale = Vector3.ONE*0.8
-		jug.node.position = Vector3(0.78,0.78+lift,0.0)
+		jug.node.position = Vector3(0.78,0.82+lift,0.0)
 		jug.node.rotation = Vector3(0,0,1.0*cur)
 		var lip = jug.node.global_transform*jug.lip
-		if holding and cur > 0.6: pour_stream(lip,0.71,Color("fffaf3"),0.03,"stream",0.2)
+		if holding and cur > 0.6: pour_stream(lip,0.75,Color("fffaf3"),0.03,"stream",0.2)
 		elif n.has("stream"): n.stream.visible = false
+
 
 ## Hot cocoa poured from the milk pan into a glazed mug.
 func build_cocoa_pour() -> void:
-	var mug = Node3D.new()
-	mug.position = Vector3(-0.2,0,0)
-	root.add_child(mug)
-	var glaze = K.food(Color("f4b6c6"),{"gloss":1.0,"shine":55.0,"rim":0.2})
-	var body = profile([[0,0],[0.42,0],[0.46,0.02],[0.48,0.08],[0.5,1.05],[0.505,1.12],[0.49,1.14],[0.47,1.12],[0.465,0.16],[0,0.13]])
-	K.put(mug,K.lathe(body,64),glaze)
-	var path = PackedVector3Array()
-	for i in range(15):
-		var a = -PI*0.45+PI*0.9*i/14.0
-		path.append(Vector3(0.5+cos(a)*0.22,0.6+sin(a)*0.28,0))
-	var radii = PackedFloat32Array()
-	for i in range(15): radii.append(0.055)
-	K.put(mug,K.sweep(path,K.circle_section(10,0.7),radii,0.0,true,Vector3.FORWARD),glaze)
-	contact_shadow(mug,Vector3.ZERO,0.55)
-	var surf_mat = K.liquid_top(Color("5a2a14"),Color("8a5236"))
-	var surf = K.put(mug,K.disc(1.0,72),surf_mat,Vector3(0,0.2,0),Vector3.ZERO,Vector3(0.46,1,0.46))
-	surf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var marsh = []
-	var mm = K.food(Color("fffaf4"),{"wrap":0.5,"gloss":0.2})
-	var mmesh = K.rounded_box(Vector3(0.14,0.1,0.14),0.04,3)
-	for i in range(4):
-		var b = K.put(mug,mmesh,mm,Vector3(cos(i*1.6)*0.2,1.0,sin(i*1.6)*0.2),Vector3(0,i*0.8,0.2))
-		b.visible = false
-		marsh.append(b)
-	var jug = pitcher(Color("a9b4bc"),true)
-	frame(Vector3(0.3,3.7,4.3),Vector3(0.12,0.65,0),29)
+	# Hot cocoa poured from the milk pan into a glass mug; at the end a soft
+	# cap of whipped cream, a dusting of cocoa and pastel marshmallows.
+	var g = glass("mug",Vector3(-0.2,0,0))
+	glass_handle(g)
+	var dr = drink(g,Color("7a3f20"),Color("3e1c0c"),0.45,Color("8a4a28"))
+	var top = cocoa_topping(g)
+	var pan = Node3D.new()
+	root.add_child(pan)
+	var steel = K.steel()
+	K.put(pan,K.lathe(profile([[0,0],[0.4,0],[0.42,0.03],[0.44,0.36],[0.47,0.39],[0.44,0.4],[0.42,0.37],[0.4,0.05],[0,0.04]]),48),steel)
+	K.put(pan,K.rounded_box(Vector3(0.9,0.07,0.12),0.03,3),K.food(Color("2e2a2c"),{"gloss":0.6}),Vector3(0.85,0.33,0),Vector3(0,0,0.15))
+	var lip_local = Vector3(-0.46,0.4,0)
+	frame(Vector3(0.3,g.top+1.4,5.0),Vector3(0.05,g.top*0.6,0),30)
 	updater = func(s: Dictionary) -> void:
 		var k: float = s.get("k",0.0)
 		var holding: bool = s.get("holding",false)
-		var y = lerpf(0.17,1.02,k)
-		surf.position.y = y
-		surf.visible = k > 0.01
-		surf_mat.set_shader_parameter("ripple",2.0 if holding else 0.4)
-		for i in range(marsh.size()):
-			marsh[i].visible = k > 0.6+i*0.08
-			marsh[i].position.y = y+0.03+sin(t*2.0+i)*0.006
-		var cur = jug.node.get_meta("tilt",0.0)
+		var y = set_level(dr,k*0.78,0.9)
+		(dr.top_mat as ShaderMaterial).set_shader_parameter("ripple",2.0 if holding else 0.4)
+		var fin = smoothstep(0.9,1.0,k)
+		top.node.visible = fin > 0.01
+		top.node.scale = Vector3(1,maxf(0.05,fin),1)
+		var cur = pan.get_meta("tilt",0.0)
 		cur = move_toward(cur,1.0 if holding else 0.0,0.12)
-		jug.node.set_meta("tilt",cur)
-		jug.node.position = Vector3(0.55,1.22+0.08*cur,0.05)
-		jug.node.rotation = Vector3(0,0,0.95*cur)
-		var lip = jug.node.global_transform*jug.lip
+		pan.set_meta("tilt",cur)
+		pan.position = Vector3(g.node.position.x+0.85,g.top+0.25+0.1*cur,0.05)
+		pan.rotation = Vector3(0,0,0.9*cur)
+		var lip = pan.global_transform*lip_local
 		if holding and cur > 0.6: pour_stream(lip,y,Color("6b3418"),0.04,"stream",0.3)
 		elif n.has("stream"): n.stream.visible = false
+
+## Whipped cream, cocoa dust and marshmallows on a glass mug of cocoa.
+func cocoa_topping(g: Dictionary) -> Dictionary:
+	var node = Node3D.new()
+	g.node.add_child(node)
+	var y = g.bottom+(g.top-g.bottom)*0.9*0.78
+	var cream = K.food(Color("fffaf2"),{"wrap":0.6,"gloss":0.45,"shine":20.0,"dust":0.6,"dust_color":Color("7a4528")})
+	var cap = K.liquid(Color("fffaf2"),Color("f6ead8"),y,g.top,0.05)
+	cap.set_shader_parameter("floor_level",y)
+	cap.set_shader_parameter("level",g.top-0.02)
+	K.put(node,K.lathe(g.liquid_profile,56),cap)
+	K.put(node,K.blob(0.5,0.08,1.6,3,0.42,30),cream,Vector3(0,g.top-0.02,0))
+	var cols = [Color("ffd6e2"),Color("fffaf4"),Color("ffe6b8"),Color("fffaf4"),Color("d8f0e6")]
+	var mesh = K.lathe(profile([[0,0],[0.085,0],[0.1,0.015],[0.1,0.105],[0.085,0.12],[0,0.12]]),24)
+	for i in range(5):
+		var a = i*1.26+0.4
+		var mm = K.food(cols[i],{"wrap":0.6,"gloss":0.3,"brown_top":1.0,"gold":Color("e8b878"),"rim":0.3})
+		mm.set_shader_parameter("brown",0.35)
+		K.put(node,mesh,mm,Vector3(cos(a)*0.26,g.top+0.12+0.03*(i%2),sin(a)*0.26),Vector3(0.4*(i%2),a,0.5*((i+1)%2)))
+	return {"node":node}
+
 
 # ================================================================= scoop/foam
 ## A full float glass gets its scoop of vanilla ice cream and a cherry.
@@ -586,26 +591,46 @@ func build_foam(id: String) -> void:
 
 ## Vienna coffee: a tall crown of whipped cream piped onto the coffee.
 func build_vienna_cream() -> void:
+	# Vienna coffee: a generous cloud of whipped cream spooned and piped
+	# over the coffee until it domes over the rim, dusted with cocoa.
 	var spec = drink_spec("vienna")
 	var g = glass("mug",Vector3(0,0,0))
 	glass_handle(g)
-	var dr = drink(g,spec.top,spec.bottom,spec.clarity,Color("6b3a22"))
-	var y = set_level(dr,0.86)
-	var cream = K.food(Color("fffaf2"),{"wrap":0.55,"gloss":0.45,"shine":22.0,"grain":0.15,"grain_color":Color("efe2cc"),"grain_scale":18.0})
-	var swirl = piped_swirl(Vector3(0,y,0),0.44,3.2,0.7,0.085)
-	var cream_node = K.put(g.node,swirl,cream)
+	var dr = drink(g,spec.top,spec.bottom,spec.clarity,Color("7a4a2c"))
+	var y = set_level(dr,0.8)
+	var cl = vienna_cloud(g,y)
 	var bag = piping_bag()
-	frame(Vector3(0.1,g.top+1.6,4.8),Vector3(0,g.top*0.75,0),30)
+	frame(Vector3(0.1,g.top+1.6,4.8),Vector3(0,g.top*0.72,0),30)
 	updater = func(s: Dictionary) -> void:
 		var k: float = s.get("k",0.0)
-		cream.set_shader_parameter("reveal",k)
-		(cream.next_pass as ShaderMaterial).set_shader_parameter("reveal",k)
-		cream_node.visible = k > 0.01
-		var tip = g.node.global_transform*swirl_point(Vector3(0,y,0),0.44,3.2,0.7,k)
-		bag.position = tip+Vector3(0,0.06,0)
-		bag.rotation = Vector3(0,0,0.25)
+		cl.body.scale = Vector3(lerpf(0.75,1.0,k),maxf(0.05,k),lerpf(0.75,1.0,k))
+		cl.body.visible = k > 0.02
+		cl.peak.visible = k > 0.7
+		cl.peak.scale = Vector3.ONE*clampf((k-0.7)/0.3,0.05,1.0)
+		(cl.mat as ShaderMaterial).set_shader_parameter("dust",0.55*smoothstep(0.85,1.0,k))
+		bag.position = g.node.global_transform*Vector3(0.05,y+0.3+0.45*k,0)
+		bag.rotation = Vector3(0,0,0.2)
 		var sq = 1.0+(0.05*sin(t*20.0) if s.get("holding",false) else 0.0)
 		bag.scale = Vector3(sq,2.0-sq,sq)
+
+func vienna_cloud(g: Dictionary, y: float) -> Dictionary:
+	var mat = K.food(Color("fffaf2"),{"wrap":0.6,"gloss":0.45,"shine":20.0,"rim":0.3,"dust_color":Color("8a5232")})
+	var body = Node3D.new()
+	body.position = Vector3(0,y,0)
+	g.node.add_child(body)
+	var cap = K.liquid(Color("fffaf2"),Color("f4e8d4"),y,g.top,0.05)
+	cap.set_shader_parameter("floor_level",y)
+	cap.set_shader_parameter("level",g.top)
+	var col = K.put(g.node,K.lathe(g.liquid_profile,56),cap)
+	col.reparent(body)
+	col.position = Vector3(0,-y,0)
+	K.put(body,K.blob(0.52,0.07,1.4,8,0.62,32),mat,Vector3(0,g.top-y+0.02,0))
+	var peak = Node3D.new()
+	body.add_child(peak)
+	peak.position = Vector3(0,g.top-y+0.26,0)
+	K.put(peak,piped_swirl(Vector3.ZERO,0.2,2.0,0.22,0.07),mat)
+	return {"body":body,"peak":peak,"mat":mat}
+
 
 func glass_handle(g: Dictionary) -> void:
 	var path = PackedVector3Array()
@@ -712,28 +737,21 @@ func build_mash() -> void:
 		muddler.rotation.z = 0.06
 
 func strawberry(parent: Node3D, red: Material) -> Node3D:
+	# A real strawberry: broad shoulders tapering to a point, flecked with
+	# seeds, a green calyx of pointed sepals spread over the top.
 	var b = Node3D.new()
 	parent.add_child(b)
-	var body = K.blob(0.11,0.05,1.2,3,1.0,16)
-	var arr = body.surface_get_arrays(0)
-	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	for i in range(v.size()):
-		var p = v[i]
-		var down = clampf(-p.y/0.11,0.0,1.0)
-		p.x *= 1.0-0.45*down
-		p.z *= 1.0-0.45*down
-		p.y *= 1.0+0.25*down
-		v[i] = p
-	arr[Mesh.ARRAY_VERTEX] = v
-	arr[Mesh.ARRAY_NORMAL] = null
-	var st = SurfaceTool.new()
-	st.create_from_arrays(arr)
-	st.generate_normals()
-	K.put(b,st.commit(),red)
-	var leaf = K.food(Color("5fae4c"),{"gloss":0.4})
-	for i in range(5):
-		var l = K.put(b,K.blob(0.05,0.1,2.0,i,0.25,8),leaf,Vector3(cos(i*1.256)*0.05,0.1,sin(i*1.256)*0.05),Vector3(0,-i*1.256,0.5))
+	var prof = profile([[0,-0.13],[0.025,-0.115],[0.055,-0.08],[0.085,-0.035],[0.104,0.01],[0.108,0.045],[0.094,0.075],[0.06,0.093],[0,0.1]])
+	var flesh = K.food(Color("e3263f"),{"gloss":1.3,"shine":55.0,"rim":0.35,"translucency":0.2,"grain":0.85,"grain_color":Color("ffd86a"),"grain_scale":95.0})
+	K.put(b,K.lathe(prof,28),flesh)
+	var leaf = K.food(Color("4f9e3a"),{"gloss":0.5,"wrap":0.3,"line":Color("2f6a24")})
+	for i in range(6):
+		var a = TAU*i/6.0
+		var path = PackedVector3Array([Vector3(0,0.1,0),Vector3(cos(a)*0.05,0.105,sin(a)*0.05),Vector3(cos(a)*0.1,0.09,sin(a)*0.1)])
+		K.put(b,K.sweep(path,K.circle_section(6,0.25),PackedFloat32Array([0.018,0.02,0.004]),0.0,true),leaf)
+	K.put(b,K.sweep(PackedVector3Array([Vector3(0,0.1,0),Vector3(0.005,0.14,0)]),K.circle_section(6),PackedFloat32Array([0.008,0.007]),0.0,true),leaf)
 	return b
+
 
 
 # ===================================================================== garnish
@@ -1085,26 +1103,28 @@ func model(id: String) -> void:
 			surf_mat.set_shader_parameter("crema",1.0)
 			surf_mat.set_shader_parameter("art",1.0)
 			surf_mat.set_shader_parameter("heart",1.0)
-			K.put(cup,K.disc(1.0,96),surf_mat,Vector3(0,0.7,0),Vector3.ZERO,Vector3(0.66,1,0.66))
+			K.put(cup,K.disc(1.0,96),surf_mat,Vector3(0,0.74,0),Vector3.ZERO,Vector3(0.68,1,0.68))
 		"cocoa":
-			var mug = cocoa_mug(root)
-			var surf_mat2 = K.liquid_top(Color("5a2a14"),Color("8a5236"))
-			K.put(mug,K.disc(1.0,72),surf_mat2,Vector3(0,1.02,0),Vector3.ZERO,Vector3(0.46,1,0.46))
-			var mm = K.food(Color("fffaf4"),{"wrap":0.5,"gloss":0.2})
-			for i in range(4): K.put(mug,K.rounded_box(Vector3(0.14,0.1,0.14),0.04,3),mm,Vector3(cos(i*1.6)*0.2,1.05,sin(i*1.6)*0.2),Vector3(0,i*0.8,0.2))
+			var gc = glass("mug",Vector3.ZERO)
+			glass_handle(gc)
+			var drc = drink(gc,Color("7a3f20"),Color("3e1c0c"),0.45,Color("8a4a28"))
+			set_level(drc,0.78)
+			cocoa_topping(gc)
 		"vienna":
 			var spec = drink_spec("vienna")
 			var g = glass("mug",Vector3.ZERO)
 			glass_handle(g)
-			var dr = drink(g,spec.top,spec.bottom,spec.clarity,Color("6b3a22"))
-			var y = set_level(dr,0.86)
-			var cream = K.food(Color("fffaf2"),{"wrap":0.55,"gloss":0.45,"shine":22.0})
-			K.put(g.node,piped_swirl(Vector3(0,y,0),0.44,3.2,0.7,0.085),cream)
+			var dr = drink(g,spec.top,spec.bottom,spec.clarity,Color("7a4a2c"))
+			var y = set_level(dr,0.8)
+			var cl = vienna_cloud(g,y)
+			(cl.mat as ShaderMaterial).set_shader_parameter("dust",0.55)
 		"grape_jelly":
 			var spec2 = drink_spec("grape_jelly")
-			var g2 = glass("coupe",Vector3.ZERO)
+			var g2 = glass("goblet",Vector3.ZERO)
 			var dr2 = drink(g2,spec2.top,spec2.bottom,spec2.clarity)
-			set_level(dr2,0.96)
+			dr2.col.material_override = jelly_mat()
+			dr2.top.material_override = jelly_top_mat()
+			set_level(dr2,0.9)
 			grapes(g2)
 			var mint = K.food(Color("4fae5a"),{"gloss":0.6})
 			K.put(g2.node,K.blob(0.09,0.15,2.0,4,0.2,10),mint,Vector3(0.1,g2.top-0.02,0.05),Vector3(0.2,0.5,0.1),Vector3(1.4,1,0.8))
@@ -1176,19 +1196,47 @@ func drink_model(id: String) -> void:
 			dr.top.material_override = cap
 
 func latte_cup(cup: Node3D) -> void:
-	var ceramic = K.food(Color("fff8ef"),{"gloss":1.0,"shine":60.0,"rim":0.2,"wrap":0.3})
-	var saucer = profile([[0,0],[0.5,0],[0.56,0.02],[0.9,0.07],[1.05,0.13],[1.08,0.15],[1.04,0.155],[0.88,0.1],[0.56,0.06],[0,0.06]])
-	K.put(cup,K.lathe(saucer,72),ceramic)
-	var bowl = profile([[0,0.06],[0.28,0.06],[0.3,0.08],[0.29,0.11],[0.36,0.16],[0.55,0.38],[0.68,0.64],[0.72,0.76],[0.705,0.78],[0.69,0.76],[0.64,0.62],[0.5,0.38],[0.3,0.2],[0,0.18]])
-	K.put(cup,K.lathe(bowl,72),ceramic)
+	# A latte bowl in sage glaze, white inside, on a matching saucer with a
+	# white well; a teaspoon and a little shortbread heart beside it.
+	var sage = K.food(Color("9fc2a9"),{"gloss":1.1,"shine":60.0,"rim":0.25,"wrap":0.3,"grain":0.12,"grain_color":Color("7fa68c"),"grain_scale":40.0})
+	var white = K.food(Color("fffaf2"),{"gloss":1.2,"shine":70.0,"rim":0.15,"wrap":0.3})
+	var saucer_out = profile([[0,0],[0.42,0],[0.46,0.015],[0.5,0.04],[0.88,0.08],[1.06,0.15],[1.09,0.17]])
+	var saucer_in = profile([[1.09,0.17],[1.06,0.175],[0.88,0.115],[0.56,0.085],[0.5,0.075],[0,0.075]])
+	K.put(cup,K.lathe(saucer_out,80),sage)
+	K.put(cup,K.lathe(saucer_in,80),white)
+	var bowl_out = profile([[0,0.075],[0.27,0.075],[0.29,0.09],[0.29,0.13],[0.33,0.16],[0.52,0.34],[0.66,0.58],[0.71,0.74],[0.725,0.79]])
+	var bowl_in = profile([[0.725,0.79],[0.71,0.8],[0.69,0.77],[0.645,0.6],[0.5,0.38],[0.3,0.22],[0,0.2]])
+	K.put(cup,K.lathe(bowl_out,80),sage)
+	K.put(cup,K.lathe(bowl_in,80),white)
 	var path = PackedVector3Array()
-	for i in range(15):
-		var a = -PI*0.45+PI*0.9*i/14.0
-		path.append(Vector3(0.68+cos(a)*0.17,0.48+sin(a)*0.15,0))
+	for i in range(17):
+		var a = -PI*0.55+PI*1.05*i/16.0
+		path.append(Vector3(0.7+cos(a)*0.15,0.5+sin(a)*0.16,0))
 	var radii = PackedFloat32Array()
-	for i in range(15): radii.append(0.04)
-	K.put(cup,K.sweep(path,K.circle_section(10,0.7),radii,0.0,true,Vector3.FORWARD),ceramic)
-	contact_shadow(cup,Vector3.ZERO,1.0)
+	for i in range(17): radii.append(0.035+0.012*sin(PI*i/16.0))
+	K.put(cup,K.sweep(path,K.circle_section(12,0.6),radii,0.0,true,Vector3.FORWARD),sage)
+	# Teaspoon resting on the saucer.
+	var steel = K.steel()
+	var sp = Node3D.new()
+	sp.position = Vector3(0.38,0.12,0.72)
+	sp.rotation = Vector3(0,-0.5,0)
+	cup.add_child(sp)
+	K.put(sp,K.lathe(profile([[0,0],[0.07,0.005],[0.1,0.025],[0.095,0.03],[0,0.02]]),24),steel,Vector3.ZERO,Vector3.ZERO,Vector3(1,1,1.5))
+	K.put(sp,K.sweep(PackedVector3Array([Vector3(0.1,0.02,0),Vector3(0.34,0.04,0),Vector3(0.62,0.07,0)]),K.circle_section(8,0.4),PackedFloat32Array([0.02,0.016,0.024]),0.0,true),steel)
+	# A shortbread heart.
+	var biscuit = K.food(Color("f0c57e"),{"grain":0.35,"grain_color":Color("d49a50"),"grain_scale":30.0,"gloss":0.2})
+	var hb = Node3D.new()
+	hb.position = Vector3(-0.62,0.11,0.6)
+	hb.rotation = Vector3(0,0.6,0)
+	cup.add_child(hb)
+	var heart_pts = PackedVector2Array()
+	for i in range(40):
+		var a = -TAU*i/40.0
+		heart_pts.append(Vector2(16.0*pow(sin(a),3),13.0*cos(a)-5.0*cos(2*a)-2.0*cos(3*a)-cos(4*a))/17.0*0.16)
+	var hp = PackedVector3Array([Vector3(0,0,0),Vector3(0,0.05,0)])
+	K.put(hb,K.sweep(hp,heart_pts,PackedFloat32Array([1.0,1.0]),0.0,true,Vector3.FORWARD),biscuit,Vector3.ZERO,Vector3(PI*0.5,0,0))
+	contact_shadow(cup,Vector3.ZERO,1.05)
+
 
 func cocoa_mug(parent: Node3D) -> Node3D:
 	var mug = Node3D.new()
@@ -1205,3 +1253,21 @@ func cocoa_mug(parent: Node3D) -> Node3D:
 	K.put(mug,K.sweep(path,K.circle_section(10,0.7),radii,0.0,true,Vector3.FORWARD),glaze)
 	contact_shadow(mug,Vector3.ZERO,0.55)
 	return mug
+
+
+## Clear muscat jelly: a lightly tinted, glossy, see-through body.
+func jelly_mat() -> ShaderMaterial:
+	var m = ShaderMaterial.new()
+	m.shader = K.GLASS
+	m.set_shader_parameter("tint",Color(0.52,0.82,0.22))
+	m.set_shader_parameter("body",0.6)
+	m.set_shader_parameter("edge",0.7)
+	m.set_shader_parameter("reflections",1.2)
+	m.render_priority = 0
+	return m
+
+func jelly_top_mat() -> ShaderMaterial:
+	var m = jelly_mat()
+	m.set_shader_parameter("body",0.5)
+	m.render_priority = 1
+	return m

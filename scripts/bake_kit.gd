@@ -28,7 +28,7 @@ static var line_width := 2.0
 ## Lathe a profile of (radius, height) points around the Y axis. The
 ## profile's order sets which way the surface faces: bottom → top for an
 ## outside surface, top → bottom for an inside one.
-static func lathe(profile: PackedVector2Array, seg: int = 48, uv_v: bool = true) -> ArrayMesh:
+static func lathe(profile: PackedVector2Array, seg: int = 48, uv_v: bool = true, a_from: float = 0.0, a_to: float = TAU) -> ArrayMesh:
 	var verts = PackedVector3Array()
 	var norms = PackedVector3Array()
 	var uvs = PackedVector2Array()
@@ -41,7 +41,7 @@ static func lathe(profile: PackedVector2Array, seg: int = 48, uv_v: bool = true)
 		var t = profile[mini(i+1,n-1)]-profile[maxi(i-1,0)]
 		var nn = Vector2(t.y,-t.x).normalized()
 		for j in range(seg+1):
-			var a = TAU*j/seg
+			var a = lerpf(a_from,a_to,float(j)/seg)
 			var ca = cos(a)
 			var sa = sin(a)
 			verts.append(Vector3(ca*profile[i].x,profile[i].y,sa*profile[i].x))
@@ -246,12 +246,14 @@ static func food(c: Color, opt: Dictionary = {}) -> ShaderMaterial:
 	var m = ShaderMaterial.new()
 	m.shader = FOOD
 	m.set_shader_parameter("base_color",c)
-	for key in ["gloss","shine","rim","wrap","grain","grain_scale","translucency","glow","brown_top"]:
+	for key in ["gloss","shine","rim","wrap","grain","grain_scale","translucency","glow","brown_top","brown_band","dust"]:
 		if opt.has(key): m.set_shader_parameter(key,opt[key])
 	if opt.has("grain_color"): m.set_shader_parameter("grain_color",opt.grain_color)
 	if opt.has("shade"): m.set_shader_parameter("shade_color",opt.shade)
 	if opt.has("gold"): m.set_shader_parameter("gold_color",opt.gold)
 	if opt.has("burnt"): m.set_shader_parameter("burnt_color",opt.burnt)
+	if opt.has("dust_color"): m.set_shader_parameter("dust_color",opt.dust_color)
+	if opt.has("heat_dir"): m.set_shader_parameter("heat_dir",opt.heat_dir)
 	var line = opt.get("line",true)
 	if line is bool and line == false: return m
 	var lc: Color = line if line is Color else ink_for(c)
@@ -323,3 +325,35 @@ static func put(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3 = Vector
 	n.scale = scl
 	parent.add_child(n)
 	return n
+
+
+## A lathe whose wall is fluted (tart tins, ramekins, paper liners).
+static func fluted(profile: PackedVector2Array, flutes: int, depth: float, seg: int = 96, from_y: float = -1e9, to_y: float = 1e9) -> ArrayMesh:
+	var m = lathe(profile,seg)
+	var arr = m.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	for i in range(v.size()):
+		var p = v[i]
+		if p.y < from_y or p.y > to_y: continue
+		var a = atan2(p.z,p.x)
+		var f = 1.0+depth*cos(a*flutes)
+		v[i] = Vector3(p.x*f,p.y,p.z*f)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = null
+	var st = SurfaceTool.new()
+	st.create_from_arrays(arr)
+	st.generate_normals()
+	return st.commit()
+
+## A ring of piped star-tip dough or cream (rosette cookies, rosettes).
+static func rosette_ring(radius: float, tube: float, turns: float = 1.15, rise: float = 0.0) -> ArrayMesh:
+	var path = PackedVector3Array()
+	var radii = PackedFloat32Array()
+	var steps = int(48*turns)
+	for i in range(steps+1):
+		var u = float(i)/steps
+		var a = u*turns*TAU
+		var r = radius*(1.0-0.18*maxf(0.0,u-0.85)/0.15*(1.0 if turns > 1.0 else 0.0))
+		path.append(Vector3(cos(a)*r,u*rise,sin(a)*r))
+		radii.append(tube*(1.0 if u < 0.9 else lerpf(1.0,0.4,(u-0.9)/0.1)))
+	return sweep(path,star_section(8,0.72,4),radii,TAU*2.0,true)

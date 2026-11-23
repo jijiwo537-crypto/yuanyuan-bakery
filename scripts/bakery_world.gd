@@ -1410,12 +1410,12 @@ func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Nod
 	root.position = pos
 	root.scale = Vector3.ONE*size
 	# Dishes rebuilt with the making scenes' own glassware and food.
-	if Bake3D.has_model(rid):
+	if BakeFood3D.has_model(rid):
 		var held = Node3D.new()
-		held.scale = Vector3.ONE*(0.26 if rid.begins_with("parfait") or rid.begins_with("soda") else 0.3)
+		held.scale = Vector3.ONE*(0.26 if rid.begins_with("parfait") or rid.begins_with("soda") else (0.36 if rid in BakeFood3D.FOOD_MODELS else 0.3))
 		root.add_child(held)
-		if not kind.begins_with("drink") and not rid.begins_with("parfait") and rid != "grape_jelly": cylinder(root,Vector3(0,0.035,0),0.42,0.065,"fff2dc")
-		Bake3D.build_model(held,rid)
+		if not kind.begins_with("drink") and not rid.begins_with("parfait") and rid != "grape_jelly" and not (rid in BakeFood3D.FOOD_MODELS): cylinder(root,Vector3(0,0.035,0),0.42,0.065,"fff2dc")
+		BakeFood3D.build_model(held,rid)
 		return root
 	if not kind.begins_with("drink"): cylinder(root,Vector3(0,0.035,0),0.42,0.065,"fff2dc")
 	match kind:

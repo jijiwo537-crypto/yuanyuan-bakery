@@ -26,7 +26,15 @@ func run() -> void:
 		var dish = {}
 		for r in cat.recipes:
 			if str(r.id) == p[0]: dish = r
-		if not stage.build(dish,p[1]):
+		if p[1] == "model":
+			stage.clear()
+			stage.set_root = Node3D.new()
+			stage.world_root.add_child(stage.set_root)
+			BakeFood3D.build_model(stage.set_root,p[0])
+			stage.cam.position = Vector3(0,3.0,5.2)
+			stage.cam.fov = 28
+			stage.cam.look_at(Vector3(0,0.75,0))
+		elif not stage.build(dish,p[1]):
 			print("NO SCENE ",shot)
 			continue
 		stage.show_3d(true)

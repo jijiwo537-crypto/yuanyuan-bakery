@@ -15,6 +15,7 @@ uniform float foam = 0.0;
 uniform float fizz = 0.0;
 uniform float art = 0.0;
 uniform float heart = 0.0;
+uniform float tulip = 0.0;
 uniform vec4 milk_color : source_color = vec4(1.0, 0.98, 0.94, 1.0);
 uniform float swirl = 0.0;
 uniform float swirl_speed = 3.0;
@@ -56,7 +57,30 @@ void fragment() {
 		cr = mix(cr, crema_color.rgb * 1.2, smoothstep(0.55, 1.0, r) * 0.6);
 		c = mix(c, cr, crema);
 	}
-	if (art > 0.0) {
+	if (art > 0.0 && tulip > 0.5) {
+		// A tulip: three nested hearts pushed into each other from the
+		// near side, each fringed with a fine line of crema, then the pour
+		// pulled up through the middle.
+		float m = 0.0;
+		float rings = 0.0;
+		for (int i = 0; i < 3; i++) {
+			float fi = float(i);
+			float grow = smoothstep(fi * 0.26, fi * 0.26 + 0.3, art);
+			vec2 c0 = vec2(0.0, 0.34 - fi * 0.3);
+			float sz = (0.46 - fi * 0.08) * grow;
+			if (sz < 0.01) continue;
+			vec2 qq = (p - c0) / sz;
+			float d0 = heart_sdf(vec2(qq.x * 0.9, -qq.y + 0.55) * 0.7) / 0.7;
+			m = max(m, 1.0 - smoothstep(-0.03, 0.03, d0));
+			rings = max(rings, (1.0 - smoothstep(0.0, 0.06, abs(d0 + 0.1))) * grow * step(0.5, fi + 0.6));
+		}
+		float pull = smoothstep(0.88, 1.0, heart);
+		float line = (1.0 - smoothstep(0.012, 0.03, abs(p.x))) * step(-0.62, p.y) * step(p.y, 0.62) * pull;
+		vec3 milk = milk_color.rgb * (0.98 - 0.04 * smoothstep(0.0, 0.8, length(p)));
+		c = mix(c, milk, m);
+		c = mix(c, crema_color.rgb * 0.95, rings * 0.75 * m);
+		c = mix(c, crema_color.rgb, line * 0.8);
+	} else if (art > 0.0) {
 		// White microfoam blooms from the centre; as `heart` rises the bloom
 		// is pushed forward and pulled through into a heart with a tail.
 		vec2 q = p / max(0.05, art * 0.56);
@@ -68,9 +92,13 @@ void fragment() {
 		tail = max(tail, -q.y - 1.25);
 		tail = max(tail, q.y - 0.4);
 		if (heart > 0.85) d = min(d, mix(1.0, tail, (heart - 0.85) / 0.15));
-		float m = 1.0 - smoothstep(-0.04, 0.04, d);
+		float m = 1.0 - smoothstep(-0.03, 0.03, d);
 		float rim = smoothstep(0.0, 0.14, -d) * 0.1;
 		vec3 milk = milk_color.rgb * (0.97 + rim) - vec3(0.02, 0.03, 0.05) * smoothstep(-0.25, 0.0, d);
+		// Fine waves of crema left inside the heart as the milk was pushed in.
+		float waves = (1.0 - smoothstep(0.0, 0.03, abs(d + 0.2))) * 0.5 + (1.0 - smoothstep(0.0, 0.025, abs(d + 0.38))) * 0.35;
+		waves *= smoothstep(0.3, 0.9, heart) * step(q.y, 0.45);
+		milk = mix(milk, crema_color.rgb * 1.12, waves * 0.55);
 		c = mix(c, milk, m);
 	}
 	if (foam > 0.0) {

@@ -89,13 +89,13 @@ const MECH = {
 	"whisk":"tap","froth":"tap","shake":"tap","knead":"tap","mash":"tap","stir":"tap","chasen":"tap",
 	"bake":"time","toast":"time","waffle":"time","fry":"time","griddle":"time","crepe":"time","oven":"time",
 	"pipe":"hold","pour":"hold","spread":"hold","drizzle":"hold","dip":"hold","scoop":"hold","layer":"hold",
-	"foam":"hold","wrap":"hold","fill":"hold","ladle":"hold","glaze":"hold","piping":"hold",
+	"foam":"hold","wrap":"hold","fill":"hold","ladle":"hold","glaze":"hold","piping":"hold","dust":"hold",
 }
 const NAMES = {
 	"whisk":"打發","froth":"打奶泡","shake":"搖茶","knead":"揉麵團","mash":"搗草莓","stir":"攪拌","chasen":"刷抹茶",
 	"bake":"烘烤","toast":"烤吐司","waffle":"烤鬆餅","fry":"油炸","griddle":"煎烤","crepe":"煎餅皮","oven":"烘烤",
 	"pipe":"擠花","pour":"倒入","spread":"抹醬","drizzle":"淋醬","dip":"淋糖霜","scoop":"放冰淇淋","layer":"疊層",
-	"foam":"鋪奶蓋","wrap":"包餡","fill":"灌內餡","ladle":"倒內餡","glaze":"淋鏡面","piping":"擠花",
+	"foam":"鋪奶蓋","wrap":"包餡","fill":"灌內餡","ladle":"倒內餡","glaze":"淋鏡面","piping":"擠花","dust":"撒糖粉",
 }
 const HINTS = {
 	"whisk":"連點打發！","froth":"連點打出奶泡！","shake":"連點搖晃！","knead":"連點揉麵！","mash":"連點搗碎！","stir":"連點攪拌！","chasen":"連點刷茶！",
@@ -103,6 +103,7 @@ const HINTS = {
 	"pipe":"按住擠花，到金色放開！","pour":"按住倒入，到金色放開！","spread":"按住抹醬，到金色放開！","drizzle":"按住淋醬，到金色放開！","dip":"按住淋糖霜，到金色放開！",
 	"scoop":"按住放冰淇淋，到金色放開！","layer":"按住疊層，到金色放開！","foam":"按住鋪奶蓋，到金色放開！","wrap":"按住包起來，到金色放開！",
 	"fill":"按住灌餡，到金色放開！","ladle":"按住倒入，到金色放開！","glaze":"按住淋鏡面，到金色放開！","piping":"按住擠花，到金色放開！",
+	"dust":"按住撒糖粉，到金色放開！",
 }
 
 func mech(verb: String = "") -> String:

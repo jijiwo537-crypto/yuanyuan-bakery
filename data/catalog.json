@@ -784,7 +784,8 @@
    "flavor": "plain",
    "steps": [
     "knead",
-    "fry"
+    "fry",
+    "dust"
    ],
    "rarity": 0,
    "desc": "薄薄一層糖霜，咬下去鬆鬆軟軟。"
