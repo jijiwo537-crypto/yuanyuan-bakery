@@ -445,7 +445,7 @@ func build_waffle(id: String) -> void:
 	hinge.rotation.x = -1.25
 	for mi in lid.find_children("*","MeshInstance3D",true,false): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var raw = Color("fbe8b8")
-	var mat = bake_mat(raw,Color("e6ad5e"),{"brown_top":0.35,"grain":0.12,"gloss":0.45,"wrap":0.2})
+	var mat = bake_mat(raw,Color("cf8b3c"),{"brown_top":0.5,"grain":0.25,"grain_color":Color("b87430"),"grain_scale":30.0,"gloss":0.45,"wrap":0.2})
 	K.put(iron,waffle_mesh(1.02,0.18),mat,Vector3(0,0.33,0))
 	var steam = steam_cards(4,Vector3(0,1.0,0.6),0.6)
 	frame(Vector3(0,4.3,3.3),Vector3(0,0.4,-0.1),31)
@@ -456,51 +456,64 @@ func build_waffle(id: String) -> void:
 		# Steam pours out while the batter is wet and dwindles as it crisps.
 		set_steam(steam,1.1*(1.0-cooked(d,z)*0.85),overdone(d,z)*1.2)
 
-## A round Belgian waffle: deep square pockets, rounded rim.
-func waffle_mesh(r: float, h: float) -> ArrayMesh:
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n_grid = 72
-	var cell = r*2.0/n_grid
-	var heights = {}
-	var height_at = func(x: float, z: float) -> float:
-		var rr = sqrt(x*x+z*z)/r
-		var u = fposmod(x/(r*0.26)+0.5,1.0)-0.5
-		var v = fposmod(z/(r*0.26)+0.5,1.0)-0.5
-		var pocket = smoothstep(0.34,0.24,maxf(absf(u),absf(v)))
-		var edge = smoothstep(1.0,0.86,rr)
-		return h*(0.35+0.65*edge)-h*0.55*pocket*smoothstep(0.92,0.8,rr)
-	for i in range(n_grid):
-		for j in range(n_grid):
-			var x0 = -r+i*cell
-			var z0 = -r+j*cell
-			var quad = [Vector2(x0,z0),Vector2(x0+cell,z0),Vector2(x0+cell,z0+cell),Vector2(x0,z0+cell)]
-			var inside = true
-			for q in quad:
-				if q.length() > r: inside = false
-			if not inside: continue
-			var pts = []
-			for q in quad: pts.append(Vector3(q.x,height_at.call(q.x,q.y),q.y))
-			for tri in [[0,1,2],[0,2,3]]:
-				for k in tri:
-					st.set_uv(Vector2(pts[k].x,pts[k].z))
-					st.add_vertex(pts[k])
-	# Rounded side wall down to the base.
-	var seg = 96
-	for i in range(seg):
-		var a0 = TAU*i/seg
-		var a1 = TAU*(i+1)/seg
-		var rr = r*0.985
-		var p0 = Vector3(cos(a0)*rr,0,sin(a0)*rr)
-		var p1 = Vector3(cos(a1)*rr,0,sin(a1)*rr)
-		var q0 = Vector3(p0.x,height_at.call(p0.x,p0.z),p0.z)
-		var q1 = Vector3(p1.x,height_at.call(p1.x,p1.z),p1.z)
-		for v in [p0,p1,q1,p0,q1,q0]:
-			st.set_uv(Vector2(v.x,v.z))
-			st.add_vertex(v)
-	st.index()
-	st.generate_normals()
-	return st.commit()
+## Height of a round Belgian waffle's top at (x, z): deep rounded-square
+## pockets with flat floors on a square grid, ridges between them, and a
+## solid rim that rounds over and down to the plate.
+static func waffle_height(x: float, z: float, r: float, h: float) -> float:
+	var rr = sqrt(x*x+z*z)/r
+	var period = r*0.27
+	var u = fposmod(x/period+0.5,1.0)-0.5
+	var v = fposmod(z/period+0.5,1.0)-0.5
+	var u2 = u*u
+	var v2 = v*v
+	var d = sqrt(sqrt(u2*u2+v2*v2))
+	var pocket = smoothstep(0.44,0.3,d)*smoothstep(0.83,0.73,rr)
+	var e = clampf((rr-0.84)/0.16,0.0,1.0)
+	return h*sqrt(maxf(0.0,1.0-e*e))-h*0.62*pocket
+
+static var waffle_cache = {}
+
+## The waffle as a fine height field over a disc (a square grid mapped onto
+## the circle, so the rim is smooth), normals taken from the surface itself.
+## Built once per size and shared.
+func waffle_mesh(r: float, h: float, n: int = 144) -> ArrayMesh:
+	var key = "%.3f_%.3f_%d" % [r,h,n]
+	if waffle_cache.has(key): return waffle_cache[key]
+	var w = n+1
+	var verts = PackedVector3Array()
+	verts.resize(w*w)
+	var uvs = PackedVector2Array()
+	uvs.resize(w*w)
+	for j in range(w):
+		var b = float(j)/n*2.0-1.0
+		for i in range(w):
+			var a = float(i)/n*2.0-1.0
+			var x = a*sqrt(1.0-b*b*0.5)*r
+			var z = b*sqrt(1.0-a*a*0.5)*r
+			verts[j*w+i] = Vector3(x,waffle_height(x,z,r,h),z)
+			uvs[j*w+i] = Vector2(x,z)
+	var norms = PackedVector3Array()
+	norms.resize(w*w)
+	for j in range(w):
+		for i in range(w):
+			var dx = verts[j*w+mini(i+1,n)]-verts[j*w+maxi(i-1,0)]
+			var dz = verts[mini(j+1,n)*w+i]-verts[maxi(j-1,0)*w+i]
+			var nn = dz.cross(dx)
+			if nn.y < 0.0: nn = -nn
+			norms[j*w+i] = nn.normalized() if nn.length() > 0.0000001 else Vector3.UP
+	var idx = PackedInt32Array()
+	idx.resize(n*n*6)
+	var c = 0
+	for j in range(n):
+		for i in range(n):
+			var a0 = j*w+i
+			var b0 = a0+w
+			idx[c] = a0; idx[c+1] = a0+1; idx[c+2] = b0
+			idx[c+3] = a0+1; idx[c+4] = b0+1; idx[c+5] = b0
+			c += 6
+	var mesh = K.commit(verts,norms,uvs,idx)
+	waffle_cache[key] = mesh
+	return mesh
 
 func cast_pan(r: float, at: Vector3 = Vector3.ZERO) -> Node3D:
 	var pan = Node3D.new()
@@ -760,7 +773,7 @@ func plate(at: Vector3 = Vector3.ZERO, r: float = 1.2, parent: Node3D = null) ->
 
 func sauce_mat(kind: String) -> ShaderMaterial:
 	match kind:
-		"honey": return K.food(Color("f3a62c"),{"gloss":2.0,"shine":90.0,"translucency":0.55,"rim":0.5,"wrap":0.3,"line":Color("b86a14")})
+		"honey": return K.food(Color("e8920f"),{"gloss":2.6,"shine":130.0,"translucency":0.7,"rim":0.7,"wrap":0.25,"line":Color("b0620a")})
 		"choco": return K.food(Color("4a2416"),{"gloss":2.2,"shine":100.0,"rim":0.45,"line":Color("2a120a")})
 		"milk": return K.food(Color("fffaf0"),{"gloss":1.6,"shine":80.0,"rim":0.35,"wrap":0.4,"line":Color("d9cbb4")})
 		"berry": return K.food(Color("d8203c"),{"gloss":2.0,"shine":90.0,"translucency":0.4,"rim":0.4})
@@ -773,18 +786,30 @@ func set_reveal(mat: ShaderMaterial, k: float) -> void:
 
 ## A ribbon of sauce laid in a zigzag over a surface at height y, revealed
 ## as it is poured (UV.x along the ribbon).
-func zigzag_sauce(parent: Node3D, y: float, width: float, rows: int, thick: float, kind: String) -> Dictionary:
+func zigzag_sauce(parent: Node3D, y: float, width: float, rows: int, thick: float, kind: String, surface: Callable = Callable()) -> Dictionary:
 	var path = PackedVector3Array()
 	var radii = PackedFloat32Array()
-	var steps = rows*24
+	var steps = rows*(90 if surface.is_valid() else 24)
 	for i in range(steps+1):
 		var u = float(i)/steps
 		var z = lerpf(-width*0.42,width*0.42,u)
 		var x = sin(u*PI*rows)*width*0.42*sqrt(maxf(0.0,1.0-pow(z/(width*0.5),2)))
-		path.append(Vector3(x,y+thick*0.4,z))
-		radii.append(thick)
+		# Syrup settles onto what it lands on: it dips over the pockets
+		# and thins a little where the hand moved fast.
+		var yy = y+thick*0.4
+		if surface.is_valid(): yy = surface.call(x,z)+thick*0.3
+		path.append(Vector3(x,yy,z))
+		var speed = absf(cos(u*PI*rows))
+		radii.append(thick*(1.12-0.3*speed)*(1.0+0.08*sin(u*53.0)))
+	if surface.is_valid():
+		# Syrup flows: no sharp steps where it meets a ridge.
+		for pass_i in range(3):
+			var sm = path.duplicate()
+			for i in range(2,path.size()-2):
+				sm[i].y = (path[i-2].y+path[i-1].y*2.0+path[i].y*2.0+path[i+1].y*2.0+path[i+2].y)/8.0
+			path = sm
 	var mat = sauce_mat(kind)
-	var mi = K.put(parent,K.sweep(path,K.circle_section(10,0.55),radii,0.0,true),mat)
+	var mi = K.put(parent,K.sweep(path,K.circle_section(12,0.42),radii,0.0,true),mat)
 	return {"mat":mat,"path":path,"node":mi}
 
 func path_point(path: PackedVector3Array, u: float) -> Vector3:
@@ -819,7 +844,7 @@ func waffle_on_plate(at: Vector3) -> Node3D:
 	var w = Node3D.new()
 	w.position = Vector3(0,0.09,0)
 	pl.add_child(w)
-	var mat = bake_mat(Color("fbe8b8"),Color("e6ad5e"),{"brown_top":0.35,"grain":0.12,"gloss":0.45})
+	var mat = bake_mat(Color("fbe8b8"),Color("cf8b3c"),{"brown_top":0.5,"grain":0.25,"grain_color":Color("b87430"),"grain_scale":30.0,"gloss":0.45})
 	mat.set_shader_parameter("brown",1.0)
 	K.put(w,waffle_mesh(1.0,0.18),mat)
 	return pl
@@ -1067,21 +1092,56 @@ func build_drizzle(id: String) -> void:
 		waffle_on_plate(Vector3.ZERO)
 		y = 0.27
 		if flavor == "honey":
-			butter = K.put(root,K.rounded_box(Vector3(0.34,0.16,0.3),0.05,3),K.food(Color("fff0a8"),{"gloss":1.0,"shine":40.0,"wrap":0.4}),Vector3(0.05,0.34,0.05),Vector3(0,0.4,0))
+			butter = K.put(root,K.rounded_box(Vector3(0.34,0.14,0.3),0.05,3),K.food(Color("fff3b0"),{"gloss":1.2,"shine":45.0,"wrap":0.4,"translucency":0.2}),Vector3(0.05,0.33,0.05),Vector3(0,0.4,0))
 	var kind = {"honey":"honey","choco":"choco","milk":"milk"}.get(flavor,"honey")
-	var zz = zigzag_sauce(root,y,width,5 if not on_donut else 4,0.045 if not on_donut else 0.035,kind)
+	var surface = Callable()
 	if on_donut:
-		# On a ring the zigzag runs across the top of the donut.
-		pass
+		# Across a ring: on the dough it lies on top, over the hole it sags.
+		surface = func(x: float, z: float) -> float:
+			var r = sqrt(x*x+z*z)
+			return 0.08+top_of_donut(clampf(r,0.3,0.58))-0.09*smoothstep(0.3,0.2,r)
+	else:
+		surface = func(x: float, z: float) -> float:
+			var top = waffle_height(x,z,1.0,0.18)
+			# Bridges the pockets rather than filling them to the floor.
+			return 0.09+maxf(top,0.18-0.035)
+	var zz = zigzag_sauce(root,y,width,5 if not on_donut else 4,0.05 if not on_donut else 0.035,kind,surface)
+	# Syrup seeping into the pockets it crosses, each filling in turn.
 	var pools = []
-	if kind == "honey":
-		var hm = sauce_mat("honey")
-		for i in range(10):
-			var a = i*2.399
-			var r = 0.2+0.6*fposmod(i*0.618,1.0)
-			var pdl = K.put(root,K.disc(0.1,20),hm,Vector3(cos(a)*r,0.255,sin(a)*r))
-			pdl.visible = false
-			pools.append(pdl)
+	var pool_at = []
+	if not on_donut and kind in ["honey","choco"]:
+		var pm = sauce_mat(kind)
+		pm.next_pass = null
+		var period = 0.27
+		for gi in range(-4,5):
+			for gj in range(-4,5):
+				var pc = Vector2(gi*period,gj*period)
+				if pc.length() > 0.7: continue
+				var best = 9.0
+				var best_u = 0.0
+				for pi in range(0,zz.path.size(),3):
+					var q = Vector2(zz.path[pi].x,zz.path[pi].z)
+					var dd = q.distance_to(pc)
+					if dd < best:
+						best = dd
+						best_u = float(pi)/(zz.path.size()-1)
+				if best > 0.11: continue
+				var floor_y = 0.09+0.18*0.38
+				var pdl = K.put(root,K.disc(0.43*period,28),pm,Vector3(pc.x,floor_y+0.18*0.62*0.5,pc.y))
+				pdl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				pdl.visible = false
+				pools.append(pdl)
+				pool_at.append(best_u)
+	var melt: MeshInstance3D = null
+	if butter:
+		var mm = K.food(Color("fff0a0"),{"gloss":1.6,"shine":60.0,"translucency":0.4,"line":false})
+		melt = K.put(root,K.disc(0.3,32),mm,Vector3(0.05,0.275,0.05))
+		melt.scale = Vector3(0.01,1,0.01)
+	# The thin thread of syrup falling from the dipper or bottle.
+	var thread_m = sauce_mat(kind)
+	thread_m.next_pass = null
+	var thread = K.put(root,K.sweep(PackedVector3Array([Vector3.ZERO,Vector3(0,-0.5,0),Vector3(0,-1,0)]),K.circle_section(8),PackedFloat32Array([0.016,0.011,0.014]),0.0,false),thread_m)
+	thread.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var tool = Node3D.new()
 	root.add_child(tool)
 	if kind == "honey":
@@ -1102,12 +1162,19 @@ func build_drizzle(id: String) -> void:
 		var k: float = s.get("k",0.0)
 		set_reveal(zz.mat,k)
 		var tip = path_point(zz.path,k)
-		tool.position = tip+Vector3(0,0.35 if kind == "honey" else 0.12,0)
+		var lift = 0.35 if kind == "honey" else 0.12
+		tool.position = tip+Vector3(0,lift,0)
 		tool.visible = k < 0.995
+		thread.position = tip+Vector3(0,lift,0)
+		thread.scale = Vector3(1,lift,1)
+		thread.visible = k > 0.005 and k < 0.995 and s.get("holding",false)
 		if butter:
-			butter.scale = Vector3(1.0+0.2*k,lerpf(1.0,0.45,k),1.0+0.2*k)
+			butter.scale = Vector3(1.0+0.25*k,lerpf(1.0,0.5,k),1.0+0.25*k)
+			melt.scale = Vector3.ONE*maxf(0.01,k)
 		for i in range(pools.size()):
-			pools[i].visible = k > 0.2+i*0.07
+			var g = clampf((k-pool_at[i])/0.06,0.0,1.0)
+			pools[i].visible = g > 0.01
+			pools[i].scale = Vector3(lerpf(0.5,1.0,g),1,lerpf(0.5,1.0,g))
 		if sp: sp.visible = k > 0.85
 
 # ====================================================================== dip
