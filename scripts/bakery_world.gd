@@ -1371,6 +1371,7 @@ func warm_up() -> void:
 	warm_view.queue_free()
 
 static var recipe_kinds: Array = []
+static var recipe_ids: Array = []
 static var recipe_flavors: Array = []
 
 ## A dessert for the shop floor: built once per dish as a template, then
@@ -1400,12 +1401,22 @@ func dessert(parent: Node3D, pos: Vector3, index: int, size: float = 1.0) -> Nod
 		for r in JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json")).recipes:
 			recipe_kinds.append(str(r.get("kind","pudding")))
 			recipe_flavors.append(str(r.get("flavor","")))
+			recipe_ids.append(str(r.get("id","")))
 	var kind = recipe_kinds[clampi(index,0,recipe_kinds.size()-1)]
 	var flavor = recipe_flavors[clampi(index,0,recipe_flavors.size()-1)]
+	var rid = recipe_ids[clampi(index,0,recipe_ids.size()-1)]
 	var root = Node3D.new()
 	parent.add_child(root)
 	root.position = pos
 	root.scale = Vector3.ONE*size
+	# Dishes rebuilt with the making scenes' own glassware and food.
+	if Bake3D.has_model(rid):
+		var held = Node3D.new()
+		held.scale = Vector3.ONE*(0.26 if rid.begins_with("parfait") or rid.begins_with("soda") else 0.3)
+		root.add_child(held)
+		if not kind.begins_with("drink") and not rid.begins_with("parfait") and rid != "grape_jelly": cylinder(root,Vector3(0,0.035,0),0.42,0.065,"fff2dc")
+		Bake3D.build_model(held,rid)
+		return root
 	if not kind.begins_with("drink"): cylinder(root,Vector3(0,0.035,0),0.42,0.065,"fff2dc")
 	match kind:
 		"prism":

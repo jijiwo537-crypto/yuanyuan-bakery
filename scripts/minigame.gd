@@ -26,6 +26,8 @@ var needle = 0.0
 var heat = 0.0
 var scenes: BakeScenes
 var stage: Control
+var stage3d: BakeStage
+var use3d := false
 var verdict = ""
 var verdict_t = 0.0
 var verdict_good = false
@@ -74,6 +76,13 @@ func _ready() -> void:
 	stage.draw.connect(draw_stage)
 	add_child(stage)
 	scenes.g = stage
+	# Steps with a 3D scene show it in a window set into the card instead.
+	stage3d = BakeStage.new()
+	stage3d.show_behind_parent = true
+	stage3d.visible = false
+	add_child(stage3d)
+	resized.connect(place_stage3d)
+	visibility_changed.connect(func(): if not visible and is_instance_valid(stage3d): stage3d.show_3d(false))
 
 ## Which touch each step takes.
 const MECH = {
@@ -145,6 +154,18 @@ func begin_step() -> void:
 	intro = 1.0
 	armed = false
 	need = maxi(3,6-int(tools.get("whisk",0)))
+	use3d = false
+	if is_instance_valid(stage3d):
+		place_stage3d()
+		use3d = stage3d.build(dish,current())
+		stage3d.show_3d(use3d)
+
+## The 3D window: inside the card's edge, under the chips and prompts.
+func place_stage3d() -> void:
+	if not is_instance_valid(stage3d): return
+	stage3d.position = Vector2(10,10)
+	stage3d.size = size-Vector2(20,20)
+	stage3d.fit()
 
 func current() -> String:
 	return steps[step] if step < steps.size() else ""
@@ -351,6 +372,21 @@ func stage_scale() -> float:
 
 func sync_stage() -> void:
 	if not is_instance_valid(stage): return
+	stage.visible = not use3d
+	if use3d:
+		var b = band()
+		var center = (b.x+b.y)*0.5
+		var state = {"t":t,"shake":shake,"holding":holding,"d":heat,"taps":taps,"need":need,"zone":zone_half(),
+			"over":clampf((fill-b.y)/maxf(0.05,1.05-b.y),0.0,1.0)}
+		match mech():
+			"tap": state.k = clampf(float(taps)/maxf(1.0,need),0.0,1.0)
+			"hold": state.k = clampf(fill/center,0.0,1.0)
+			_: state.k = heat
+		# Keep the subject clear of the gauge (right) and the prompts (bottom).
+		stage3d.cam.h_offset = 0.28 if mech() == "hold" else 0.0
+		stage3d.cam.v_offset = -0.22
+		stage3d.update(state)
+		return
 	stage.position = stage_center()
 	stage.scale = Vector2.ONE*stage_scale()
 	stage.queue_redraw()
