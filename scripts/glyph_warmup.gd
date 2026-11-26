@@ -16,7 +16,11 @@ const OUTLINED = [[13,4],[14,5],[15,5],[18,6],[20,6],[21,9],[22,8],[24,4],[24,6]
 var jobs: Array = []
 var text = ""
 var cursor = 0
+var rare = ""
 var busy: Callable
+## Microseconds spent rasterising so far and the worst single frame (profiling).
+static var spent := 0
+static var worst := 0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -24,15 +28,36 @@ func _ready() -> void:
 	text = gather()
 	var bold = UIKit.bold()
 	var regular = UIKit.font()
+	# Characters the game font lacks (✦, ▸ …) come from a system fallback
+	# font: each new size starts a font search, 5–9 ms on a desktop. They
+	# are kept apart so that work only happens on menus.
+	var base: Font = regular
+	var common = ""
+	rare = ""
+	for ch in text:
+		if base.has_char(ch.unicode_at(0)): common += ch
+		else: rare += ch
+	text = common
+	var plan: Array = []
 	# Digits, punctuation and Latin first: they change every second.
-	for s in SIZES_BOLD: jobs.append([bold,s,0])
-	for p in OUTLINED: jobs.append([bold,p[0],p[1]])
+	for s in SIZES_BOLD: plan.append([bold,s,0])
+	for p in OUTLINED: plan.append([bold,p[0],p[1]])
 	# The common outline widths at the common sizes (result stamp, ribbons,
 	# buttons), so a sheet's first frame never rasterises outlines.
 	for size in [18,20,22,24,26,28,30]:
 		for w in [3,4,5,6,7]:
-			if not OUTLINED.has([size,w]): jobs.append([bold,size,w])
-	for s in SIZES_REGULAR: jobs.append([regular,s,0])
+			if not OUTLINED.has([size,w]): plan.append([bold,size,w])
+	for s in SIZES_REGULAR: plan.append([regular,s,0])
+	# [font, size, outline, characters, heavy]. Heavy work (large or thickly
+	# outlined glyphs, fallback symbols) waits for menus; during service
+	# only light glyphs are rasterised, within a sliver of each frame.
+	for p in plan: jobs.append([p[0],p[1],p[2],text,heavy(p[1],p[2])])
+	if not rare.is_empty():
+		for p in plan: jobs.append([p[0],p[1],p[2],rare,true])
+
+## A glyph worth a noticeable stall if rasterised mid-service.
+static func heavy(size: int, outline: int) -> bool:
+	return size >= 30 or outline >= 7
 
 ## Every character in the game's text: scripts, data and the latin set.
 static func gather() -> String:
@@ -67,12 +92,30 @@ func _draw() -> void:
 	# A few milliseconds on menus; a sliver while the shop is busy.
 	var budget = 500 if busy.is_valid() and busy.call() else 4000
 	var start = Time.get_ticks_usec()
-	while not jobs.is_empty() and Time.get_ticks_usec()-start < budget:
+	# One character per step, the clock checked after each: a 24-character
+	# chunk at a large outlined size rasterised for several milliseconds in
+	# one go (5 ms a frame on a desktop, ~30 ms on a phone, during service),
+	# far past the budget that is only checked between steps.
+	var service = busy.is_valid() and busy.call()
+	while Time.get_ticks_usec()-start < budget:
+		# During service, the first light job; heavy ones wait for menus.
+		var at = -1
+		for i in range(jobs.size()):
+			if not service or not jobs[i][4]:
+				at = i
+				break
+		if at < 0: break
+		if at != 0:
+			jobs.push_front(jobs.pop_at(at))
+			cursor = 0
 		var job: Array = jobs[0]
-		var chunk = text.substr(cursor,24)
-		if job[2] > 0: draw_string_outline(job[0],Vector2.ZERO,chunk,HORIZONTAL_ALIGNMENT_LEFT,-1,job[1],job[2],Color.WHITE)
-		draw_string(job[0],Vector2.ZERO,chunk,HORIZONTAL_ALIGNMENT_LEFT,-1,job[1],Color.WHITE)
-		cursor += 24
-		if cursor >= text.length():
+		var ch = str(job[3]).substr(cursor,1)
+		if job[2] > 0: draw_string_outline(job[0],Vector2.ZERO,ch,HORIZONTAL_ALIGNMENT_LEFT,-1,job[1],job[2],Color.WHITE)
+		draw_string(job[0],Vector2.ZERO,ch,HORIZONTAL_ALIGNMENT_LEFT,-1,job[1],Color.WHITE)
+		cursor += 1
+		if cursor >= str(job[3]).length():
 			cursor = 0
 			jobs.pop_front()
+	var used = Time.get_ticks_usec()-start
+	spent += used
+	worst = maxi(worst,used)

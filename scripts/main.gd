@@ -142,7 +142,18 @@ func _ready() -> void:
 	PopText.prewarm(ui,[[digits+" EXP",32],[digits,48],[digits,40],[digits,32],[digits+"好感度 Lv.UPGRADE!★",40],["LEVEL UP!★"+digits,48],["LEVEL UP!",104],
 		["完美出爐！NEW",70],["好吃！完成！",58],["下一份！小圓圓送餐中吃完還想再點！",32],
 		["MISSOK",44],["OK",48],["GOOD",54],["GREAT",64],["PERFECT!",84],
-		["開店囉!打烊囉故事完成第章0123456789！",118,"ceremony"],["UP!JUMPWHITEBLUPRGODSTARYNIH日常珍藏夢幻傳說星夜",48],["UP!JUMPWHITEBLUPRGODSTARYNIH",58],["午間尖峰！",58],["本日推薦VIP×2・尖峰+0123456789",32]])
+		["開店囉!打烊囉故事完成第章0123456789！",118,"ceremony"],
+		# Every size and look the game really draws (sizes snap to PopText
+		# tiers, and each look has its own outline widths). A combination
+		# missing here is rasterised on first use: "打烊囉" at 104 px with its
+		# three outlines took ~20 ms on a desktop, ~100+ ms on an iPhone.
+		["開店囉!打烊囉故事完成第章0123456789！",104,"ceremony"],
+		["下一份！小圓圓送餐中吃完還想再點！",26],["完美出爐！",58],
+		["MISS",44,"candy"],["OK",48,"candy"],["GOOD",54,"candy"],["GREAT",64,"candy"],["PERFECT!",84,"prism"],
+		["UP! WHITEBLUEPURPLEGOLDSTARRY NIGHTJUMP",58,"candy"],["UP! WHITEBLUEPURPLEGOLDSTARRY NIGHTJUMP",66,"candy"],["UP! WHITEBLUEPURPLEGOLDSTARRY NIGHTJUMP",74,"candy"],
+		["UP! WHITEBLUEPURPLEGOLDSTARRY NIGHTJUMP",82,"prism"],["UP! WHITEBLUEPURPLEGOLDSTARRY NIGHTJUMP",90,"prism"],
+		["日常珍藏夢幻傳說星夜虹光",48,"candy"],["日常珍藏夢幻傳說星夜虹光",48,"prism"],
+		["0123456789",58,"candy"],["0123456789",48,"candy"],["0123456789",40,"candy"],["0123456789",58,"prism"],["0123456789",48,"prism"],["0123456789",40,"prism"],["UP!JUMPWHITEBLUPRGODSTARYNIH日常珍藏夢幻傳說星夜",48],["UP!JUMPWHITEBLUPRGODSTARYNIH",58],["午間尖峰！",58],["本日推薦VIP×2・尖峰+0123456789",32]])
 	world.refresh_upgrade_props(state)
 	get_viewport().size_changed.connect(fit_playfield)
 	refresh()
@@ -1543,8 +1554,6 @@ func show_guest(index: int) -> void:
 	tag.size = Vector2(UIKit.bold().get_string_size(who.name,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+110,44)
 	tag.position = Vector2(18,-24)
 	conversation.add_child(tag)
-	var chat = story.line(str(who.id),"chat")
-	label(conversation,chat if not chat.is_empty() else str(who.lines[0]),Rect2(30,30,650,40),20,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 	if day_running and not story.offer(index).is_empty():
 		var talk = button(conversation,"聊一聊！",Rect2(30,78,180,46),func(): play_story(index),"honey",19)
 		talk.breathe = state.data.motion
@@ -2595,8 +2604,13 @@ func guest_seated(slot: int, person: Node3D) -> void:
 		feedback.play("gift")
 	elif state.rng.randf() < 0.35: say(person,story.line(gid,"greet"))
 
+## Characters only speak inside special story scenes (start_scene). Ambient
+## chatter (greetings, waiting, thanks, VIP, Yuanyuan's remarks) stays silent.
+const AMBIENT_SPEECH = false
+
 ## A line in a bubble over someone's head.
 func say(person: Node3D, text: String, tint: Color = Color("fffaf0")) -> void:
+	if not AMBIENT_SPEECH: return
 	if text.is_empty() or not is_instance_valid(person): return
 	var old = person.get_meta("speech") if person.has_meta("speech") else null
 	if is_instance_valid(old): old.queue_free()

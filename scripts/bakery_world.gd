@@ -550,9 +550,14 @@ func ring(parent: Node3D, pos: Vector3, radius: float, color: String) -> MeshIns
 	m.ring_segments = 8
 	return part(parent,m,pos,color)
 
-## Merge stationary detail into small spatial chunks. The riverbank and lake
-## contain hundreds of tiny meshes; one submission per material and 4 m cell
-## is much cheaper than one submission for every pebble and dock plank.
+## Merge stationary detail into spatial chunks. The riverbank and lake
+## contain hundreds of tiny meshes; one submission per material and cell is
+## much cheaper than one submission for every pebble and dock plank. The
+## camera is a fixed high angle that always sees the whole waterside, so small
+## cells bought no culling, only extra draws (each again in two shadow
+## splits): 40 m cells cut ~105 meshes and ~300 draw calls a frame with the
+## exact same geometry and materials.
+const BATCH_CELL = 40.0
 func batch_static_meshes(root_node: Node3D) -> void:
 	var batches := {}
 	var originals: Array[MeshInstance3D] = []
@@ -572,7 +577,7 @@ func batch_static_meshes(root_node: Node3D) -> void:
 		var mat = mi.get_active_material(0)
 		if mat == null: continue
 		var pos = mi.global_position
-		var cell = Vector2i(floori(pos.x/4.0),floori(pos.z/4.0))
+		var cell = Vector2i(floori(pos.x/BATCH_CELL),floori(pos.z/BATCH_CELL))
 		var key = "%s:%s:%s:%s:%s" % [mat.get_instance_id(),mi.mesh.get_class(),mi.cast_shadow,mi.layers,cell]
 		if not batches.has(key):
 			var tool = SurfaceTool.new()
