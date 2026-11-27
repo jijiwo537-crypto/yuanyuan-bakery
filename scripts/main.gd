@@ -992,7 +992,7 @@ func new_sheet(title: String, subtitle: String, height: float = 740, width: floa
 
 func close_sheet() -> void:
 	if reveal_locked: return
-	if active_tab == "store": flush_bake_warm()
+	if active_tab == "store": bake_warm_live = true
 	if modal.visible: feedback.sound("sheet_close")
 	modal.visible = false
 	if is_instance_valid(viewport): viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -1596,6 +1596,7 @@ func update_focus() -> void:
 
 func _process(delta: float) -> void:
 	update_focus()
+	pump_bake_warm()
 	# Only full-screen sheets hold the shop still; while baking, the day,
 	# the guests and their patience keep going.
 	var freeze_backdrop = modal.visible
@@ -1730,6 +1731,21 @@ func queue_bake_warm(index: int) -> void:
 		if bake_warmed.has(key): continue
 		bake_warmed[key] = true
 		bake_warm.append([d,str(v)])
+
+## Mid-session warm-ups (a dish just bought) build one scene per frame,
+## never while the player is cooking, so no single frame carries them all.
+var bake_warm_live := false
+func pump_bake_warm() -> void:
+	if not bake_warm_live: return
+	if bake_warm.is_empty() or minigame.visible:
+		bake_warm_live = not bake_warm.is_empty()
+		return
+	var stage: BakeStage = minigame.stage3d
+	if not is_instance_valid(stage): return
+	var job: Array = bake_warm.pop_front()
+	if BakeFood3D.supports(job[0],job[1]):
+		stage.build(job[0],job[1])
+		stage.clear()
 
 func flush_bake_warm() -> void:
 	if bake_warm.is_empty() or minigame.visible: return

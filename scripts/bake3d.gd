@@ -634,7 +634,7 @@ func vienna_cloud(g: Dictionary, y: float) -> Dictionary:
 	cap.set_shader_parameter("floor_level",y)
 	cap.set_shader_parameter("level",g.top)
 	var col = K.put(g.node,K.lathe(g.liquid_profile,56),cap)
-	col.reparent(body)
+	col.reparent(body,false)
 	col.position = Vector3(0,-y,0)
 	K.put(body,K.blob(0.52,0.07,1.4,8,0.62,32),mat,Vector3(0,g.top-y+0.02,0))
 	var peak = Node3D.new()

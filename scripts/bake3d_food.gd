@@ -1420,6 +1420,12 @@ func build_spread_roll() -> void:
 ## The cream layer as a height field over the sheet: UV.x runs left to
 ## right for the reveal, thickness tapers from near to far, soft edges.
 func cream_bed(w: float, d: float, thick0: float, thick1: float) -> ArrayMesh:
+	var mkey = hash(["cream_bed",w,d,thick0,thick1])
+	var hit = K.memo_get(mkey)
+	if hit: return hit
+	return K.memo_put(mkey,cream_bed_build(w,d,thick0,thick1))
+
+func cream_bed_build(w: float, d: float, thick0: float, thick1: float) -> ArrayMesh:
 	var nx = 96
 	var nz = 44
 	var noise = FastNoiseLite.new()
@@ -1956,17 +1962,18 @@ func thick_toast(parent: Node3D, id: String) -> Dictionary:
 	var bm = K.food(spec.bits,{"gloss":0.8,"shine":40.0})
 	if spec.get("crumble",false):
 		var cm = bake_mat(Color("f6d488"),Color("d99a3c"),{"brown_top":1.0,"grain":0.3})
-		for i in range(60):
+		for i in range(30):
 			var a = i*2.399
-			var rr = sqrt(fposmod(i*0.618,1.0))*0.62
-			K.put(bits,K.blob(0.06,0.012,6.0,i%7+1,0.7,10),cm,Vector3(cos(a)*rr,0.68,sin(a)*rr))
+			var rr = sqrt((i+0.5)/30.0)*0.6
+			var sc = 0.8+0.5*fposmod(i*0.37,1.0)
+			K.put(bits,K.blob(0.075,0.015,6.0,i%3+1,0.7,10),cm,Vector3(cos(a)*rr,0.68,sin(a)*rr),Vector3(0,i*1.3,0),Vector3.ONE*sc)
 		var butter = K.food(Color("fff0a8"),{"gloss":1.4,"shine":60.0,"translucency":0.2})
 		K.put(bits,K.rounded_box(Vector3(0.26,0.12,0.26),0.04,3),butter,Vector3(0.12,0.75,0.1),Vector3(0,0.5,0))
 		sp_m.set_meta("extra",cm)
 	else:
 		for i in range(14 if id != "toast_berry" else 6):
 			var a = i*2.399+0.4
-			var rr = 0.15+sqrt(fposmod(i*0.618,1.0))*0.45
+			var rr = 0.12+sqrt((i+0.5)/14.0)*0.48
 			var sz = 0.06 if id != "toast_berry" else 0.13
 			K.put(bits,K.blob(sz,sz*0.15,5.0,i%5+1,0.8,12),bm,Vector3(cos(a)*rr,0.68+sz*0.4,sin(a)*rr))
 		if id in ["toast_choco","toast_berry"]:
@@ -2042,7 +2049,7 @@ func brownie_tin() -> Dictionary:
 	var nut = K.food(Color("c69a5e"),{"gloss":0.4})
 	for i in range(10):
 		var a = i*2.399
-		var rr = sqrt(fposmod(i*0.618,1.0))*0.8
+		var rr = sqrt((i+0.5)/10.0)*0.8
 		K.put(slab,K.blob(0.07,0.015,6.0,i%5+1,0.6,10),nut,Vector3(cos(a)*rr*1.1,0.15,sin(a)*rr*0.9))
 	return {"update":func(d: float, z: float) -> void:
 		var r = cooked(d,z)
