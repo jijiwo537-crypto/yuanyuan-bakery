@@ -774,9 +774,8 @@ func load_game(path: String = "", now: int = -1) -> bool:
 	while data.stock.size() < catalog.recipes.size(): data.stock.append(0)
 	if now < 0: now = int(Time.get_unix_time_from_system())
 	var elapsed = clampi(now - int(data.last_seen), 0, 8 * 3600)
-	if data.staff:
-		offline_reward = int(float(elapsed) / 60.0 * (12 + int(data.oven) * 2 + int(data.decor)) * ECONOMY * 0.5)
-		data.coins += offline_reward
+	# No idle income: the shop only earns while it is open.
+	offline_reward = 0
 	if not data.job.is_empty(): tick(float(elapsed))
 	if progress: progress.ensure()
 	# Persist the claim immediately so relaunching never grants it twice.

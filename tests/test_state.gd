@@ -91,9 +91,8 @@ func _initialize() -> void:
 	s.data.decor = 0
 	var f = FileAccess.open(s.save_path,FileAccess.WRITE)
 	f.store_string(JSON.stringify(s.data)); f.close()
-	check(loaded.load_game() and loaded.offline_reward == int(8*60*12*BakeryState.ECONOMY*0.5),"offline income capped to eight hours")
-	var paid = loaded.data.coins
-	check(loaded.load_game() and loaded.data.coins == paid,"offline reward not claimed twice")
+	var before_load = int(s.data.coins)
+	check(loaded.load_game() and loaded.offline_reward == 0 and int(loaded.data.coins) == before_load,"no idle income while away")
 	loaded.data.last_seen = int(Time.get_unix_time_from_system())+3600
 	f = FileAccess.open(s.save_path,FileAccess.WRITE)
 	f.store_string(JSON.stringify(loaded.data)); f.close()

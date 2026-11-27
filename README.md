@@ -45,7 +45,7 @@ Godot 4.7.2 / GDScript / Metal Mobile。橫式、離線的 3D 甜點店經營遊
 - `scripts/hud_widgets.gd`：等級徽章、滾動數字的貨幣條、心願標籤、連續款待橫幅、提示、緞帶標題、開關等 HUD 元件。
 - `scripts/order_bubble.gd`、`hud_meter.gd`、`bake_meter.gd`、`visual_fx.gd`：客人訂單泡泡（耐心環）、糖果進度條、攪拌儀表與彩紙／金幣飛入特效。
 
-存檔在 Godot 的 `user://bakery_v1.json`；Mac 位於 `~/Library/Application Support/Godot/app_userdata/圓圓的甜點店/`。每十秒、重要操作、失去焦點及退出時自動儲存；使用暫存檔替換和上一份備份。抽獎在演出前提交獎勵，避免退出重抽。員工離線收入最多八小時。
+存檔在 Godot 的 `user://bakery_v1.json`；Mac 位於 `~/Library/Application Support/Godot/app_userdata/圓圓的甜點店/`。每十秒、重要操作、失去焦點及退出時自動儲存；使用暫存檔替換和上一份備份。抽獎在演出前提交獎勵，避免退出重抽。沒有掛機收入：小店只在營業時賺錢。
 
 五級抽獎（白、藍、紫、金、星夜）基礎機率為 62%、25%、9%、3.9%、0.1%，每道料理的稀有度寫在 `data/catalog.json` 的 `rarity`。第 30 / 80 / 200 抽分別保證夢幻以上 / 傳說以上 / 星夜；各計數在抽到對應或更高稀有度後重置。保底使用條件權重重新分配。無付費購買、無廣告、無伺服器。
 
@@ -98,7 +98,7 @@ SHOTS=styles,mini,xp,kitchen godot --path . --fixed-fps 60 --script res://tests/
 
 `fx_profile.gd` 量測每種獎勵演出的單幀 CPU 時間（找出卡頓的那一幀）；`fx_shots.gd` 在固定幀擷取獎勵字、製作小遊戲、經驗條與工作區近照。
 
-測試使用獨立存檔，檢查經濟、庫存、解鎖、抽獎分布與保底、重複物品、離線收入上限、防重複領取、損毀存檔恢復，以及實際角色走路、開門、取餐、出餐、製作與客人離場。截圖在 `docs/`。
+測試使用獨立存檔，檢查經濟、庫存、解鎖、抽獎分布與保底、重複物品、不給掛機收入、防重複領取、損毀存檔恢復，以及實際角色走路、開門、取餐、出餐、製作與客人離場。截圖在 `docs/`。
 
 ## 授權
 

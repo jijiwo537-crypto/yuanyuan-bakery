@@ -157,8 +157,7 @@ func _ready() -> void:
 	world.refresh_upgrade_props(state)
 	get_viewport().size_changed.connect(fit_playfield)
 	refresh()
-	if state.offline_reward > 0: call_deferred("welcome_back")
-	elif not state.data.tutorial: call_deferred("start_tutorial")
+	if not state.data.tutorial: call_deferred("start_tutorial")
 	else: call_deferred("show_day_start")
 	get_tree().auto_accept_quit = false
 	if measuring:
@@ -1513,14 +1512,6 @@ func show_intro() -> void:
 	var go = button(p,"開始今天的營業",Rect2(90,460,440,76),func(): state.data.tutorial = true; show_day_start(),"strawberry",26)
 	go.breathe = state.data.motion
 
-func welcome_back() -> void:
-	active_tab = "welcome"
-	var p = new_sheet("你回來啦 ♡","小幫手有認真地照顧店裡喔。",440,600,true)
-	tex_icon(p,IconStudio.tex("coin"),Rect2(120,118,120,120))
-	var amount = label(p,"+%d" % state.offline_reward,Rect2(240,128,260,100),56,GOLD,HORIZONTAL_ALIGNMENT_LEFT,12)
-	UIKit.pop_in(amount,0.2,0.4)
-	button(p,"今天也一起加油",Rect2(80,300,440,72),show_day_start,"mint",24)
-
 func world_tap(kind: String, index: int) -> void:
 	match kind:
 		"bake":
@@ -1528,7 +1519,8 @@ func world_tap(kind: String, index: int) -> void:
 		"collection": feedback.play("discovery"); show_collection()
 		"gacha": feedback.play("capsule"); show_gacha()
 		"upgrade": show_store("menu")
-		"guest": feedback.play("guest"); show_guest(index)
+		# No card under the guest: a tap acts like tapping their order.
+		"guest": tap_order(index)
 		"shop":
 			if active_tab == "shop": shop_upgrade(BakeryWorld.SHOP_KINDS[index])
 		"dirty":
@@ -1541,33 +1533,6 @@ func world_tap(kind: String, index: int) -> void:
 			var tw = world.manager.create_tween().set_trans(Tween.TRANS_SINE)
 			tw.tween_property(world.manager,"scale",Vector3.ONE*1.09,0.14)
 			tw.tween_property(world.manager,"scale",Vector3.ONE,0.3)
-
-func show_guest(index: int) -> void:
-	if is_instance_valid(conversation): conversation.queue_free()
-	if int(state.data.guests[index]) < 0: return
-	var who = state.catalog.characters[int(state.data.guests[index])]
-	conversation = panel(ui,Rect2(445,654,710,140),26,true)
-	var tag = HUD.Ribbon.new()
-	tag.text = who.name
-	tag.font_px = 22
-	tag.color = Color("7ccfaf")
-	tag.size = Vector2(UIKit.bold().get_string_size(who.name,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x+110,44)
-	tag.position = Vector2(18,-24)
-	conversation.add_child(tag)
-	if day_running and not story.offer(index).is_empty():
-		var talk = button(conversation,"聊一聊！",Rect2(30,78,180,46),func(): play_story(index),"honey",19)
-		talk.breathe = state.data.motion
-	var r = state.recipe(int(state.data.orders[index]))
-	tex_icon(conversation,recipe_icons[int(state.data.orders[index])],Rect2(370,62,80,80))
-	button(conversation,"為客人準備"+r.short,Rect2(450,78,234,46),func(): request_order(index),"mint",19)
-	var close = button(conversation,"",Rect2(676,-18,44,46),func(): conversation.queue_free(),"strawberry")
-	close.radius = 21
-	var cross = BakeryIcon.new()
-	cross.kind = "close"
-	cross.position = Vector2(6,3)
-	cross.size = Vector2(32,32)
-	close.add_child(cross)
-	if state.data.motion: UIKit.pop_in(conversation,0.0,0.85)
 
 func scene_input(event: InputEvent) -> void:
 	if modal.visible: return
