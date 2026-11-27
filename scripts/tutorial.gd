@@ -65,8 +65,8 @@ func start(owner_main: Node) -> void:
 		{"text":"嗨！我是圓圓 ♡\n歡迎來到我的甜點店，今天就是開幕日！","tap":true},
 		{"text":"按下「開始第 1 天」，開始今天的營業吧。","enter":func(): m.show_day_start(),
 			"target":func(): return rect_of(m.day_start_button),"until":func(): return m.day_running},
-		{"text":"點客人頭上的泡泡，接下他的訂單。","target":func(): return bubble_of(first_pin()),"round":true,
-			"wait":func(): return first_pin() != null,
+		{"text":"點客人頭上的泡泡，接下他的訂單。","target":func(): return bubble_of(locked_pin()),"round":true,
+			"wait":func(): return locked_pin() != null,
 			"until":func(): return m.pending_slot >= 0 or m.minigame.visible or int(m.state.data.served) > served_start},
 		{"text":"圓圓會走到工作台準備……","dim":false,"until":func(): return m.minigame.visible or int(m.state.data.served) > served_start},
 		{"text":"照著提示點擊，時機抓得準就是 PERFECT！","dim":false,"card":"top","until":func(): return not m.minigame.visible},
@@ -89,6 +89,15 @@ func bubble_of(c: Control) -> Rect2:
 	var xf = get_global_transform().affine_inverse()*c.get_global_transform()
 	var b: Rect2 = c.bubble_rect()
 	return Rect2(xf*b.position,b.size*xf.get_scale())
+
+## The bubble the tutorial points at: the first one to appear, kept for the
+## whole step even if a guest in an earlier seat sits down afterwards.
+var pin_lock: Control
+
+func locked_pin() -> Control:
+	if is_instance_valid(pin_lock) and pin_lock.is_visible_in_tree(): return pin_lock
+	pin_lock = first_pin()
+	return pin_lock
 
 func first_pin() -> Control:
 	for p in main.pins:

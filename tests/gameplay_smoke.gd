@@ -14,6 +14,9 @@ func run() -> void:
 	for path in [game.state.save_path,game.state.save_path+".bak"]:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
 	game.state.data.tutorial = true
+	# As from day two on, with the helper working alongside Yuanyuan.
+	game.state.data.minis = 1
+	game.state.data.staff = true
 	root.add_child(game)
 	# This route is walked by hand: send the employee home for the test.
 	for m in game.world.minis: m.queue_free()

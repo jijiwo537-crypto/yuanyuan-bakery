@@ -24,8 +24,8 @@ func fresh() -> void:
 	data.merge({"cargo":[],"combo":0,"combo_remaining":0.0,"best_combo":0,"shift_served":0,"shift_claimed":false,"quality":0,"patience":[100.0,100.0,100.0,100.0,100.0,100.0,100.0,100.0],"lost":0})
 	data.merge({"day":1,"whisk":0,"piping":0,"affection":{},"best_day_stars":{}})
 	data.merge({"achievements":{},"perfects":0,"cleaned":0,"three_stars":0,"upgrades":0,"minis":0,"visits":{}})
-	# The shop opens with its employee already working.
-	data.staff = true
+	# No employee on the first day: the helper joins when it closes.
+	data.staff = false
 	data.menu = starter_menu()
 
 ## [id, title, description, stat, goal, diamonds, secret]. Secret ones show
@@ -783,10 +783,14 @@ func load_game(path: String = "", now: int = -1) -> bool:
 	# Older saves may reference guest kinds that have since retired.
 	for i in range(data.guests.size()): data.guests[i] = int(data.guests[i]) % catalog.characters.size() if int(data.guests[i]) >= 0 else -1
 	for key in ["coins","stars","xp","served","oven","decor","expansion","draws","pity_epic","pity_legend","pity_prism","day","whisk","piping","perfects","cleaned","three_stars","upgrades","minis"]: data[key] = int(data[key])
-	if data.staff and int(data.minis) == 0: data.minis = 1
-	# The shop has one employee now (faster than the old trio).
-	data.minis = 1
-	data.staff = true
+	# The shop has one employee (faster than the old trio), who joins at the
+	# end of the first day: any save past day one has her, day one does not.
+	if int(data.day) > 1 or int(data.minis) > 0:
+		data.minis = 1
+		data.staff = true
+	else:
+		data.minis = 0
+		data.staff = false
 	if not data.achievements is Dictionary: data.achievements = {}
 	# Saves from before the menu capsule: keep every dish the shop's level had
 	# already unlocked, on top of the three starters.

@@ -35,6 +35,14 @@ func _initialize() -> void:
 	s.tick(20)
 	s.data.coins = 10000
 	check(int(BakeryState.new().data.minis) == 0,"a new shop has no helper until the first day closes")
+	var reset_state = BakeryState.new()
+	reset_state.save_path = "user://reset_helper_test_only.json"
+	reset_state.save_game()
+	var reloaded = BakeryState.new()
+	reloaded.save_path = reset_state.save_path
+	check(reloaded.load_game() and int(reloaded.data.minis) == 0 and not reloaded.data.staff,"a reset save reloads without the helper on day one")
+	for path in [reset_state.save_path,reset_state.save_path+".bak"]:
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
 	# The first day's closing brings her (main.gd end_day).
 	s.data.minis = 1
 	s.data.staff = true
