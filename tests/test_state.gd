@@ -34,7 +34,11 @@ func _initialize() -> void:
 	check(s.bake(0).is_empty() and s.data.coins == 0,"free rescue prevents soft lock")
 	s.tick(20)
 	s.data.coins = 10000
-	check(s.data.staff and int(s.data.minis) == 1 and not s.upgrade("minis").is_empty(),"the employee is there from the start")
+	check(int(BakeryState.new().data.minis) == 0,"a new shop has no helper until the first day closes")
+	# The first day's closing brings her (main.gd end_day).
+	s.data.minis = 1
+	s.data.staff = true
+	check(not s.upgrade("minis").is_empty(),"the helper is not hired twice")
 	var before = s.data.coins
 	check(not s.upgrade("staff").is_empty() and s.data.coins == before,"staff not hired twice")
 	for i in range(5): check(s.upgrade("oven").is_empty(),"oven upgrade %d" % i)

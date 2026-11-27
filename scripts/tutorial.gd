@@ -65,8 +65,8 @@ func start(owner_main: Node) -> void:
 		{"text":"嗨！我是圓圓 ♡\n歡迎來到我的甜點店，今天就是開幕日！","tap":true},
 		{"text":"按下「開始第 1 天」，開始今天的營業吧。","enter":func(): m.show_day_start(),
 			"target":func(): return rect_of(m.day_start_button),"until":func(): return m.day_running},
-		{"text":"客人來囉！等他找好位子坐下……","dim":false,"until":func(): return first_pin() != null},
 		{"text":"點客人頭上的泡泡，接下他的訂單。","target":func(): return bubble_of(first_pin()),"round":true,
+			"wait":func(): return first_pin() != null,
 			"until":func(): return m.pending_slot >= 0 or m.minigame.visible or int(m.state.data.served) > served_start},
 		{"text":"圓圓會走到工作台準備……","dim":false,"until":func(): return m.minigame.visible or int(m.state.data.served) > served_start},
 		{"text":"照著提示點擊，時機抓得準就是 PERFECT！","dim":false,"card":"top","until":func(): return not m.minigame.visible},
@@ -123,6 +123,7 @@ func finish() -> void:
 func _has_point(point: Vector2) -> bool:
 	if at < 0 or at >= steps.size(): return false
 	var s: Dictionary = steps[at]
+	if s.has("wait") and not s.get("waited",false): return false
 	if s.get("tap",false): return true
 	if not s.get("dim",true): return false
 	return not hole.has_point(point)
@@ -144,6 +145,24 @@ func _process(delta: float) -> void:
 	step_t += delta
 	if at < 0 or at >= steps.size(): return
 	var s: Dictionary = steps[at]
+	# A step can wait silently (no card, no dim) until its moment comes, e.g.
+	# the first guest sitting down and showing an order bubble.
+	if s.has("wait") and not s.get("waited",false):
+		if not s.wait.call():
+			card.visible = false
+			dim_amount = 0.0
+			dim_mat.set_shader_parameter("dim",0.0)
+			dim_mat.set_shader_parameter("glow",0.0)
+			hole = Rect2()
+			hole_shown = Rect2()
+			step_t = 0.0
+			return
+		s.waited = true
+		card.visible = true
+		say.visible_characters = 0
+		typing = 0.0
+		main.feedback.sound("paper",0.0,-6.0)
+		if main.state.data.motion: UIKit.pop_in(card,0.0,0.85)
 	if say.visible_characters < full:
 		typing += delta*34.0
 		say.visible_characters = mini(full,int(typing))
@@ -166,7 +185,8 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	if hole.size.x <= 0: return
+	# Only the lit window marks the target: no tap ring or "點這裡" tag.
+	if hole.size.x <= 0 or true: return
 	# A tap ring pulsing on the spot, and a little "點這裡" tag.
 	# Like a fingertip: lower right of the target, clear of its label.
 	var c = hole_shown.position+hole_shown.size*Vector2(0.78,0.72)

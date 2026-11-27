@@ -23,7 +23,7 @@ func fresh() -> void:
 	data.stock[0] = 2
 	data.merge({"cargo":[],"combo":0,"combo_remaining":0.0,"best_combo":0,"shift_served":0,"shift_claimed":false,"quality":0,"patience":[100.0,100.0,100.0,100.0,100.0,100.0,100.0,100.0],"lost":0})
 	data.merge({"day":1,"whisk":0,"piping":0,"affection":{},"best_day_stars":{}})
-	data.merge({"achievements":{},"perfects":0,"cleaned":0,"three_stars":0,"upgrades":0,"minis":1,"visits":{}})
+	data.merge({"achievements":{},"perfects":0,"cleaned":0,"three_stars":0,"upgrades":0,"minis":0,"visits":{}})
 	# The shop opens with its employee already working.
 	data.staff = true
 	data.menu = starter_menu()

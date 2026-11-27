@@ -9,25 +9,34 @@
    "goals": [
     {
      "id": "ch1a",
-     "title": "款待客人",
-     "desc": "送出 5 份甜點",
-     "stat": "serve",
-     "count": 5,
+     "title": "開張三天",
+     "desc": "完成 3 天營業",
+     "stat": "day",
+     "count": 3,
      "kind": "sum",
      "reward": {}
     },
     {
      "id": "ch1b",
+     "title": "款待客人",
+     "desc": "送出 25 份甜點",
+     "stat": "serve",
+     "count": 25,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch1c",
      "title": "親手製作",
-     "desc": "製作 3 份甜點",
+     "desc": "製作 20 份甜點",
      "stat": "bake",
-     "count": 3,
+     "count": 20,
      "kind": "sum",
      "reward": {}
     }
    ],
    "reward": {
-    "coins": 150,
+    "coins": 200,
     "stars": 3
    }
   },
@@ -38,25 +47,34 @@
    "goals": [
     {
      "id": "ch2a",
-     "title": "完美出爐",
-     "desc": "製作時拿到 5 次 PERFECT",
-     "stat": "perfect",
-     "count": 5,
+     "title": "站穩腳步",
+     "desc": "完成 4 天營業",
+     "stat": "day",
+     "count": 4,
      "kind": "sum",
      "reward": {}
     },
     {
      "id": "ch2b",
-     "title": "賺到第一桶金",
-     "desc": "營業收入 500 金幣",
+     "title": "完美出爐",
+     "desc": "製作時拿到 25 次 PERFECT",
+     "stat": "perfect",
+     "count": 25,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch2c",
+     "title": "第一桶金",
+     "desc": "營業收入 1200 金幣",
      "stat": "earn",
-     "count": 500,
+     "count": 1200,
      "kind": "sum",
      "reward": {}
     }
    ],
    "reward": {
-    "coins": 200,
+    "coins": 300,
     "stars": 4
    }
   },
@@ -67,25 +85,34 @@
    "goals": [
     {
      "id": "ch3a",
-     "title": "交朋友",
-     "desc": "讓任何客人的好感度提升 2 次",
-     "stat": "heart",
-     "count": 2,
+     "title": "日日開門",
+     "desc": "完成 4 天營業",
+     "stat": "day",
+     "count": 4,
      "kind": "sum",
      "reward": {}
     },
     {
      "id": "ch3b",
+     "title": "交朋友",
+     "desc": "讓客人的好感度提升 8 次",
+     "stat": "heart",
+     "count": 8,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch3c",
      "title": "整理桌面",
-     "desc": "收拾 5 張桌子",
+     "desc": "收拾 30 張桌子",
      "stat": "clean",
-     "count": 5,
+     "count": 30,
      "kind": "sum",
      "reward": {}
     }
    ],
    "reward": {
-    "coins": 250,
+    "coins": 400,
     "stars": 5
    }
   },
@@ -96,25 +123,34 @@
    "goals": [
     {
      "id": "ch4a",
-     "title": "探索食譜",
-     "desc": "轉扭蛋 3 次",
-     "stat": "draw",
-     "count": 3,
+     "title": "持續營業",
+     "desc": "完成 5 天營業",
+     "stat": "day",
+     "count": 5,
      "kind": "sum",
      "reward": {}
     },
     {
      "id": "ch4b",
      "title": "擴充菜單",
-     "desc": "菜單收集 5 道料理",
+     "desc": "菜單收集 6 道料理",
      "stat": "menu",
-     "count": 5,
+     "count": 6,
      "kind": "max",
+     "reward": {}
+    },
+    {
+     "id": "ch4c",
+     "title": "營業收入",
+     "desc": "營業收入 2500 金幣",
+     "stat": "earn",
+     "count": 2500,
+     "kind": "sum",
      "reward": {}
     }
    ],
    "reward": {
-    "coins": 300,
+    "coins": 500,
     "stars": 6
    }
   },
@@ -125,26 +161,35 @@
    "goals": [
     {
      "id": "ch5a",
-     "title": "手藝精進",
-     "desc": "拿到 3 次 PERFECT",
-     "stat": "perfect",
-     "count": 3,
+     "title": "忙碌的日子",
+     "desc": "完成 5 天營業",
+     "stat": "day",
+     "count": 5,
      "kind": "sum",
      "reward": {}
     },
     {
      "id": "ch5b",
      "title": "三星好評",
-     "desc": "單日拿到 3 顆星 1 次",
+     "desc": "單日拿到 3 顆星 2 次",
      "stat": "stars3",
-     "count": 1,
+     "count": 2,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch5c",
+     "title": "人氣上升",
+     "desc": "送出 90 份甜點",
+     "stat": "serve",
+     "count": 90,
      "kind": "sum",
      "reward": {}
     }
    ],
    "reward": {
-    "coins": 400,
-    "stars": 6
+    "coins": 600,
+    "stars": 7
    }
   },
   {
@@ -154,25 +199,34 @@
    "goals": [
     {
      "id": "ch6a",
-     "title": "用心經營",
-     "desc": "完成 3 次升級",
-     "stat": "upgrade",
-     "count": 3,
+     "title": "細心經營",
+     "desc": "完成 5 天營業",
+     "stat": "day",
+     "count": 5,
      "kind": "sum",
      "reward": {}
     },
     {
      "id": "ch6b",
-     "title": "累積營業",
-     "desc": "完成 3 天營業",
-     "stat": "day",
-     "count": 3,
+     "title": "用心升級",
+     "desc": "完成 5 次升級",
+     "stat": "upgrade",
+     "count": 5,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch6c",
+     "title": "手藝精進",
+     "desc": "製作時拿到 60 次 PERFECT",
+     "stat": "perfect",
+     "count": 60,
      "kind": "sum",
      "reward": {}
     }
    ],
    "reward": {
-    "coins": 500,
+    "coins": 800,
     "stars": 8
    }
   },
@@ -183,15 +237,24 @@
    "goals": [
     {
      "id": "ch7a",
-     "title": "傾聽",
-     "desc": "完成 2 段客人的特別劇情",
-     "stat": "story",
-     "count": 2,
+     "title": "日常的溫度",
+     "desc": "完成 6 天營業",
+     "stat": "day",
+     "count": 6,
      "kind": "sum",
      "reward": {}
     },
     {
      "id": "ch7b",
+     "title": "傾聽",
+     "desc": "完成 3 段客人的特別劇情",
+     "stat": "story",
+     "count": 3,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch7c",
      "title": "好朋友",
      "desc": "任一位客人好感度達到 Lv.3",
      "stat": "heart_level",
@@ -201,8 +264,8 @@
     }
    ],
    "reward": {
-    "coins": 600,
-    "stars": 8
+    "coins": 1000,
+    "stars": 10
    }
   },
   {
@@ -212,25 +275,34 @@
    "goals": [
     {
      "id": "ch8a",
-     "title": "款待貴賓",
-     "desc": "款待 3 位貴賓",
-     "stat": "vip",
-     "count": 3,
+     "title": "迎接貴客",
+     "desc": "完成 6 天營業",
+     "stat": "day",
+     "count": 6,
      "kind": "sum",
      "reward": {}
     },
     {
      "id": "ch8b",
-     "title": "今日特餐",
-     "desc": "賣出 5 份今日特餐",
-     "stat": "special",
+     "title": "款待貴賓",
+     "desc": "款待 5 位貴賓",
+     "stat": "vip",
      "count": 5,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch8c",
+     "title": "本日推薦",
+     "desc": "賣出 20 份本日推薦",
+     "stat": "special",
+     "count": 20,
      "kind": "sum",
      "reward": {}
     }
    ],
    "reward": {
-    "coins": 800,
+    "coins": 1200,
     "stars": 10
    }
   },
@@ -241,25 +313,34 @@
    "goals": [
     {
      "id": "ch9a",
-     "title": "匠人之手",
-     "desc": "製作時拿到 40 次 PERFECT",
-     "stat": "perfect",
-     "count": 40,
+     "title": "職人之路",
+     "desc": "完成 7 天營業",
+     "stat": "day",
+     "count": 7,
      "kind": "sum",
      "reward": {}
     },
     {
      "id": "ch9b",
-     "title": "手藝精進",
-     "desc": "拿到 5 次 PERFECT",
+     "title": "匠人之手",
+     "desc": "製作時拿到 150 次 PERFECT",
      "stat": "perfect",
-     "count": 5,
+     "count": 150,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch9c",
+     "title": "穩定三星",
+     "desc": "單日拿到 3 顆星 4 次",
+     "stat": "stars3",
+     "count": 4,
      "kind": "sum",
      "reward": {}
     }
    ],
    "reward": {
-    "coins": 1000,
+    "coins": 1500,
     "stars": 12
    }
   },
@@ -270,25 +351,34 @@
    "goals": [
     {
      "id": "ch10a",
-     "title": "人氣小店",
-     "desc": "累計款待 150 位客人",
-     "stat": "serve",
-     "count": 150,
+     "title": "天天客滿",
+     "desc": "完成 7 天營業",
+     "stat": "day",
+     "count": 7,
      "kind": "sum",
      "reward": {}
     },
     {
      "id": "ch10b",
+     "title": "人氣名店",
+     "desc": "送出 350 份甜點",
+     "stat": "serve",
+     "count": 350,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch10c",
      "title": "營業收入",
-     "desc": "營業收入 5000 金幣",
+     "desc": "營業收入 15000 金幣",
      "stat": "earn",
-     "count": 5000,
+     "count": 15000,
      "kind": "sum",
      "reward": {}
     }
    ],
    "reward": {
-    "coins": 1500,
+    "coins": 2000,
     "stars": 14
    }
   },
@@ -299,15 +389,24 @@
    "goals": [
     {
      "id": "ch11a",
-     "title": "豐盛菜單",
-     "desc": "菜單收集 12 道料理",
-     "stat": "menu",
-     "count": 12,
-     "kind": "max",
+     "title": "星夜將至",
+     "desc": "完成 8 天營業",
+     "stat": "day",
+     "count": 8,
+     "kind": "sum",
      "reward": {}
     },
     {
      "id": "ch11b",
+     "title": "豐盛菜單",
+     "desc": "菜單收集 15 道料理",
+     "stat": "menu",
+     "count": 15,
+     "kind": "max",
+     "reward": {}
+    },
+    {
+     "id": "ch11c",
      "title": "招牌料理",
      "desc": "任一道料理升到 ★3",
      "stat": "menu_star",
@@ -317,7 +416,7 @@
     }
    ],
    "reward": {
-    "coins": 2000,
+    "coins": 3000,
     "stars": 16
    }
   },
@@ -328,6 +427,15 @@
    "goals": [
     {
      "id": "ch12a",
+     "title": "最溫暖的店",
+     "desc": "完成 10 天營業",
+     "stat": "day",
+     "count": 10,
+     "kind": "sum",
+     "reward": {}
+    },
+    {
+     "id": "ch12b",
      "title": "全餐大師",
      "desc": "菜單收集全部料理",
      "stat": "menu_all",
@@ -336,7 +444,7 @@
      "reward": {}
     },
     {
-     "id": "ch12b",
+     "id": "ch12c",
      "title": "大家的好朋友",
      "desc": "5 位客人好感度都達到 Lv.3",
      "stat": "friends3",

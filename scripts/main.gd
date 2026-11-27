@@ -1875,6 +1875,11 @@ func end_day() -> void:
 	if int(day_stats.get("missed",0)) == 0 and int(day_stats.get("served",0)) >= 8: state.feat("clean_day")
 	state.feat("best_day",int(day_stats.get("earned",0)))
 	check_achievements()
+	# The helper joins when the first (tutorial) day closes.
+	if int(state.data.day) == 1 and int(state.data.minis) == 0:
+		state.data.minis = 1
+		state.data.staff = true
+		new_helper_pending = true
 	state.data.day = int(state.data.day)+1
 	state.save_soon()
 	feedback.play("close_fanfare")
@@ -1898,7 +1903,22 @@ func ceremony_beat(name: String) -> void:
 				feedback.blip(feedback.pentatonic(5+i*2,523.25),0.2,-12,i*0.6/letters)
 		"shut": feedback.buzz(0.3,40)
 
+var new_helper_pending = false
+
+## A new helper is introduced over the results: she pops into the shop with
+## sparkles and a word appears in the middle.
+func welcome_helper() -> void:
+	new_helper_pending = false
+	world.refresh_upgrade_props(state)
+	var at = world_to_ui(world.minis[0].global_position+Vector3(0,1.0,0)) if not world.minis.is_empty() else Vector2(800,450)
+	feedback.play("gift")
+	fx.burst(at,GOLD,40)
+	var w = PopText.spawn(fx,Vector2(800,450),"新夥伴加入！",70,"pink",null,0.0,2.4,"","level")
+	w.rise = 0.0
+	toast("小圓圓成為店裡的新夥伴，明天起會幫忙收桌、製作與送餐！")
+
 func show_results() -> void:
+	if new_helper_pending: get_tree().create_timer(2.6 if state.data.motion else 0.6).timeout.connect(welcome_helper)
 	active_tab = "results"
 	var p = new_sheet("今日成績","辛苦了！圓圓今天也很努力。",660,640,true)
 	var motion = bool(state.data.motion)
