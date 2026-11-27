@@ -1001,7 +1001,9 @@ func build_upgrade_props() -> void:
 func refresh_upgrade_props(state: BakeryState) -> void:
 	for child in decor_root.get_children():
 		if not child is StaticBody3D: child.queue_free()
-	var stems = 1+int(state.data.decor)
+	# Decor is no longer an upgrade: the vase always holds the full bouquet
+	# (the old level-5 look); income is unaffected.
+	var stems = 6
 	var vase = cylinder(decor_root,Vector3(0,0.13,0),0.1,0.26,"9fd3ea",0.07)
 	vase.mesh.radial_segments = 24
 	for i in range(stems):
