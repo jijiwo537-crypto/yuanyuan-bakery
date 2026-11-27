@@ -1049,8 +1049,8 @@ func show_bake() -> void:
 		if not locked:
 			var stars_text = "★".repeat(state.menu_stars(i))+"☆".repeat(BakeryState.MAX_MENU_STARS-state.menu_stars(i))
 			label(c,stars_text,Rect2(340,12,118,28),15,tier_color.darkened(0.25),HORIZONTAL_ALIGNMENT_RIGHT,0,true)
-		chip(c,Rect2(132,48,148,30),"售價 %d" % state.price_of(i),"coin")
-		chip(c,Rect2(290,48,166,30),"成本 %d" % r.cost,"coin")
+		chip(c,Rect2(132,48,116,30),"售價 %d" % state.price_of(i),"coin")
+		chip(c,Rect2(256,48,112,30),"成本 %d" % r.cost,"coin")
 		label(c,"現有 %d" % int(state.data.stock[i]),Rect2(134,86,150,30),15,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		var index = i
 		var b = button(c,"去商店" if locked else "製作",Rect2(346,84,110,38),func():
