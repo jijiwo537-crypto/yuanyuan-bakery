@@ -564,7 +564,7 @@ func place_pins() -> void:
 				b.replay()
 				story.clear_slot(i)
 				vip_slots.erase(i)
-			b.position = world_to_ui(person.global_position+Vector3(0,1.9,0))-Vector2(41,76)
+			b.position = world_to_ui(person.global_position+Vector3(0,head_offset(person),0))-Vector2(41,76)
 			# Only a real booking shows a bubble (and only those can be tapped).
 			b.visible = not modal.visible and not story_playing and person.get_meta("seated",false) and i < state.data.guests.size() and int(state.data.guests[i]) >= 0 and not person.has_meta("served")
 			b.patience = state.data.patience[i]
@@ -2573,6 +2573,20 @@ func guest_seated(slot: int, person: Node3D) -> void:
 ## chatter (greetings, waiting, thanks, VIP, Yuanyuan's remarks) stays silent.
 const AMBIENT_SPEECH = false
 
+## Height above a guest's origin where their bubble floats: the top of their
+## own model plus the gap the original 1.9 left above a ~1.45-tall guest,
+## so small guests (奶鼠) get their bubble just over their head too.
+func head_offset(person: Node3D) -> float:
+	if person.has_meta("head_offset"): return float(person.get_meta("head_offset"))
+	var top = -INF
+	var inv = person.global_transform.affine_inverse()
+	for m in person.find_children("*","MeshInstance3D",true,false):
+		if m.mesh == null: continue
+		top = maxf(top,((inv*m.global_transform)*m.get_aabb()).end.y)
+	var offset = 1.9 if top == -INF else top+0.45
+	person.set_meta("head_offset",offset)
+	return offset
+
 ## A line in a bubble over someone's head.
 func say(person: Node3D, text: String, tint: Color = Color("fffaf0")) -> void:
 	if not AMBIENT_SPEECH: return
@@ -2585,8 +2599,8 @@ func say(person: Node3D, text: String, tint: Color = Color("fffaf0")) -> void:
 	pop.z_index = 2
 	pop.follow = func():
 		if not is_instance_valid(person) or modal.visible or story_playing: return Vector2(-99999,0)
-		return world_to_ui(person.global_position+Vector3(0,1.9,0))-Vector2(0,92)
-	pop.position = world_to_ui(person.global_position+Vector3(0,1.9,0))-Vector2(0,92)
+		return world_to_ui(person.global_position+Vector3(0,head_offset(person),0))-Vector2(0,92)
+	pop.position = world_to_ui(person.global_position+Vector3(0,head_offset(person),0))-Vector2(0,92)
 	ui.add_child(pop)
 	ui.move_child(pop,scene_rect.get_index()+1)
 	person.set_meta("speech",pop)
