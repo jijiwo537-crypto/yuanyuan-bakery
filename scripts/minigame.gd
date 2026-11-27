@@ -400,7 +400,7 @@ func draw_stage() -> void:
 
 func _draw() -> void:
 	draw_steps()
-	if current() == "whisk": draw_whisk()
+	if current() == "whisk" and not use3d: draw_whisk()
 	if not done:
 		match mech():
 			"tap": draw_pips()
