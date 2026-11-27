@@ -122,8 +122,20 @@ static func eye(parent: Node3D, pos: Vector3, r: float, iris: String, facing: Ve
 static func build(kind: String) -> Node3D:
 	match kind:
 		"naidan": return naidan()
-		"naishu": return naishu()
+		"naishu": return scaled(naishu(),NAISHU_SCALE,"Naishu")
 	return Node3D.new()
+
+## 奶鼠 is half the size she was modelled at.
+const NAISHU_SCALE = 0.5
+
+## The walk and idle poses drive the returned root's own scale, so a size
+## change lives on an inner node that every pose and foot lookup inherits.
+static func scaled(model: Node3D, k: float, label: String) -> Node3D:
+	var outer = Node3D.new()
+	outer.name = label
+	model.scale = Vector3.ONE*k
+	outer.add_child(model)
+	return outer
 
 ## 奶蛋: one smooth egg, wide-set green eyes, a soft brow bump running down
 ## into a small pale beak.
