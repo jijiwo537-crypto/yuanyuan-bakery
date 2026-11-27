@@ -86,8 +86,10 @@ func once(key: String, at: float) -> bool:
 func _process(delta: float) -> void:
 	if not visible: return
 	t += delta
-	var land = 0.42 if mode == "open" else 0.75
-	if once("land",land if motion else 0.0):
+	# Text only: no emblem, rays, confetti or night wash. The word lands
+	# almost at once in the middle of the screen.
+	var land = 0.0
+	if once("land",0.0) and not TEXT_ONLY:
 		beat.emit("flip")
 		if motion:
 			var n = 26 if mode == "open" else 14
@@ -100,7 +102,7 @@ func _process(delta: float) -> void:
 					add_confetti(CENTER+Vector2(cos(a),sin(a))*120,Vector2(cos(a),sin(a)-0.5)*rng.randf_range(500,950))
 	if once("word",(land+0.12) if motion else 0.0):
 		beat.emit("title")
-		word = PopText.spawn(self,Vector2(800,555),title,118 if mode == "open" else 104,"pink" if mode == "open" else "night",null,0.0,length-land-0.15,"ceremony","open" if mode == "open" else "close")
+		word = PopText.spawn(self,Vector2(800,450),title,118 if mode == "open" else 104,"pink" if mode == "open" else "night",null,0.0,length-land-0.15,"ceremony","open" if mode == "open" else "close")
 		word.stagger = 0.075 if mode == "open" else 0.13
 		word.rise = 0.0
 		word.wave = 1.4 if mode == "open" else 0.8
@@ -128,8 +130,10 @@ func add_confetti(from: Vector2, vel: Vector2) -> void:
 		"w":rng.randf_range(16,26),"h":rng.randf_range(10,15),"c":CONFETTI[rng.randi()%CONFETTI.size()],"wob":rng.randf_range(3,6),"ph":rng.randf()*TAU,"heart":rng.randf() < 0.25})
 
 # ------------------------------------------------------------------ draw
+const TEXT_ONLY = true
+
 func _draw() -> void:
-	if not visible: return
+	if not visible or TEXT_ONLY: return
 	var full = Rect2(-bleed,Vector2(1600,900)+bleed*2)
 	var out = smooth(span(length-0.45,length))
 	if mode == "open":

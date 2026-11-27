@@ -917,11 +917,10 @@ func _process(delta: float) -> void:
 				phase = "crank"
 				pt = 0.0
 		"crank":
-			# The clasp turns with three heavy clicks; the chest jolts each time.
+			# Three heavy clicks; the chest jolts each time. The clasp in the
+			# middle stays still (it no longer turns).
 			var tick = int(pt/0.3)
 			var sub = fposmod(pt,0.3)/0.3
-			var turn = tick+ShopCeremony.out_back(clampf(sub/0.6,0,1),2.0)
-			clasp.rotation.z = -turn*PI/6.0
 			var thump = maxf(0,1.0-sub*4.0)
 			machine.scale = Vector3(1.0+0.02*thump,1.0-0.03*thump,1.0+0.02*thump)
 			if tick > ticks_done and tick <= 3:

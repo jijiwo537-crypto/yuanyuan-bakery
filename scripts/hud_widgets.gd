@@ -447,13 +447,16 @@ class DayClock extends Control:
 		draw_colored_polygon(PackedVector2Array([cal.end-Vector2(12,0),cal.end-Vector2(0,12),cal.end]),Color("e9d9bf"))
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
 		# Weekday and weather, then the state of the day.
+		# The weekday and the weather sit centred in the pill; no "營業中" /
+		# "打烊囉" line under them (only the final-rush warning and holidays).
 		var x = h*1.0
-		draw_string(f,Vector2(x,mid-2),weekday,HORIZONTAL_ALIGNMENT_LEFT,-1,20,UIKit.TEXT)
+		var sub = "最後衝刺！" if rush else ""
+		if holiday: sub = "假日" if sub.is_empty() else "假日 · "+sub
+		var wy = mid+7 if sub.is_empty() else mid-2
+		draw_string(f,Vector2(x,wy),weekday,HORIZONTAL_ALIGNMENT_LEFT,-1,20,UIKit.TEXT)
 		var ww = f.get_string_size(weekday,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
-		weather_icon(Vector2(x+ww+18,mid-8),weather)
-		var sub = ("營業中" if not rush else "最後衝刺！") if running else ("準備開店" if left > 0 else "打烊囉")
-		if holiday: sub = "假日 · "+sub
-		draw_string(f,Vector2(x,mid+19),sub,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("e2566f") if rush else UIKit.TEXT_MUTED)
+		weather_icon(Vector2(x+ww+18,wy-7),weather)
+		if not sub.is_empty(): draw_string(f,Vector2(x,mid+19),sub,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color("e2566f") if rush else UIKit.TEXT_MUTED)
 		# Time with a small progress dial.
 		var secs = ("%d:%02d" % [int(ceil(left))/60,int(ceil(left))%60]) if running else "--:--"
 		var fs = 27

@@ -38,7 +38,7 @@ const ACHIEVEMENTS = [
 	["serve_1000","小鎮的味道","累計款待 1000 位客人","served",1000,15,false],
 	["perfect_10","完美主義","製作時拿到 10 次 PERFECT","perfects",10,3,false],
 	["perfect_50","匠人之手","製作時拿到 50 次 PERFECT","perfects",50,6,false],
-	["perfect_chain","手不會抖","連續 3 份甜點每一步都是 PERFECT","feat:perfect_chain",3,5,false],
+	["perfect_chain","完美三連","連續 3 份甜點每一步都是 PERFECT","feat:perfect_chain",3,5,false],
 	["fast_first","開門紅","開店 15 秒內就送出第一份甜點","feat:fast_first",1,3,false],
 	["close_call","千鈞一髮","在客人快要等不下去時及時送上甜點","feat:close_call",1,3,false],
 	["clean_day","零失誤","一天款待至少 8 位客人，而且沒有任何客人失望離開","feat:clean_day",1,5,false],
@@ -215,8 +215,16 @@ var featured = -1
 
 func random_order() -> int:
 	var options = unlocked_recipes()
-	if featured >= 0 and options.has(featured) and rng.randf() < 0.3: return featured
-	return options[rng.randi_range(0,options.size()-1)] if not options.is_empty() else 0
+	if options.is_empty(): return 0
+	var pick: int
+	var fresh_ones = options.filter(func(i): return not ordered_today.has(i))
+	if fresh_ones.is_empty():
+		ordered_today.clear()
+		fresh_ones = options
+	if featured >= 0 and fresh_ones.has(featured) and rng.randf() < 0.3: pick = featured
+	else: pick = fresh_ones[rng.randi_range(0,fresh_ones.size()-1)]
+	ordered_today[pick] = true
+	return pick
 
 func level() -> int:
 	return 1 + int(sqrt(float(data.xp) / 24.0))
@@ -291,10 +299,18 @@ const MAX_VISITS = 3
 
 func begin_day() -> void:
 	data.visits = {}
+	ordered_today.clear()
 	for i in range(data.guests.size()): data.guests[i] = -1
 	for i in range(data.guests.size()):
 		data.guests[i] = pick_guest()
 		data.patience[i] = 100.0
+		# Every seat orders afresh (a new save starts with all seats on pudding).
+		data.orders[i] = random_order()
+
+## Dishes ordered so far today. New orders prefer the rest of the menu, so a
+## day (the first, tutorial day included) goes through different dishes
+## before anything repeats.
+var ordered_today := {}
 
 ## Character kinds already visible somewhere (eating, leaving, strolling
 ## outside). The world keeps this up to date so nobody appears twice.

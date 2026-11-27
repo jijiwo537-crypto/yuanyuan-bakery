@@ -63,10 +63,10 @@ func start(owner_main: Node) -> void:
 	var m = main
 	steps = [
 		{"text":"嗨！我是圓圓 ♡\n歡迎來到我的甜點店，今天就是開幕日！","tap":true},
-		{"text":"按下「開店！」，開始今天的營業吧。","enter":func(): m.show_day_start(),
+		{"text":"按下「開始第 1 天」，開始今天的營業吧。","enter":func(): m.show_day_start(),
 			"target":func(): return rect_of(m.day_start_button),"until":func(): return m.day_running},
 		{"text":"客人來囉！等他找好位子坐下……","dim":false,"until":func(): return first_pin() != null},
-		{"text":"點客人頭上的泡泡，接下他的訂單。","target":func(): return rect_of(first_pin(),10.0),
+		{"text":"點客人頭上的泡泡，接下他的訂單。","target":func(): return bubble_of(first_pin()),"round":true,
 			"until":func(): return m.pending_slot >= 0 or m.minigame.visible or int(m.state.data.served) > served_start},
 		{"text":"圓圓會走到工作台準備……","dim":false,"until":func(): return m.minigame.visible or int(m.state.data.served) > served_start},
 		{"text":"照著提示點擊，時機抓得準就是 PERFECT！","dim":false,"card":"top","until":func(): return not m.minigame.visible},
@@ -82,6 +82,13 @@ func rect_of(c: Control, pad: float = 12.0) -> Rect2:
 	if not is_instance_valid(c) or not c.is_visible_in_tree(): return Rect2()
 	var xf = get_global_transform().affine_inverse()*c.get_global_transform()
 	return Rect2(xf.origin,c.size*xf.get_scale()).grow(pad)
+
+## The order bubble itself (a circle), not its larger hit box.
+func bubble_of(c: Control) -> Rect2:
+	if not is_instance_valid(c) or not c.is_visible_in_tree() or not c.has_method("bubble_rect"): return Rect2()
+	var xf = get_global_transform().affine_inverse()*c.get_global_transform()
+	var b: Rect2 = c.bubble_rect()
+	return Rect2(xf*b.position,b.size*xf.get_scale())
 
 func first_pin() -> Control:
 	for p in main.pins:
@@ -150,6 +157,8 @@ func _process(delta: float) -> void:
 	dim_amount = move_toward(dim_amount,want_dim,delta*2.5)
 	dim_mat.set_shader_parameter("dim",dim_amount)
 	dim_mat.set_shader_parameter("glow",1.0 if hole.size.x > 0 else 0.0)
+	# A round target (the order bubble) gets a circular window of its size.
+	dim_mat.set_shader_parameter("radius",minf(hole_shown.size.x,hole_shown.size.y)*0.5 if s.get("round",false) else 24.0)
 	dim_mat.set_shader_parameter("hole",Vector4(hole_shown.position.x+600,hole_shown.position.y+400,hole_shown.size.x if hole.size.x > 0 else 0.0,hole_shown.size.y))
 	# Keep the speech card away from what it points at.
 	var top = s.get("card","") == "top" or (hole.size.x > 0 and hole.get_center().y > 520)

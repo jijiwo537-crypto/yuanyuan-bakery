@@ -136,6 +136,7 @@ func _ready() -> void:
 	# Fill the font caches ahead of time (see GlyphWarmup).
 	var warm = GlyphWarmup.new()
 	warm.busy = func(): return (day_running and not modal.visible) or focus_moment
+	warm.quiet = func(): return not day_running and not modal.visible and not focus_moment and not ceremony.busy() and not achievement_banner.busy() and not reveal_locked
 	ui.add_child(warm)
 	# Every reward word, at the size it is shown, so none is rasterised mid-play.
 	var digits = "+-0123456789"
@@ -155,8 +156,12 @@ func _ready() -> void:
 		["日常珍藏夢幻傳說星夜虹光",48,"candy"],["日常珍藏夢幻傳說星夜虹光",48,"prism"],
 		["0123456789",58,"candy"],["0123456789",48,"candy"],["0123456789",40,"candy"],["0123456789",58,"prism"],["0123456789",48,"prism"],["0123456789",40,"prism"],["UP!JUMPWHITEBLUPRGODSTARYNIH日常珍藏夢幻傳說星夜",48],["UP!JUMPWHITEBLUPRGODSTARYNIH",58],["午間尖峰！",58],["本日推薦VIP×2・尖峰+0123456789",32]])
 	world.refresh_upgrade_props(state)
+	for i in state.unlocked_recipes(): queue_bake_warm(i)
+	flush_bake_warm()
 	get_viewport().size_changed.connect(fit_playfield)
 	refresh()
+	# After the first refresh has built every table, so the floor map is final.
+	world.place_manager()
 	if not state.data.tutorial: call_deferred("start_tutorial")
 	else: call_deferred("show_day_start")
 	get_tree().auto_accept_quit = false
@@ -444,7 +449,7 @@ func build_ui() -> void:
 	ui.add_child(combo_banner)
 	combo_banner.visible = false   # combos were retired
 	# Always offered between days, so closing any sheet never strands the player.
-	next_day_button = button(ui,"開始新的一天",Rect2(620,790,360,78),show_day_start,"strawberry",26)
+	next_day_button = button(ui,"開始新的一天",Rect2(620,790,360,78),begin_day,"strawberry",26)
 	next_day_button.visible = false
 	action_label = float_label(ui,"",Rect2(450,758,700,44),24,GOLD)
 	action_label.visible = false
@@ -987,6 +992,7 @@ func new_sheet(title: String, subtitle: String, height: float = 740, width: floa
 
 func close_sheet() -> void:
 	if reveal_locked: return
+	if active_tab == "store": flush_bake_warm()
 	if modal.visible: feedback.sound("sheet_close")
 	modal.visible = false
 	if is_instance_valid(viewport): viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -1092,7 +1098,7 @@ func show_upgrades() -> void:
 		var b = button(c,"已完成" if maxed else "{coin}%d" % state.upgrade_cost(kind),Rect2(290,74,152,42),func(): buy_upgrade(kind),"honey",19)
 		b.disabled = maxed or state.data.coins < state.upgrade_cost(kind)
 	if not day_running:
-		button(p,"開始第 %d 天" % int(state.data.day),Rect2(330,560,340,62),show_day_start,"strawberry",24)
+		button(p,"開始第 %d 天" % int(state.data.day),Rect2(330,560,340,62),begin_day,"strawberry",24)
 
 func buy_upgrade(kind: String) -> void:
 	var error = state.upgrade(kind)
@@ -1704,6 +1710,36 @@ func reconcile_cargo() -> void:
 		action_label.text = ""
 	refresh()
 
+# ------------------------------------------------------------ bake warm-up
+## The 3D making scene of a step is generated the first time that step is
+## played (meshes, templates): 4–18 ms on a desktop, several times that on a
+## phone, right as the player taps. The steps of every dish on the menu are
+## rehearsed once off screen at moments that are already a transition: while
+## the game loads, and when the store closes after a dish was bought. Never in
+## the middle of play.
+var bake_warm: Array = []
+var bake_warmed := {}
+
+func queue_bake_warm(index: int) -> void:
+	if index < 0 or index >= state.catalog.recipes.size(): return
+	var d: Dictionary = state.recipe(index)
+	BakeFood3D.prewarm(d)
+	for v in d.get("steps",[]):
+		var key = str(d.get("id",""))+"/"+str(v)
+		if bake_warmed.has(key): continue
+		bake_warmed[key] = true
+		bake_warm.append([d,str(v)])
+
+func flush_bake_warm() -> void:
+	if bake_warm.is_empty() or minigame.visible: return
+	var stage: BakeStage = minigame.stage3d
+	if not is_instance_valid(stage): return
+	while not bake_warm.is_empty():
+		var job: Array = bake_warm.pop_front()
+		if BakeFood3D.supports(job[0],job[1]):
+			stage.build(job[0],job[1])
+			stage.clear()
+
 func music_phrase() -> void:
 	for note in [523.25,659.25,783.99,659.25]:
 		if not feedback.enabled_sound: return
@@ -1744,21 +1780,43 @@ func make_recipe_icons() -> void:
 const WEATHER_NAMES = {"sunny":"晴天","rain":"雨天","snow":"下雪"}
 var today_weather = "sunny"
 
+## Between days there is no day-start card any more. Opening the game (and
+## the tutorial) only prepares the day and leaves the bottom "開始第 N 天"
+## button; any other "開始第 N 天" button opens the shop straight away.
 func show_day_start() -> void:
 	# The first time today, the check-in board comes first.
 	if not state.progress.checked_in_today() and checkin_offered != Progress.today():
 		checkin_offered = Progress.today()
 		show_checkin(true)
 		return
+	if modal.visible: close_sheet()
+	prepare_day()
+	day_start_button = next_day_button
+
+func begin_day() -> void:
+	if not state.progress.checked_in_today() and checkin_offered != Progress.today():
+		show_day_start()
+		return
+	prepare_day()
+	start_day()
+
+var prepared_day = -1
+
+## Weather, length, featured dish and the clock for the coming day. Rolled
+## once per day so pressing the button later never re-rolls it.
+func prepare_day() -> void:
 	exit_shop()
-	active_tab = "day"
+	active_tab = "day" if not day_running else active_tab
 	world.close_shop()
 	world.outdoor.set_daytime(0.0)
 	day_clock.day = int(state.data.day)
 	day_clock.running = false
-	day_clock.left = day_length
-	var roll = state.rng.randf()
-	today_weather = "sunny" if roll < 0.6 or int(state.data.day) == 1 else ("rain" if roll < 0.8 else "snow")
+	if prepared_day != int(state.data.day):
+		prepared_day = int(state.data.day)
+		var roll = state.rng.randf()
+		today_weather = "sunny" if roll < 0.6 or int(state.data.day) == 1 else ("rain" if roll < 0.8 else "snow")
+		var menu = state.unlocked_recipes()
+		state.featured = int(menu[state.rng.randi_range(0,menu.size()-1)]) if menu.size() > 1 else -1
 	day_clock.weather = today_weather
 	day_clock.weekday = ["星期一","星期二","星期三","星期四","星期五","星期六","星期日"][(int(state.data.day)-1)%7]
 	world.outdoor.set_weather(today_weather)
@@ -1767,21 +1825,8 @@ func show_day_start() -> void:
 	day_clock.total = day_length
 	day_clock.left = day_length
 	day_clock.holiday = holiday
-	var weekday = ["週一","週二","週三","週四","週五","週六","週日"][(int(state.data.day)-1)%7]
-	# Just the day, the weather and one button: the star goals stay out of the way.
-	var menu = state.unlocked_recipes()
-	state.featured = int(menu[state.rng.randi_range(0,menu.size()-1)]) if menu.size() > 1 else -1
-	var p = new_sheet("第 %d 天 · %s" % [int(state.data.day),weekday],("假日營業 3 分鐘，客人特別多！" if holiday else "營業 2 分鐘。")+"今天是%s。" % WEATHER_NAMES[today_weather],410 if state.featured >= 0 else 300,600,true)
-	var y = 128
-	if state.featured >= 0:
-		var c = card(p,Rect2(60,108,480,92),GOLD)
-		tex_icon(c,recipe_icons[state.featured],Rect2(16,6,80,80))
-		label(c,"本日推薦：%s" % state.recipe(state.featured).name,Rect2(110,14,360,34),21,INK,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-		label(c,"點這道的客人變多，售價 +50%",Rect2(110,50,360,28),16,MUTED)
-		y = 232
-	var go = button(p,"開店！",Rect2(130,y,340,90),start_day,"strawberry",34)
-	day_start_button = go
-	go.breathe = state.data.motion
+	world.place_manager()
+	active_tab = ""
 
 func start_day() -> void:
 	FrameMeter.note("開店")
@@ -1971,7 +2016,7 @@ func show_results() -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(p): return
 	var a = button(p,"商店",Rect2(70,560,240,66),func(): show_store(),"honey",24)
-	var b = button(p,"開始第 %d 天" % int(state.data.day),Rect2(330,560,240,66),show_day_start,"strawberry",22)
+	var b = button(p,"開始第 %d 天" % int(state.data.day),Rect2(330,560,240,66),begin_day,"strawberry",22)
 	if motion:
 		UIKit.pop_in(a,stamp_time+0.4,0.4)
 		UIKit.pop_in(b,stamp_time+0.5,0.4)
@@ -2130,7 +2175,7 @@ func enter_shop() -> void:
 	title.position = Vector2(640,724)
 	shop_ui.add_child(title)
 	UIKit.pop_in(title,0.0,0.4)
-	var go = button(shop_ui,"開始第 %d 天" % int(state.data.day),Rect2(620,800,360,74),show_day_start,"strawberry",26)
+	var go = button(shop_ui,"開始第 %d 天" % int(state.data.day),Rect2(620,800,360,74),begin_day,"strawberry",26)
 	go.breathe = state.data.motion
 	shop_badges.clear()
 	for kind in BakeryWorld.SHOP_KINDS:
@@ -2863,6 +2908,7 @@ func store_buy(i: int, from: Control) -> void:
 	fx.burst(at,GOLD,50)
 	fx.dish_pop(recipe_icons[i],at+Vector2(0,-40),"NEW!",3,Color(state.recipe(i).color).lerp(GOLD,0.4))
 	toast("「%s」加入菜單！" % state.recipe(i).name)
+	queue_bake_warm(i)
 	state.save_soon()
 	refresh()
 	check_achievements()

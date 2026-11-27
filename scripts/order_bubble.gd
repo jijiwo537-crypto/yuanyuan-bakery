@@ -52,6 +52,17 @@ func back_out(x: float) -> float:
 	var c1 = 2.2
 	return 1.0+(c1+1.0)*pow(x-1.0,3)+c1*pow(x-1.0,2)
 
+## The visible bubble (its dark outline included) as a circle's bounding box
+## in local coordinates, following the same bob, pop and press scale as _draw:
+## the tutorial highlights exactly this.
+func bubble_rect() -> Rect2:
+	var p = clampf(shown_patience/100.0,0,1)
+	var s = back_out(appear)*(1.0-press*0.12)*(1.0+hover*0.06)
+	if p < 0.3: s *= 1.0+sin(t*9.0)*0.03
+	var center = C+Vector2(0,30)+Vector2(0,-30+sin(t*2.4)*3.0)*s
+	var r = (R+3.5)*s
+	return Rect2(center-Vector2(r,r),Vector2(r,r)*2.0)
+
 func _draw() -> void:
 	var p = clampf(shown_patience/100.0,0,1)
 	var urgent = p < 0.3

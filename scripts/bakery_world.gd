@@ -1336,13 +1336,41 @@ func plant(pos: Vector3, size: float) -> void:
 var guest_scenes := {}
 var closing_in = INF
 
+var guest_protos := {}
+
+## The most open floor near the middle of the shop: as far as possible from
+## every table, chair and prop (nav clearance), gently preferring the centre.
+func open_spot() -> Vector3:
+	var best = manager.position
+	var best_score = -INF
+	for y in range(nav_size.y):
+		for x in range(nav_size.x):
+			var d = nav_dist[y*nav_size.x+x]
+			if d < 0.9: continue
+			var p = navigation.get_point_position(Vector2i(x,y))
+			var score = d-0.15*Vector2(p.x,p.y-0.6).length()
+			if score > best_score:
+				best_score = score
+				best = Vector3(p.x,0.12,p.y)
+	return best
+
+## Yuanyuan starts the day standing clear of all furniture.
+func place_manager() -> void:
+	if not path.is_empty() or is_cooking: return
+	manager.position = open_spot()
+	manager.rotation.y = 0.0
+
 func character(kind: String, _color: String, _apron: bool = false) -> Node3D:
 	if kind in GuestModels.KINDS:
-		var built = GuestModels.build(kind)
-		# Same storybook paint as the imported plush guests.
-		for m in built.find_children("*","MeshInstance3D",true,false):
-			if m.material_override is StandardMaterial3D: m.material_override = story_material(m.material_override)
-		return built
+		# Built once (warm_up does it while loading) and copied for each visit:
+		# building 奶蛋/奶鼠 from their profiles cost 1–2 ms per arrival.
+		if not guest_protos.has(kind):
+			var built = GuestModels.build(kind)
+			# Same storybook paint as the imported plush guests.
+			for m in built.find_children("*","MeshInstance3D",true,false):
+				if m.material_override is StandardMaterial3D: m.material_override = story_material(m.material_override)
+			guest_protos[kind] = built
+		return guest_protos[kind].duplicate()
 	if not guest_scenes.has(kind): guest_scenes[kind] = load("res://assets/models/guest_"+kind+".glb")
 	return guest_scenes[kind].instantiate()
 

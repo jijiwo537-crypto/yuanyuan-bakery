@@ -18,6 +18,8 @@ var text = ""
 var cursor = 0
 var rare = ""
 var busy: Callable
+## True when nothing is animating on top of the shop (see main.gd).
+var quiet: Callable
 ## Microseconds spent rasterising so far and the worst single frame (profiling).
 static var spent := 0
 static var worst := 0
@@ -89,19 +91,22 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	# A few milliseconds on menus; a sliver while the shop is busy.
-	var budget = 500 if busy.is_valid() and busy.call() else 4000
+	# A sliver of every frame, always: a 4 ms "menu" budget landed on the
+	# closing ceremony and the results sheet, dropping frames while they
+	# animated. Heavy glyphs only in truly quiet moments (no service, no
+	# sheet, no ceremony), and at most one per frame.
+	var budget = 500
+	var allow_heavy = quiet.is_valid() and quiet.call()
+	var heavy_done = false
 	var start = Time.get_ticks_usec()
 	# One character per step, the clock checked after each: a 24-character
 	# chunk at a large outlined size rasterised for several milliseconds in
 	# one go (5 ms a frame on a desktop, ~30 ms on a phone, during service),
 	# far past the budget that is only checked between steps.
-	var service = busy.is_valid() and busy.call()
 	while Time.get_ticks_usec()-start < budget:
-		# During service, the first light job; heavy ones wait for menus.
 		var at = -1
 		for i in range(jobs.size()):
-			if not service or not jobs[i][4]:
+			if not jobs[i][4] or (allow_heavy and not heavy_done):
 				at = i
 				break
 		if at < 0: break
@@ -109,6 +114,7 @@ func _draw() -> void:
 			jobs.push_front(jobs.pop_at(at))
 			cursor = 0
 		var job: Array = jobs[0]
+		if job[4]: heavy_done = true
 		var ch = str(job[3]).substr(cursor,1)
 		if job[2] > 0: draw_string_outline(job[0],Vector2.ZERO,ch,HORIZONTAL_ALIGNMENT_LEFT,-1,job[1],job[2],Color.WHITE)
 		draw_string(job[0],Vector2.ZERO,ch,HORIZONTAL_ALIGNMENT_LEFT,-1,job[1],Color.WHITE)
