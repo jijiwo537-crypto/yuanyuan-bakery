@@ -441,13 +441,13 @@ func build_waffle(id: String) -> void:
 	hinge.add_child(lid)
 	lid.position = Vector3(0,0,1.15)
 	K.put(lid,K.lathe(profile([[0,0],[1.2,0],[1.26,0.05],[1.28,0.2],[1.18,0.28],[0,0.3]]),80),black,Vector3.ZERO,Vector3(PI,0,0))
-	K.put(lid,waffle_mesh(1.06,0.05),plate,Vector3(0,-0.02,0),Vector3(PI,0,0))
+	K.put(lid,waffle_mesh(0.9,0.05),plate,Vector3(0,-0.02,0),Vector3(PI,0,0))
 	K.put(lid,K.rounded_box(Vector3(0.18,0.14,0.7),0.06,3),wood,Vector3(0,-0.12,1.55))
 	hinge.rotation.x = -1.25
 	for mi in lid.find_children("*","MeshInstance3D",true,false): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var raw = Color("fbe8b8")
 	var mat = bake_mat(raw,Color("cf8b3c"),{"brown_top":0.5,"grain":0.25,"grain_color":Color("b87430"),"grain_scale":30.0,"gloss":0.45,"wrap":0.2})
-	K.put(iron,waffle_mesh(1.02,0.18),mat,Vector3(0,0.33,0))
+	K.put(iron,waffle_mesh(0.82,0.18),mat,Vector3(0,0.33,0))
 	var steam = steam_cards(4,Vector3(0,1.0,0.6),0.6)
 	frame(Vector3(0,4.3,3.3),Vector3(0,0.4,-0.1),31)
 	updater = func(s: Dictionary) -> void:
@@ -461,15 +461,17 @@ func build_waffle(id: String) -> void:
 ## pockets with flat floors on a square grid, ridges between them, and a
 ## solid rim that rounds over and down to the plate.
 static func waffle_height(x: float, z: float, r: float, h: float) -> float:
-	var rr = sqrt(x*x+z*z)/r
-	var period = r*0.27
+	# Square with softly rounded corners, five pockets a side: the same
+	# shape as the waffle served on the plate.
+	var rr = pow(pow(absf(x),6.0)+pow(absf(z),6.0),1.0/6.0)/r
+	var period = r*0.33
 	var u = fposmod(x/period+0.5,1.0)-0.5
 	var v = fposmod(z/period+0.5,1.0)-0.5
 	var u2 = u*u
 	var v2 = v*v
 	var d = sqrt(sqrt(u2*u2+v2*v2))
-	var pocket = smoothstep(0.44,0.3,d)*smoothstep(0.83,0.73,rr)
-	var e = clampf((rr-0.84)/0.16,0.0,1.0)
+	var pocket = smoothstep(0.44,0.3,d)*smoothstep(0.86,0.8,rr)
+	var e = clampf((rr-0.87)/0.13,0.0,1.0)
 	return h*sqrt(maxf(0.0,1.0-e*e))-h*0.62*pocket
 
 static var waffle_cache = {}
@@ -502,7 +504,7 @@ static func waffle_store(key: String, mesh: ArrayMesh) -> ArrayMesh:
 ## thread during the first (whisking) step, so the iron opens without a hitch.
 static func prewarm(dish: Dictionary) -> void:
 	if not "waffle" in dish.get("steps",[]): return
-	for sz in [[1.02,0.18],[1.06,0.05],[1.0,0.18]]:
+	for sz in [[0.82,0.18],[0.9,0.05],[1.0,0.18]]:
 		var key = "%.3f_%.3f_%d" % [sz[0],sz[1],144]
 		if waffle_cache.has(key) or waffle_pending.has(key): continue
 		waffle_pending[key] = WorkerThreadPool.add_task(func() -> void: waffle_store(key,waffle_mesh_build(sz[0],sz[1],144)),false,"waffle mesh")
@@ -517,8 +519,11 @@ static func waffle_mesh_build(r: float, h: float, n: int) -> ArrayMesh:
 		var b = float(j)/n*2.0-1.0
 		for i in range(w):
 			var a = float(i)/n*2.0-1.0
-			var x = a*sqrt(1.0-b*b*0.5)*r
-			var z = b*sqrt(1.0-a*a*0.5)*r
+			var x = a*r
+			var z = b*r
+			var sq = pow(pow(absf(x),6.0)+pow(absf(z),6.0),1.0/6.0)/r
+			if sq > 1.0:
+				x /= sq; z /= sq
 			verts[j*w+i] = Vector3(x,waffle_height(x,z,r,h),z)
 			uvs[j*w+i] = Vector2(x,z)
 	var norms = PackedVector3Array()

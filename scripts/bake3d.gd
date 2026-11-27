@@ -304,7 +304,7 @@ func pour_stream(from: Vector3, to_y: float, c: Color, width: float, n_key: Stri
 func drink_spec(id: String) -> Dictionary:
 	match id:
 		"tea": return {"glass":"tumbler","top":Color("c9622a"),"bottom":Color("8a3414"),"clarity":0.9,"ice":5,"jug":Color("f3ece2"),"stream":Color("c25a26")}
-		"strawberrymilk": return {"glass":"tumbler","top":Color("fff8f2"),"bottom":Color("fbe9ee"),"clarity":0.15,"jug":Color("fff6ee"),"stream":Color("fffaf4"),"puree":true}
+		"strawberrymilk": return {"glass":"tumbler","top":Color("f4a3b4"),"bottom":Color("e5536f"),"clarity":0.2,"jug":Color("fff6ee"),"stream":Color("fffaf4"),"puree":true}
 		"matchalatte": return {"glass":"tumbler","top":Color("fbf8f0"),"bottom":Color("f3efe4"),"clarity":0.12,"ice":4,"jug":Color("eaf2dc"),"stream":Color("6f9d3a"),"matcha":true}
 		"soda_melon": return {"glass":"soda","top":Color("7fe36a"),"bottom":Color("1fa84a"),"clarity":0.95,"ice":4,"jug":Color("e6f6ea"),"stream":Color("62d65a"),"fizz":true}
 		"soda_blue": return {"glass":"soda","top":Color("7ac8ff"),"bottom":Color("1d6fd1"),"clarity":0.95,"ice":4,"jug":Color("e6f0fa"),"stream":Color("4aa8f0"),"fizz":true}
@@ -329,10 +329,12 @@ func build_pour(id: String) -> void:
 	if spec.get("puree",false):
 		# Strawberry purée already at the bottom: the milk marbles into it.
 		var mat: ShaderMaterial = dr.mat
-		mat.set_shader_parameter("layer_color",Color("e8405e"))
-		mat.set_shader_parameter("layer_above",0.0)
-		mat.set_shader_parameter("layer_soft",0.07)
-		mat.set_shader_parameter("marble",0.12)
+		# Pink strawberry milk below; the fresh milk floats on top and only
+		# feathers a little into it.
+		mat.set_shader_parameter("layer_color",Color("fff8f2"))
+		mat.set_shader_parameter("layer_above",1.0)
+		mat.set_shader_parameter("layer_soft",0.03)
+		mat.set_shader_parameter("marble",0.1)
 		berry_chunks(g)
 	if spec.get("matcha",false):
 		var mat2: ShaderMaterial = dr.mat
@@ -354,18 +356,23 @@ func build_pour(id: String) -> void:
 	n.jug = jug
 	var gl_top = g.top
 	frame(Vector3(0.35,gl_top*0.95+1.2,5.6),Vector3(0.1,gl_top*0.55,0),29)
-	var level0 = 0.22 if spec.get("puree",false) else (0.5 if spec.get("matcha",false) else 0.0)
-	if spec.get("puree",false): set_level(dr,0.22)
+	var level0 = 0.66 if spec.get("puree",false) else (0.5 if spec.get("matcha",false) else 0.0)
+	if spec.get("puree",false): set_level(dr,0.66)
 	if spec.get("matcha",false): set_level(dr,0.5)
 	updater = func(s: Dictionary) -> void:
 		var k: float = s.get("k",0.0)
 		var over: float = s.get("over",0.0)
 		var holding: bool = s.get("holding",false)
-		var lvl = lerpf(level0,1.0,k)+over*0.07
+		var lvl = lerpf(level0,1.0 if not spec.get("puree",false) else 0.92,k)+over*0.07
 		var y = set_level(dr,lvl,0.9)
 		var mat3: ShaderMaterial = dr.mat
 		if spec.get("puree",false):
-			mat3.set_shader_parameter("layer_y",g.bottom+(g.top-g.bottom)*0.9*0.22)
+			mat3.set_shader_parameter("layer_y",g.bottom+(g.top-g.bottom)*0.9*0.66)
+			# Slow, slight dissolve: the boundary softens as the milk settles.
+			var age = n.get("settle",0.0)+(0.016 if k > 0.02 else 0.0)
+			n.settle = age
+			mat3.set_shader_parameter("layer_soft",0.02+0.05*clampf(age/3.0,0.0,1.0))
+			(dr.top_mat as ShaderMaterial).set_shader_parameter("color",Color("f4a3b4").lerp(Color("fff6ee"),smoothstep(0.0,0.08,k)))
 		if spec.get("matcha",false):
 			mat3.set_shader_parameter("layer_y",g.bottom+(g.top-g.bottom)*0.9*0.5+0.02)
 		(dr.top_mat as ShaderMaterial).set_shader_parameter("ripple",2.0 if holding else 0.4)
@@ -1174,11 +1181,15 @@ func drink_model(id: String) -> void:
 	var y = set_level(dr,0.9)
 	var mat: ShaderMaterial = dr.mat
 	if spec.get("puree",false):
-		mat.set_shader_parameter("layer_color",Color("e8405e"))
-		mat.set_shader_parameter("layer_above",0.0)
+		# Pink strawberry milk below; the fresh milk floats on top and only
+		# feathers a little into it.
+		mat.set_shader_parameter("layer_color",Color("fff8f2"))
+		mat.set_shader_parameter("layer_above",1.0)
+		mat.set_shader_parameter("layer_soft",0.03)
+		mat.set_shader_parameter("marble",0.1)
+		mat.set_shader_parameter("layer_y",g.bottom+(g.top-g.bottom)*0.9*0.66)
 		mat.set_shader_parameter("layer_soft",0.07)
-		mat.set_shader_parameter("marble",0.12)
-		mat.set_shader_parameter("layer_y",g.bottom+(g.top-g.bottom)*0.9*0.24)
+		(dr.top_mat as ShaderMaterial).set_shader_parameter("color",Color("fff6ee"))
 		berry_chunks(g)
 	if spec.get("matcha",false):
 		mat.set_shader_parameter("layer_color",Color("7aa83e"))

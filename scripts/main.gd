@@ -1035,7 +1035,8 @@ func show_bake() -> void:
 	for i in order:
 		var r = state.recipe(i)
 		var locked = not state.owns(i)
-		var c = card(grid,Rect2(0,0,470,128),Color(r.color))
+		var tier_color = Color(state.catalog.rarities[int(r.get("rarity",0))].color)
+		var c = card(grid,Rect2(0,0,470,128),tier_color)
 		if locked: c.fill = Color("f3eadb")
 		var disc = HUD.Disc.new()
 		disc.color = Color("fff7e8") if not locked else Color("e6dccd")
@@ -1044,15 +1045,15 @@ func show_bake() -> void:
 		c.add_child(disc)
 		var icon = tex_icon(c,recipe_icons[i],Rect2(10,4,116,116))
 		if locked: icon.modulate = Color(0.78,0.74,0.72,0.7)
-		label(c,r.name,Rect2(132,8,230,34),22,INK if not locked else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
-		chip(c,Rect2(132,48,100,30),"售價 %d" % state.price_of(i),"coin")
-		var tier_color = Color(state.catalog.rarities[int(r.get("rarity",0))].color)
-		var stars_text = "★".repeat(state.menu_stars(i))+"☆".repeat(BakeryState.MAX_MENU_STARS-state.menu_stars(i)) if not locked else state.catalog.rarities[int(r.get("rarity",0))].tag+"卡"
-		label(c,stars_text,Rect2(262,86,120,30),15,tier_color.darkened(0.25),HORIZONTAL_ALIGNMENT_LEFT,0,true)
-		chip(c,Rect2(240,48,96,30),"成本 %d" % r.cost,"coin")
-		label(c,"現有 %d" % int(state.data.stock[i]),Rect2(134,86,120,30),15,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		label(c,r.name,Rect2(132,8,210,34),22,INK if not locked else MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
+		if not locked:
+			var stars_text = "★".repeat(state.menu_stars(i))+"☆".repeat(BakeryState.MAX_MENU_STARS-state.menu_stars(i))
+			label(c,stars_text,Rect2(340,12,118,28),15,tier_color.darkened(0.25),HORIZONTAL_ALIGNMENT_RIGHT,0,true)
+		chip(c,Rect2(132,48,148,30),"售價 %d" % state.price_of(i),"coin")
+		chip(c,Rect2(290,48,166,30),"成本 %d" % r.cost,"coin")
+		label(c,"現有 %d" % int(state.data.stock[i]),Rect2(134,86,150,30),15,MUTED,HORIZONTAL_ALIGNMENT_LEFT,0,true)
 		var index = i
-		var b = button(c,"去商店" if locked else "製作",Rect2(346,72,108,42),func():
+		var b = button(c,"去商店" if locked else "製作",Rect2(346,84,110,38),func():
 			if not state.owns(index): show_store("menu"); return
 			close_sheet(); pending_slot = -1; waiting_for_bake = false; world.walk_to(BakeryWorld.STATIONS[state.station(index)].stand,"cook",index),"paper" if locked else "mint",18,false,"capsule" if locked else "")
 		b.disabled = not locked and state.data.coins < int(r.cost)
