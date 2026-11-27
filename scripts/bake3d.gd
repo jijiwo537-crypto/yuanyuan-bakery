@@ -72,6 +72,11 @@ func frame(pos: Vector3, look: Vector3, fov: float = 30.0) -> void:
 ## Glass and cup profiles (radius, height), outside bottom → top; the inside
 ## is listed top → bottom. Units are about a decimetre.
 const GLASSES = {
+	"mixbowl": {
+		"outer":[[0,0],[0.48,0],[0.54,0.025],[0.62,0.08],[0.9,0.3],[1.12,0.58],[1.26,0.86],[1.3,1.0]],
+		"inner":[[1.255,1.0],[1.215,0.87],[1.08,0.6],[0.87,0.33],[0.6,0.14],[0.47,0.085],[0,0.075]],
+		"top":1.0,
+	},
 	"tumbler": {
 		"outer":[[0,0],[0.36,0],[0.392,0.012],[0.402,0.04],[0.5,1.62]],
 		"inner":[[0.478,1.62],[0.386,0.17],[0.372,0.14],[0.34,0.13],[0,0.13]],

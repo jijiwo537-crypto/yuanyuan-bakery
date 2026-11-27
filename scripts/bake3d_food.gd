@@ -18,11 +18,18 @@ const FOOD_SCENES = {
 	"mille_berry": ["crepe","layer"], "mille_matcha": ["crepe","layer"], "mille_choco": ["crepe","layer"],
 	"donut": ["fry","dip"], "donut_plain": ["knead","fry","dust"], "donut_choco": ["knead","fry","dip"], "donut_milk": ["knead","fry","drizzle"],
 	"mochi": ["knead","wrap"],
+	"toast_crumble": ["spread","toast"], "toast_choco": ["spread","toast"], "toast_berry": ["spread","toast"],
+	"toast_peanut": ["spread","toast"], "toast_matcha": ["spread","toast"],
+	"brownie": ["bake"], "eggtart": ["bake"],
 }
+## Dishes whose first step whisks a batter in the glass mixing bowl.
+const WHISKED = ["pudding","strawberry","matcha","macaron","cookie","cupcake","roll","tart","creampuff","cheesecake","prism",
+	"waffle_honey","waffle_choco","waffle_berry","brownie","souffle","souffle_matcha","lava","fluffy","castella","dorayaki","eggtart"]
 
 static func supports(d: Dictionary, v: String) -> bool:
 	var id = str(d.get("id",""))
 	if FOOD_SCENES.has(id) and v in FOOD_SCENES[id]: return true
+	if v == "whisk" and id in WHISKED: return true
 	return DRINK_SCENES.has(id) and v in DRINK_SCENES[id]
 
 static func has_model(id: String) -> bool:
@@ -39,13 +46,14 @@ static func build_model(holder: Node3D, id: String) -> void:
 
 func build(s: BakeStage, d: Dictionary, v: String) -> bool:
 	var id = str(d.get("id",""))
-	if not (FOOD_SCENES.has(id) and v in FOOD_SCENES[id]): return super.build(s,d,v)
+	if not (FOOD_SCENES.has(id) and v in FOOD_SCENES[id]) and not (v == "whisk" and id in WHISKED): return super.build(s,d,v)
 	stage = s
 	root = s.set_root
 	dish = d
 	verb = v
 	match v:
 		"bake": build_bake(id)
+		"whisk": build_whisk(id)
 		"waffle": build_waffle(id)
 		"griddle": build_griddle(id)
 		"crepe": build_crepe(id)
@@ -56,7 +64,8 @@ func build(s: BakeStage, d: Dictionary, v: String) -> bool:
 		"drizzle": build_drizzle(id)
 		"dip": build_dip(id)
 		"dust": build_dust()
-		"spread": build_spread_roll()
+		"spread": build_spread_toast(id) if id.begins_with("toast_") else build_spread_roll()
+		"toast": build_toast(id)
 		"layer": build_layer_mille(id)
 		"ladle": build_ladle(id)
 		"glaze": build_glaze()
@@ -175,6 +184,8 @@ func build_bake(id: String) -> void:
 		"souffle","souffle_matcha","lava": item = ramekins(id)
 		"redbean_bun": item = buns()
 		"creampuff": item = choux_item()
+		"brownie": item = brownie_tin()
+		"eggtart": item = egg_tarts()
 	var steam = steam_cards(3,Vector3(0,1.25,0.2),0.7)
 	updater = func(s: Dictionary) -> void:
 		var d: float = s.get("d",0.0)
@@ -1786,3 +1797,290 @@ func build_fill_puff() -> void:
 		bead.visible = cr > 0.01 and cr < 0.97
 		bag.rotation = Vector3(0,0,0.25)
 		bag.visible = k < 0.9
+
+# ====================================================================== whisk
+## [raw mix colour, finished batter colour, how airy it whips (foam), extras]
+func batter_spec(id: String) -> Dictionary:
+	match id:
+		"pudding","eggtart","tart": return {"raw":Color("f6d36a"),"done":Color("f8dc86"),"foam":0.15,"yolks":3,"flour":false}
+		"strawberry": return {"raw":Color("f3dc9a"),"done":Color("f9e7c4"),"foam":0.7,"yolks":2,"flour":true,"bits":Color("e8405e")}
+		"matcha","souffle_matcha": return {"raw":Color("e9df9c"),"done":Color("b8cf86"),"foam":0.6,"yolks":2,"flour":true,"powder":Color("7fa83e")}
+		"macaron": return {"raw":Color("f7f1e6"),"done":Color("f9c4d2"),"foam":0.9,"yolks":0,"flour":true}
+		"cookie": return {"raw":Color("f0d9a8"),"done":Color("e3bd84"),"foam":0.05,"yolks":1,"flour":true,"bits":Color("4a2616"),"thick":true}
+		"cupcake","castella","roll","fluffy","dorayaki": return {"raw":Color("f3d98c"),"done":Color("f8e3ae"),"foam":0.65,"yolks":2,"flour":true}
+		"creampuff": return {"raw":Color("f3d68e"),"done":Color("f2d39a"),"foam":0.1,"yolks":2,"flour":true,"thick":true}
+		"cheesecake": return {"raw":Color("faf3e2"),"done":Color("f8efd8"),"foam":0.25,"yolks":1,"flour":false}
+		"prism": return {"raw":Color("f8ecd6"),"done":Color("f6c6dc"),"foam":0.6,"yolks":1,"flour":true}
+		"waffle_honey","waffle_berry": return {"raw":Color("f2d48a"),"done":Color("f3d79a"),"foam":0.3,"yolks":2,"flour":true}
+		"waffle_choco","brownie","lava": return {"raw":Color("8a5a3a"),"done":Color("4a2616"),"foam":0.0,"yolks":2,"flour":true,"choco":true}
+		"souffle": return {"raw":Color("f4d690"),"done":Color("f6dfb0"),"foam":0.85,"yolks":2,"flour":false}
+	return {"raw":Color("f3d98c"),"done":Color("f8e3ae"),"foam":0.4,"yolks":2,"flour":true}
+
+## Batter whisked in a glass mixing bowl: yolks, flour and the dish's own
+## colour fold in under a steel balloon whisk until smooth (and airy, for
+## sponges and meringue).
+func build_whisk(id: String) -> void:
+	var spec = batter_spec(id)
+	# Linen mat under the bowl.
+	var mat_cloth = K.food(Color("f4e6d2"),{"wrap":0.5,"gloss":0.1,"grain":0.15,"grain_color":Color("e2cfb4"),"grain_scale":40.0,"line":false})
+	K.put(root,K.rounded_box(Vector3(3.6,0.04,2.6),0.02,2),mat_cloth,Vector3(0,-0.02,0))
+	var g = glass("mixbowl",Vector3.ZERO)
+	var level = 0.58 if not spec.get("thick",false) else 0.5
+	# The batter body, seen through the glass, follows the inner wall.
+	var body = PackedVector2Array()
+	for p in g.inner:
+		if p.y <= level+0.001: body.append(Vector2(maxf(0.0,p.x-0.012),p.y+0.004))
+	var top_r = radius_at(g.inner,level)-0.012
+	body.insert(0,Vector2(top_r,level))
+	var raw: Color = spec.raw
+	var done: Color = spec.done
+	var batter_m = K.food(raw,{"wrap":0.5,"gloss":0.7,"shine":30.0,"line":false})
+	var col = K.put(g.node,K.lathe(body,64),batter_m)
+	col.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var surf_m = K.liquid_top(raw,raw.lightened(0.25))
+	surf_m.set_shader_parameter("meniscus",0.4)
+	surf_m.set_shader_parameter("swirl",0.6)
+	surf_m.set_shader_parameter("swirl_color",done.lightened(0.3))
+	surf_m.set_shader_parameter("mix_color",done)
+	var surf = K.put(g.node,K.disc(1.0,96),surf_m,Vector3(0,level+0.004,0),Vector3.ZERO,Vector3(top_r,1,top_r))
+	surf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# What still has to be folded in: yolks, a mound of flour, chips or powder.
+	var bits = []
+	var yolk_m = K.food(Color("f7a823"),{"gloss":1.6,"shine":70.0,"wrap":0.4,"translucency":0.3})
+	for i in range(int(spec.get("yolks",0))):
+		var a = 0.9+i*2.1
+		bits.append(K.put(g.node,K.blob(0.13,0.008,2.0,i+1,0.55,16),yolk_m,Vector3(cos(a)*0.45,level+0.03,sin(a)*0.4)))
+	if spec.get("flour",false):
+		var fm = K.food(Color("fbf7ee"),{"wrap":0.7,"gloss":0.05,"line":false})
+		var mound = K.lathe(profile([[0,0.16],[0.12,0.14],[0.24,0.07],[0.32,0.0],[0,0.0]]),32)
+		bits.append(K.put(g.node,mound,fm,Vector3(-0.35,level,0.15)))
+	if spec.has("powder"):
+		var pm = K.food(spec.powder,{"wrap":0.7,"gloss":0.05,"line":false})
+		bits.append(K.put(g.node,K.lathe(profile([[0,0.1],[0.14,0.06],[0.22,0.0],[0,0.0]]),28),pm,Vector3(0.35,level,-0.25)))
+	if spec.get("choco",false):
+		var cm = K.food(Color("3a1a0e"),{"gloss":1.2,"shine":50.0})
+		for i in range(5):
+			var a = i*1.3
+			bits.append(K.put(g.node,K.rounded_box(Vector3(0.16,0.07,0.12),0.025,3),cm,Vector3(cos(a)*0.5,level+0.03,sin(a)*0.45),Vector3(0,a,0)))
+	var chips = []
+	if spec.has("bits"):
+		var bm = K.food(spec.bits,{"gloss":1.0,"shine":40.0})
+		for i in range(9):
+			var a = i*0.7+0.3
+			var rr = 0.25+0.45*fposmod(i*0.37,1.0)
+			var c = K.put(g.node,K.rounded_box(Vector3(0.07,0.05,0.06),0.02,2),bm,Vector3(cos(a)*rr,level+0.015,sin(a)*rr*0.9),Vector3(0,a,0))
+			c.visible = false
+			chips.append(c)
+	for b in bits: (b as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# A steel balloon whisk: eight bowed wires gathered into a long handle.
+	var whisk = Node3D.new()
+	g.node.add_child(whisk)
+	var steel = K.steel()
+	K.put(whisk,K.lathe(profile([[0,0.0],[0.06,0.0],[0.07,0.06],[0.075,0.9],[0.09,1.0],[0.08,1.06],[0,1.07]]),24),steel)
+	for i in range(8):
+		var a = TAU*i/8.0
+		var wire = PackedVector3Array()
+		var radii = PackedFloat32Array()
+		for j in range(13):
+			var u = j/12.0
+			var rr = 0.3*pow(sin(PI*u),0.75)+0.05*(1.0-u)
+			wire.append(Vector3(cos(a)*rr,-u*0.95,sin(a)*rr))
+			radii.append(0.011)
+		K.put(whisk,K.sweep(wire,K.circle_section(6),radii,0.0,true,Vector3.FORWARD),steel)
+	whisk.rotation = Vector3(0,0,0.4)
+	frame(Vector3(0.0,3.5,4.3),Vector3(0,0.55,0),31)
+	var foam: float = spec.foam
+	updater = func(s: Dictionary) -> void:
+		var k: float = s.get("k",0.0)
+		var sh: float = s.get("shake",0.0)
+		var c = raw.lerp(done,smoothstep(0.0,0.85,k))
+		batter_m.set_shader_parameter("base_color",c)
+		surf_m.set_shader_parameter("color",c)
+		surf_m.set_shader_parameter("mix_amount",clampf(k*1.2,0.0,1.0))
+		surf_m.set_shader_parameter("swirl_speed",2.0+6.0*sh+3.0*k)
+		surf_m.set_shader_parameter("foam",foam*smoothstep(0.3,1.0,k))
+		surf_m.set_shader_parameter("ripple",0.6+2.0*sh)
+		# Whipped batters rise a little as they take in air.
+		var rise = 1.0+0.12*foam*k
+		col.scale = Vector3(1,rise,1)
+		surf.position.y = (level+0.004)*rise
+		for i in range(bits.size()):
+			var b: MeshInstance3D = bits[i]
+			var left = clampf(1.0-k*1.4+i*0.05,0.0,1.0)
+			b.scale = Vector3(1,left,1)*maxf(0.02,sqrt(left))
+			b.position.y = surf.position.y+0.01
+			b.visible = left > 0.03
+		for i in range(chips.size()):
+			var ch: MeshInstance3D = chips[i]
+			ch.visible = k > 0.45+i*0.04
+			ch.position.y = surf.position.y+0.012
+		var wa = t*(2.5+8.0*sh)
+		whisk.position = Vector3(cos(wa)*0.38,level+0.82,sin(wa)*0.3)
+		whisk.rotation = Vector3(sin(wa)*0.25,wa*0.5,0.35+cos(wa)*0.12)
+
+# ====================================================================== toast
+## [spread colour, gloss, finish bits colour] for each thick toast.
+func toast_spec(id: String) -> Dictionary:
+	match id:
+		"toast_choco": return {"spread":Color("4a2416"),"gloss":1.4,"bits":Color("6b3a22")}
+		"toast_berry": return {"spread":Color("d63650"),"gloss":1.6,"bits":Color("e8405e")}
+		"toast_peanut": return {"spread":Color("c98a45"),"gloss":0.9,"bits":Color("e8c27e")}
+		"toast_matcha": return {"spread":Color("8fb36a"),"gloss":0.9,"bits":Color("6e2f34")}
+	return {"spread":Color("f0c464"),"gloss":0.5,"bits":Color("e9b04a"),"crumble":true}
+
+## The thick-cut toast of the finished dish: a golden crust box, pale crumb
+## top cut into four squares, and the spread over it. Returns its parts.
+func thick_toast(parent: Node3D, id: String) -> Dictionary:
+	var spec = toast_spec(id)
+	var t_node = Node3D.new()
+	parent.add_child(t_node)
+	var crust = bake_mat(Color("e9c48a"),Color("c98a44"),{"brown_top":0.3,"grain":0.3,"grain_color":Color("b8803e"),"grain_scale":16.0})
+	var crumb = bake_mat(Color("fbecc6"),Color("e8b464"),{"brown_top":1.0,"grain":0.5,"grain_color":Color("ecd49c"),"grain_scale":46.0,"wrap":0.5})
+	K.put(t_node,K.rounded_box(Vector3(1.6,0.62,1.6),0.14,5),crust,Vector3(0,0.31,0))
+	K.put(t_node,K.rounded_box(Vector3(1.42,0.04,1.42),0.03,3),crumb,Vector3(0,0.61,0))
+	var cut_m = K.food(Color("c69a5e"),{"line":false,"gloss":0.1})
+	K.put(t_node,K.rounded_box(Vector3(0.025,0.02,1.38),0.008,1),cut_m,Vector3(0,0.625,0))
+	K.put(t_node,K.rounded_box(Vector3(1.38,0.02,0.025),0.008,1),cut_m,Vector3(0,0.625,0))
+	var sp_m: ShaderMaterial
+	if spec.get("crumble",false):
+		sp_m = bake_mat(spec.spread,Color("d99a3c"),{"brown_top":1.0,"gloss":0.4,"grain":0.4,"grain_scale":30.0})
+	else:
+		sp_m = K.food(spec.spread,{"gloss":spec.gloss,"shine":60.0,"wrap":0.35,"rim":0.2})
+	var layer = Node3D.new()
+	t_node.add_child(layer)
+	layer.position = Vector3(-0.68,0.64,0)
+	K.put(layer,K.rounded_box(Vector3(1.36,0.05,1.36),0.024,3),sp_m,Vector3(0.68,0.0,0))
+	# What sits on the spread in the finished dish.
+	var bits = Node3D.new()
+	t_node.add_child(bits)
+	var bm = K.food(spec.bits,{"gloss":0.8,"shine":40.0})
+	if spec.get("crumble",false):
+		var cm = bake_mat(Color("f6d488"),Color("d99a3c"),{"brown_top":1.0,"grain":0.3})
+		for i in range(60):
+			var a = i*2.399
+			var rr = sqrt(fposmod(i*0.618,1.0))*0.62
+			K.put(bits,K.blob(0.06,0.012,6.0,i%7+1,0.7,10),cm,Vector3(cos(a)*rr,0.68,sin(a)*rr))
+		var butter = K.food(Color("fff0a8"),{"gloss":1.4,"shine":60.0,"translucency":0.2})
+		K.put(bits,K.rounded_box(Vector3(0.26,0.12,0.26),0.04,3),butter,Vector3(0.12,0.75,0.1),Vector3(0,0.5,0))
+		sp_m.set_meta("extra",cm)
+	else:
+		for i in range(14 if id != "toast_berry" else 6):
+			var a = i*2.399+0.4
+			var rr = 0.15+sqrt(fposmod(i*0.618,1.0))*0.45
+			var sz = 0.06 if id != "toast_berry" else 0.13
+			K.put(bits,K.blob(sz,sz*0.15,5.0,i%5+1,0.8,12),bm,Vector3(cos(a)*rr,0.68+sz*0.4,sin(a)*rr))
+		if id in ["toast_choco","toast_berry"]:
+			var cr = K.food(Color("fbf6ee"),{"wrap":0.6,"gloss":0.5,"line":false})
+			K.put(bits,K.rosette_ring(0.16,0.08),cr,Vector3(0,0.72,0),Vector3.ZERO,Vector3(1,1.1,1))
+	bits.visible = false
+	return {"node":t_node,"layer":layer,"bits":bits,"mats":[crust,crumb]+([sp_m,sp_m.get_meta("extra")] if sp_m.has_meta("extra") else [])}
+
+## Spreading the topping over the thick toast with a butter knife, left to
+## right; the finishing touches land as it is done.
+func build_spread_toast(id: String) -> void:
+	var wood = K.food(Color("d8a46a"),{"grain":0.45,"grain_color":Color("b07a44"),"grain_scale":5.0,"gloss":0.25,"wrap":0.3})
+	K.put(root,K.rounded_box(Vector3(3.0,0.14,2.2),0.06,3),wood,Vector3(0,0.07,0))
+	contact_shadow(root,Vector3.ZERO,1.6)
+	var holder = Node3D.new()
+	holder.position = Vector3(0,0.14,0)
+	holder.rotation.y = 0.12
+	root.add_child(holder)
+	var tt = thick_toast(holder,id)
+	var spec = toast_spec(id)
+	# The dollop pushed along ahead of the knife.
+	var dm = K.food(spec.spread,{"gloss":spec.gloss,"shine":60.0,"wrap":0.35})
+	var dollop = K.put(holder,K.blob(0.22,0.03,3.0,3,0.55,16),dm,Vector3(-0.5,0.7,0))
+	var knife = Node3D.new()
+	root.add_child(knife)
+	var steel = K.steel()
+	K.put(knife,K.rounded_box(Vector3(0.16,0.012,0.9),0.006,1),steel)
+	K.put(knife,K.lathe(profile([[0,0],[0.05,0],[0.06,0.05],[0.062,0.55],[0.05,0.6],[0,0.61]]),20),K.food(Color("f4ede2"),{"gloss":0.6,"shine":40.0}),Vector3(0,0.07,0.5),Vector3(PI*0.5-0.25,0,0))
+	frame(Vector3(0,3.1,3.4),Vector3(0,0.55,0),31)
+	updater = func(s: Dictionary) -> void:
+		var k: float = s.get("k",0.0)
+		var cover = clampf(k/0.94,0.0,1.0)
+		tt.layer.scale = Vector3(maxf(0.001,cover),1,1)
+		tt.layer.visible = cover > 0.005
+		tt.bits.visible = k >= 0.97
+		var front = -0.68+1.36*cover
+		var left = lerpf(1.0,0.25,cover)
+		dollop.visible = k < 0.97
+		dollop.scale = Vector3.ONE*left
+		dollop.position = Vector3(front+0.12*left,0.68,0.0)
+		var wig = sin(t*7.0)*0.25 if s.get("holding",false) else 0.0
+		knife.position = holder.transform*Vector3(front-0.02,0.72,wig)
+		knife.rotation = Vector3(0,0.12,-0.3)
+		knife.visible = k < 0.97
+
+## The spread toast browning in the oven.
+func build_toast(id: String) -> void:
+	var ov = oven_cavity()
+	tray(Vector3.ZERO,Vector2(2.4,2.0))
+	var tt = thick_toast(root,id)
+	tt.node.position = Vector3(0,0.06,0)
+	tt.node.rotation.y = 0.2
+	tt.bits.visible = true
+	var mats: Array = tt.mats
+	var steam = steam_cards(3,Vector3(0,1.25,0.2),0.7)
+	updater = func(s: Dictionary) -> void:
+		var d: float = s.get("d",0.0)
+		var z: float = s.get("zone",0.07)
+		heat_oven(ov,d)
+		set_brown(mats,d,z)
+		set_steam(steam,0.0,overdone(d,z)*1.1)
+
+# ============================================================ brownie, egg tart
+## A square tin of brownie: the batter sets, a glossy crackled crust forms.
+func brownie_tin() -> Dictionary:
+	var tin = tray(Vector3.ZERO,Vector2(2.4,2.0))
+	var steel = K.steel()
+	for sg in [-1,1]:
+		K.put(tin,K.rounded_box(Vector3(2.4,0.42,0.05),0.02,2),steel,Vector3(0,0.21,sg*1.0))
+		K.put(tin,K.rounded_box(Vector3(0.05,0.42,2.0),0.02,2),steel,Vector3(sg*1.2,0.21,0))
+	var mat = bake_mat(Color("6b3a22"),Color("3e1f10"),{"brown_top":1.0,"gloss":1.0,"shine":50.0,"grain":0.5,"grain_color":Color("8a5a3a"),"grain_scale":12.0,"burnt":Color("140804")})
+	var slab = K.put(tin,K.rounded_box(Vector3(2.3,0.3,1.9),0.05,3),mat,Vector3(0,0.2,0))
+	var nut = K.food(Color("c69a5e"),{"gloss":0.4})
+	for i in range(10):
+		var a = i*2.399
+		var rr = sqrt(fposmod(i*0.618,1.0))*0.8
+		K.put(slab,K.blob(0.07,0.015,6.0,i%5+1,0.6,10),nut,Vector3(cos(a)*rr*1.1,0.15,sin(a)*rr*0.9))
+	return {"update":func(d: float, z: float) -> void:
+		var r = cooked(d,z)
+		slab.scale = Vector3(1,lerpf(0.85,1.05,r),1)
+		set_brown([mat],d,z)
+	}
+
+## Portuguese egg tarts: flaky fluted shells of custard that set and take
+## caramelised spots.
+func egg_tarts() -> Dictionary:
+	tray(Vector3.ZERO,Vector2(3.0,2.0))
+	var shell = bake_mat(Color("f6dca6"),Color("d99a4c"),{"brown_top":0.6,"grain":0.4,"grain_scale":22.0})
+	var custard = bake_mat(Color("fbe58a"),Color("f2b640"),{"brown_top":1.0,"gloss":1.2,"shine":50.0,"grain":0.6,"grain_color":Color("b8641e"),"grain_scale":7.0,"burnt":Color("2a1206")})
+	var prof = profile([[0,0.05],[0.36,0.05],[0.4,0.07],[0.46,0.32],[0.5,0.36],[0.47,0.38],[0.43,0.34],[0.37,0.11],[0,0.11]])
+	var mesh = K.fluted(prof,18,0.03,72,0.06,0.37)
+	var fills = []
+	var spots = []
+	var spot_m = K.food(Color("8a4a1c"),{"gloss":1.0,"shine":40.0,"line":false})
+	for i in range(4):
+		var c = Node3D.new()
+		c.position = Vector3(-0.65+(i%2)*1.3,0,-0.5+(i/2)*1.0)
+		root.add_child(c)
+		K.put(c,mesh,shell)
+		var f = K.put(c,K.lathe(profile([[0,0.11],[0.37,0.11],[0.43,0.27],[0.42,0.3],[0.3,0.31],[0,0.315]]),48),custard)
+		fills.append(f)
+		for j in range(6):
+			var a = j*1.7+i
+			var rr = 0.08+0.2*fposmod(j*0.41+i*0.2,1.0)
+			var sp = K.put(f,K.blob(0.07,0.01,4.0,j+1,0.2,10),spot_m,Vector3(cos(a)*rr,0.31,sin(a)*rr))
+			sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			spots.append(sp)
+	return {"update":func(d: float, z: float) -> void:
+		var r = cooked(d,z)
+		for f in fills: f.scale = Vector3(1,lerpf(0.9,1.06,r),1)
+		for i in range(spots.size()):
+			var sp: MeshInstance3D = spots[i]
+			var g = clampf(brown_of(d,z)*1.4-0.35-0.05*(i%4),0.0,1.0)
+			sp.visible = g > 0.02
+			sp.scale = Vector3(g,1,g)
+		set_brown([shell,custard],d,z)
+	}
