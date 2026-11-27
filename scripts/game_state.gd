@@ -18,10 +18,10 @@ func _init() -> void:
 	progress = Progress.new(self)
 
 func fresh() -> void:
-	data = {"version":1,"coins":280,"stars":6,"xp":0,"served":0,"stock":[],"job":{},"staff":false,"oven":0,"decor":0,"expansion":0,"orders":[0,0,0],"guests":[0,1,2],"collection":{},"equipped":"","menu":{},"draws":0,"pity_epic":0,"pity_legend":0,"pity_prism":0,"history":[],"last_seen":int(Time.get_unix_time_from_system()),"sound":true,"haptics":true,"motion":true,"day_claimed":"","tutorial":false}
+	data = {"version":1,"coins":280,"stars":6,"xp":0,"served":0,"stock":[],"job":{},"staff":false,"oven":0,"decor":0,"expansion":MAX_EXPANSION,"orders":[0,0,0,0,0,0,0,0],"guests":[0,1,2,-1,-1,-1,-1,-1],"collection":{},"equipped":"","menu":{},"draws":0,"pity_epic":0,"pity_legend":0,"pity_prism":0,"history":[],"last_seen":int(Time.get_unix_time_from_system()),"sound":true,"haptics":true,"motion":true,"day_claimed":"","tutorial":false}
 	data.stock = empty_stock()
 	data.stock[0] = 2
-	data.merge({"cargo":[],"combo":0,"combo_remaining":0.0,"best_combo":0,"shift_served":0,"shift_claimed":false,"quality":0,"patience":[100.0,100.0,100.0],"lost":0})
+	data.merge({"cargo":[],"combo":0,"combo_remaining":0.0,"best_combo":0,"shift_served":0,"shift_claimed":false,"quality":0,"patience":[100.0,100.0,100.0,100.0,100.0,100.0,100.0,100.0],"lost":0})
 	data.merge({"day":1,"whisk":0,"piping":0,"affection":{},"best_day_stars":{}})
 	data.merge({"achievements":{},"perfects":0,"cleaned":0,"three_stars":0,"upgrades":0,"minis":1,"visits":{}})
 	# The shop opens with its employee already working.
@@ -420,6 +420,19 @@ func steps_for(index: int) -> Array:
 	var r = recipe(clampi(index,0,catalog.recipes.size()-1))
 	return r.get("steps",["whisk","oven"])
 
+## Every seat is open from the start; seats and income are not upgrades.
+const MAX_EXPANSION = 5
+const FIXED = ["decor","expansion"]
+
+## Older saves bought seats one by one: open them all.
+func fill_seats() -> void:
+	data.expansion = MAX_EXPANSION
+	while data.orders.size() < 3+MAX_EXPANSION:
+		data.orders.append(random_order() if not catalog.is_empty() else 0)
+		data.guests.append(-1)
+	if not data.has("patience") or not data.patience is Array: data.patience = []
+	while data.patience.size() < data.orders.size(): data.patience.append(100.0)
+
 func upgrade_cost(kind: String) -> int:
 	match kind:
 		"staff": return 160
@@ -439,7 +452,8 @@ func upgrade_gems(kind: String) -> int:
 	return 0
 
 func upgrade(kind: String) -> String:
-	if kind not in ["staff","oven","decor","expansion","whisk","piping","minis"]: return "無效的升級"
+	if kind in FIXED: return "座位與收入不能升級"
+	if kind not in ["staff","oven","whisk","piping","minis"]: return "無效的升級"
 	var gems = upgrade_gems(kind)
 	if kind == "minis":
 		if int(data.minis) >= 1: return "員工已經到店囉"
@@ -464,10 +478,6 @@ func upgrade(kind: String) -> String:
 	if kind == "staff": data.staff = true
 	else: data[kind] += 1
 	if progress: progress.record("upgrade")
-	if kind == "expansion":
-		data.orders.append(0)
-		data.guests.append(pick_guest())
-		data.patience.append(100.0)
 	return ""
 
 func minimum_rarity() -> int:
@@ -771,6 +781,7 @@ func load_game(path: String = "", now: int = -1) -> bool:
 	for i in range(data.orders.size()):
 		if not owns(int(data.orders[i])): data.orders[i] = random_order()
 	if not data.affection is Dictionary: data.affection = {}
+	fill_seats()
 	while data.stock.size() < catalog.recipes.size(): data.stock.append(0)
 	if now < 0: now = int(Time.get_unix_time_from_system())
 	var elapsed = clampi(now - int(data.last_seen), 0, 8 * 3600)

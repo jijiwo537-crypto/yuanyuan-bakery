@@ -891,7 +891,9 @@ func open_shop() -> void:
 	last_guests = []
 
 # ------------------------------------------------------------ upgrade shop
-const SHOP_KINDS = ["whisk","oven","piping","decor","minis","expansion"]
+## Seats and the decor (income) are fixed now, so only tools and the helper
+## are upgradeable in the after-hours shop.
+const SHOP_KINDS = ["whisk","oven","piping","minis"]
 var minis: Array = []
 var mini_ghost: Node3D
 

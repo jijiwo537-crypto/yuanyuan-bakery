@@ -1061,7 +1061,7 @@ func show_upgrades() -> void:
 	active_tab = "upgrade"
 	var p = new_sheet("下班採買","用今天賺到的金幣，升級工具與小店。",640,1000,true)
 	chip(p,Rect2(425,80,150,32),"%d" % state.data.coins,"coin")
-	var kinds = ["whisk","oven","piping","decor","staff","expansion"]
+	var kinds = ["whisk","oven","piping","staff"]
 	var titles = {"whisk":"打蛋器","oven":"奶油烤箱","piping":"擠花袋","decor":"溫暖佈置","staff":"雇用小幫手","expansion":"花園座位"}
 	var desc = {"whisk":"攪拌需要的點擊次數更少。","oven":"金色區域更寬，指針更慢。","piping":"目標區更寬，擠花更好控制。","decor":"每份訂單多賺 3 金幣。","staff":"營業時自動製作與出餐。","expansion":"多一位客人，目標也更高。"}
 	var discs = {"whisk":Color("f9d3da"),"oven":Color("bfe6d3"),"piping":Color("fde3a8"),"decor":Color("f9d3da"),"staff":Color("fde3a8"),"expansion":Color("cfe8f3")}
@@ -1103,7 +1103,7 @@ func buy_upgrade(kind: String) -> void:
 	toast("小店又長大了一點！")
 	state.save_soon()
 	refresh()
-	show_store("shop")
+	show_store()
 
 func create_prize_view(parent: Node, rect: Rect2, item: Dictionary) -> void:
 	reveal_view = SubViewport.new()
@@ -2759,9 +2759,11 @@ func show_store(tab: String = "") -> void:
 	active_tab = "store"
 	var p = new_sheet("商店","",800,1180,true)
 	chip(p,Rect2(990,100,150,40),"%d" % int(state.data.coins),"coin")
-	var names = {"new":"新品","menu":"菜單升星","shop":"店鋪"}
-	var keys = ["new","menu","shop"]
-	for i in range(3):
+	# Seats and income are fixed, so the store has no "店鋪" tab.
+	if store_tab == "shop": store_tab = "new"
+	var names = {"new":"新品","menu":"菜單升星"}
+	var keys = ["new","menu"]
+	for i in range(keys.size()):
 		var k = keys[i]
 		var on = k == store_tab
 		var b = button(p,names[k],Rect2(40+i*170,94,158,54),func(): show_store(k),"strawberry" if on else "paper",21)
@@ -2795,8 +2797,6 @@ func show_store(tab: String = "") -> void:
 		"menu":
 			for i in range(state.catalog.recipes.size()):
 				if state.owns(i): store_card(grid,i,true)
-		"shop":
-			for kind in ["decor","expansion"]: store_shop_card(grid,kind)
 
 func store_card(grid: Node, i: int, owned: bool) -> void:
 	var r = state.recipe(i)

@@ -39,7 +39,9 @@ func _initialize() -> void:
 	check(not s.upgrade("staff").is_empty() and s.data.coins == before,"staff not hired twice")
 	for i in range(5): check(s.upgrade("oven").is_empty(),"oven upgrade %d" % i)
 	check(not s.upgrade("oven").is_empty(),"oven cap")
-	check(s.upgrade("expansion").is_empty() and s.data.orders.size() == 4,"expansion grants order slot")
+	check(BakeryState.new().data.orders.size() == 8 and int(BakeryState.new().data.expansion) == 5,"every seat is open from the start")
+	var coins_fixed = int(s.data.coins)
+	check(not s.upgrade("expansion").is_empty() and not s.upgrade("decor").is_empty() and int(s.data.coins) == coins_fixed,"seats and income cannot be upgraded")
 	check(not s.upgrade("unknown").is_empty(),"unknown upgrade refused")
 	var counts = [0,0,0,0,0]
 	for i in range(100000): counts[s.rarity_from_roll((i+0.5)/100000.0)] += 1
@@ -102,7 +104,7 @@ func _initialize() -> void:
 	broken.stock = [-1,0,0]
 	check(not loaded.valid_save(broken),"negative stock rejected")
 	broken = loaded.data.duplicate(true)
-	broken.orders = [99,0,0,0]
+	broken.orders = [99,0,0,0,0,0,0,0]
 	check(not loaded.valid_save(broken),"bad recipe ID rejected")
 	loaded.save_game()
 	f = FileAccess.open(s.save_path,FileAccess.WRITE)
