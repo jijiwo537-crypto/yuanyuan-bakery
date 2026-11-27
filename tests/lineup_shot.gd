@@ -29,7 +29,7 @@ func run() -> void:
 	stage.add_child(cam)
 	cam.look_at(Vector3(0,0.7,0))
 	BakeryWorld.InkCamera.install(cam,false,1.15)
-	var kinds = OS.get_environment("KINDS").split(",") if OS.has_environment("KINDS") else PackedStringArray(["riceball","mimi","naidan","naishu"])
+	var kinds = OS.get_environment("KINDS").split(",") if OS.has_environment("KINDS") else PackedStringArray(["riceball","naidan","naishu"])
 	var x = -(kinds.size()-1)*0.65
 	for k in kinds:
 		var m = world.character(k,"")

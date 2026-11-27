@@ -3015,7 +3015,6 @@ func note_feats(dish: int, result: Dictionary, patience_left: float) -> void:
 		"orange": if str(state.recipe(dish).kind) in ["waffle","fluffy"]: state.feat("orange_pancake")
 		"laide": if today_weather == "rain": state.feat("laide_rain")
 		"riceball": if id == "redbean_bun": state.feat("riceball_bun")
-		"mimi": if id in ["waffle_honey","castella"]: state.feat("mimi_honey")
 
 ## Wipes the save (keeping sound and motion settings) and starts the shop fresh.
 func reset_progress() -> void:

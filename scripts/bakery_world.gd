@@ -1185,7 +1185,7 @@ func busy_kinds() -> Array:
 	return out
 
 func guest_kinds() -> Array:
-	return ["riceball","laide","orange","anthony","mimi","naidan","naishu"]
+	return ["riceball","laide","orange","anthony","naidan","naishu"]
 
 ## Reads the floor plan and places the props that were lifted out of the room.
 func load_layout() -> void:

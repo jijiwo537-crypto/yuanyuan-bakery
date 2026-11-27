@@ -72,7 +72,6 @@ const ACHIEVEMENTS = [
 	["orange_pancake","鬆餅貓","讓橘子吃到鬆餅","feat:orange_pancake",1,3,true],
 	["laide_rain","雨天的約會","在下雨天款待萊得","feat:laide_rain",1,3,true],
 	["riceball_bun","紅豆小孩","讓飯糰吃到紅豆麵包","feat:riceball_bun",1,3,true],
-	["mimi_honey","蜂蜜的味道","讓咪咪熊吃到加了蜂蜜的甜點","feat:mimi_honey",1,3,true],
 	["night_owl","夜貓子","在深夜 0 點到 4 點之間打開小店","feat:night_owl",1,3,true],
 	["early_bird","早起的圓圓","在早上 7 點前完成簽到","feat:early_bird",1,3,true],
 ]
