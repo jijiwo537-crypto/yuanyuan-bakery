@@ -278,6 +278,7 @@ func tick_service(delta: float) -> Array:
 		data.patience[i] -= delta*patience_rate
 		if data.patience[i] <= 0:
 			data.patience[i] = 100.0
+			data.guests[i] = -1
 			data.guests[i] = pick_guest()
 			data.orders[i] = 0
 			data.combo = 0
@@ -316,7 +317,17 @@ var ordered_today := {}
 var busy_kinds: Array = []
 var refill_timer = 0.0
 
+## Day one is a gentle start: at most two guests in the shop at once.
+func guest_cap() -> int:
+	return 2 if int(data.get("day",1)) <= 1 else 999
+
+func seated_count() -> int:
+	var n = 0
+	for g in data.guests: if int(g) >= 0: n += 1
+	return n
+
 func pick_guest() -> int:
+	if seated_count() >= guest_cap(): return -1
 	if not data.has("visits") or not data.visits is Dictionary: data.visits = {}
 	var options = []
 	for i in range(catalog.characters.size()):
@@ -377,6 +388,7 @@ func complete_order(slot: int, manual: bool = true) -> Dictionary:
 	# Diamonds are rare: they come from check-ins, quests, achievements,
 	# VIPs, stories and perfect days, not from every few orders.
 	data.orders[slot] = random_order()
+	data.guests[slot] = -1
 	data.guests[slot] = pick_guest()
 	if slot < data.patience.size(): data.patience[slot] = 100.0
 	return {"coins":earned,"slot":slot,"tip":tip,"combo":data.combo,"guest":guest_id,"affection":int(data.affection.get(guest_id,0)),"heart_level":affection_level(guest_id),"heart_up":affection_level(guest_id) > heart_before}

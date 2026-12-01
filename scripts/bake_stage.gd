@@ -36,7 +36,7 @@ func _ready() -> void:
 	e.ambient_light_color = Color(0.9,0.9,1.0)
 	e.ambient_light_energy = 0.42
 	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	e.glow_enabled = true
+	e.glow_enabled = not OS.has_feature("web")
 	e.glow_intensity = 0.35
 	e.glow_bloom = 0.0
 	e.glow_hdr_threshold = 1.05
@@ -46,7 +46,7 @@ func _ready() -> void:
 	key.rotation_degrees = Vector3(-46,-34,0)
 	key.light_color = Color(1.0,0.97,0.92)
 	key.light_energy = 1.05
-	key.shadow_enabled = true
+	key.shadow_enabled = not OS.has_feature("web")
 	key.shadow_blur = 2.2
 	key.shadow_bias = 0.03
 	key.shadow_normal_bias = 1.2

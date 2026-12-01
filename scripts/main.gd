@@ -1724,6 +1724,11 @@ func queue_bake_warm(index: int) -> void:
 var bake_warm_live := false
 func pump_bake_warm() -> void:
 	if not bake_warm_live: return
+	if web_warm_drawn:
+		web_warm_drawn = false
+		if not minigame.visible and is_instance_valid(minigame.stage3d): minigame.stage3d.clear()
+		bake_warm_live = not bake_warm.is_empty()
+		return
 	if bake_warm.is_empty() or minigame.visible:
 		bake_warm_live = not bake_warm.is_empty()
 		return
@@ -1732,12 +1737,65 @@ func pump_bake_warm() -> void:
 	var job: Array = bake_warm.pop_front()
 	if BakeFood3D.supports(job[0],job[1]):
 		stage.build(job[0],job[1])
+		if OS.has_feature("web"):
+			# Draw it once off screen so the browser compiles its shaders now.
+			stage.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			web_warm_drawn = true
+			bake_warm_live = true
+		else: stage.clear()
+
+var web_warm_drawn := false
+
+## Browsers compile every shader the first time it is drawn, which froze the
+## first seconds of the shop and the first frames of each making step. While
+## a cover says "準備中", the shop settles and every step of every dish on the
+## menu is drawn once off screen, so play starts with everything compiled.
+func web_warm(stage: BakeStage) -> void:
+	var layer = CanvasLayer.new()
+	layer.layer = 120
+	add_child(layer)
+	var cover = ColorRect.new()
+	cover.color = Color("2a1c14")
+	cover.mouse_filter = Control.MOUSE_FILTER_STOP
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(cover)
+	var text = Label.new()
+	text.text = "圓圓正在準備開店…"
+	text.add_theme_font_size_override("font_size",30)
+	text.add_theme_color_override("font_color",Color("fff7e8"))
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	text.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.add_child(text)
+	var tree = get_tree()
+	if stage.vp.size.x < 64: stage.vp.size = Vector2i(480,360)
+	var total = bake_warm.size()
+	var done = 0
+	while not bake_warm.is_empty():
+		var job: Array = bake_warm.pop_front()
+		done += 1
+		text.text = "圓圓正在準備開店… %d%%" % int(100.0*done/maxi(1,total))
+		if not BakeFood3D.supports(job[0],job[1]): continue
+		if minigame.visible: continue
+		stage.build(job[0],job[1])
+		stage.vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await tree.process_frame
+		await tree.process_frame
 		stage.clear()
+	stage.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# A few more frames so the shop itself has been drawn before the reveal.
+	for i in 20: await tree.process_frame
+	var fade = create_tween()
+	fade.tween_property(cover,"modulate:a",0.0,0.35)
+	fade.tween_callback(layer.queue_free)
 
 func flush_bake_warm() -> void:
 	if bake_warm.is_empty() or minigame.visible: return
 	var stage: BakeStage = minigame.stage3d
 	if not is_instance_valid(stage): return
+	if OS.has_feature("web"):
+		web_warm(stage)
+		return
 	while not bake_warm.is_empty():
 		var job: Array = bake_warm.pop_front()
 		if BakeFood3D.supports(job[0],job[1]):

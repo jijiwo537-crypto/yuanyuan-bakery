@@ -717,10 +717,9 @@ func _ready() -> void:
 	sun.shadow_bias = 0.06
 	add_child(sun)
 	if OS.has_feature("web"):
-		# Browsers: one simple shadow cascade over the shop and no bloom pass.
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		sun.directional_shadow_max_distance = 22
-		sun.shadow_blur = 1.0
+		# Browsers: no sun shadows and no bloom pass. The sun still follows the
+		# day (colour, strength) and the shop lamps still come on at night.
+		sun.shadow_enabled = false
 		e.glow_enabled = false
 	var fill = DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-30,140,0)
@@ -1429,7 +1428,7 @@ func warm_up() -> void:
 	camera_warm.current = true
 	var key_warm = DirectionalLight3D.new()
 	key_warm.rotation_degrees = Vector3(-35,-25,0)
-	key_warm.shadow_enabled = true
+	key_warm.shadow_enabled = not OS.has_feature("web")
 	holder.add_child(key_warm)
 	var x = -2.4
 	for kind in guest_kinds():
