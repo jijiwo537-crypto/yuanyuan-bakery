@@ -162,8 +162,8 @@ func _ready() -> void:
 	refresh()
 	# After the first refresh has built every table, so the floor map is final.
 	world.place_manager()
-	if not state.data.tutorial: call_deferred("start_tutorial")
-	else: call_deferred("show_day_start")
+	state.data.tutorial = true
+	call_deferred("show_day_start")
 	get_tree().auto_accept_quit = false
 	if measuring:
 		var benchmark=preload("res://scripts/device_frame_sample.gd").new()
@@ -185,7 +185,10 @@ func fit_playfield() -> void:
 	# and glow are never traded away for frame rate.
 	var canvas = extent+Vector2(OVERSCAN,OVERSCAN)*2
 	var native = maxf(1.0,float(DisplayServer.window_get_size().y)/extent.y)
-	render_scale = minf(native,sqrt(MAX_RENDER_PIXELS/(canvas.x*canvas.y)))
+	# Browsers draw the 3D shop at up to ~1080p worth of pixels (the HUD stays
+	# at full screen sharpness); WebGL cannot keep 60 fps at retina sizes.
+	var budget = 2200000.0 if OS.has_feature("web") else MAX_RENDER_PIXELS
+	render_scale = minf(native,sqrt(budget/(canvas.x*canvas.y)))
 	var pixels = Vector2i((canvas*render_scale).round())
 	if viewport.size != pixels: viewport.size = pixels
 	scene_rect.position = -game_margin-Vector2(OVERSCAN,OVERSCAN)
@@ -791,7 +794,7 @@ func start_minigame(index: int, slot: int) -> void:
 	world.is_cooking = true
 	world.set_station(state.station(index))
 	action_label.text = ""
-	minigame.guided = tutorial_active
+	minigame.guided = false
 	minigame.dish = state.recipe(index)
 	minigame.start(state.steps_for(index),{"whisk":state.data.whisk,"oven":state.data.oven,"piping":state.data.piping},Color(state.recipe(index).color))
 	UIKit.pop_in(minigame,0.0,0.6)
@@ -1569,22 +1572,6 @@ var frame_meter: Control
 var focus_moment = false
 var day_start_button: Control
 var store_button: Control
-var tutorial_active = false
-
-func start_tutorial() -> void:
-	tutorial_active = true
-	# The check-in waits for tomorrow's opening; the first dish is baked by hand.
-	checkin_offered = Progress.today()
-	for i in range(state.data.stock.size()): state.data.stock[i] = 0
-	var tour = Tutorial.new()
-	ui.add_child(tour)
-	tour.finished.connect(func():
-		tutorial_active = false
-		state.data.tutorial = true
-		checkin_offered = ""
-		state.save_soon())
-	tour.start(self)
-
 func update_focus() -> void:
 	var focus = minigame.visible or not achievement_banner.current.is_empty()
 	if focus == focus_moment: return
@@ -1608,7 +1595,7 @@ func _process(delta: float) -> void:
 		world.process_mode = world_mode
 		if world_mode == Node.PROCESS_MODE_INHERIT: world.sync(state)
 	boost_cooldown = maxf(0,boost_cooldown-delta)
-	if day_running and not freeze_backdrop and not story_playing and not tutorial_active:
+	if day_running and not freeze_backdrop and not story_playing:
 		day_time += delta
 		tick_rush(delta)
 		world.outdoor.set_daytime(day_time/day_length)
@@ -1627,7 +1614,7 @@ func _process(delta: float) -> void:
 			next_day_button.text = "開始第 %d 天" % int(state.data.day)
 			next_day_button.breathe = state.data.motion
 			UIKit.pop_in(next_day_button,0.0,0.4)
-	if day_running and not freeze_backdrop and not story_playing and not tutorial_active and world.closing_in > 36.0:
+	if day_running and not freeze_backdrop and not story_playing and world.closing_in > 36.0:
 		# Patience only runs once the guest has sat down.
 		for i in range(mini(world.people.size(),state.data.patience.size())):
 			var person = world.people[i]

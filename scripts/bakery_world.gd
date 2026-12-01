@@ -716,6 +716,12 @@ func _ready() -> void:
 	sun.directional_shadow_max_distance = 33
 	sun.shadow_bias = 0.06
 	add_child(sun)
+	if OS.has_feature("web"):
+		# Browsers: one simple shadow cascade over the shop and no bloom pass.
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 22
+		sun.shadow_blur = 1.0
+		e.glow_enabled = false
 	var fill = DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-30,140,0)
 	fill.light_color = Color("dce9ed")
