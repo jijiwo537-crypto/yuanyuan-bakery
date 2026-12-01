@@ -88,8 +88,8 @@ func setup(w: BakeryWorld, model: Node3D, kind: String) -> void:
 	add_child(body)
 	# Everyone walks on two feet; birds and frogs take quicker, shorter steps.
 	gait = kind
-	speed = 1.55 if kind in ["riceball","laide","mimi","naidan","naishu"] else 1.7
-	step_rate = 5.4 if kind in ["riceball","laide","mimi","naidan","naishu"] else 4.4
+	speed = 1.55 if kind in ["riceball","laide","mimi","naidan","naishu","pipi"] else 1.7
+	step_rate = 5.4 if kind in ["riceball","laide","mimi","naidan","naishu","pipi"] else 4.4
 	find_feet()
 	if feet.is_empty() and gait not in ["orange","riceball","naidan"]: setup_legs()
 	t = randf()*10.0
@@ -440,6 +440,7 @@ func pose_walk(delta: float) -> void:
 		"riceball": rate = 7.0
 		"naidan": rate = 7.6
 		"naishu": rate = 8.4
+		"pipi": rate = 6.6
 	phase += delta*rate
 	var swing = sin(phase)
 	var bob = absf(swing)

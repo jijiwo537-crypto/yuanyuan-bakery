@@ -1185,7 +1185,35 @@ func busy_kinds() -> Array:
 	return out
 
 func guest_kinds() -> Array:
-	return ["riceball","laide","orange","anthony","naidan","naishu"]
+	return ["riceball","laide","orange","anthony","naidan","naishu","pipi"]
+
+## 皮皮: Yuanyuan's own plush, dyed light blue. Only the hue of her rose fur
+## changes; saturation and brightness stay exactly as Yuanyuan's.
+const PIPI_HUE = 0.565
+func pipi_model() -> Node3D:
+	var holder = Node3D.new()
+	holder.name = "Pipi"
+	var model: Node3D = load("res://assets/models/yuanyuan_mobile.glb").instantiate()
+	use_refined_mesh(model,"res://assets/models/yuanyuan_refined.res")
+	model.scale = Vector3.ONE*0.88
+	holder.add_child(model)
+	var fur = ["Rosewater plush","Inner ear velvet","Rose stitch"]
+	for mi in model.find_children("*","MeshInstance3D",true,false):
+		var mesh: Mesh = mi.mesh.duplicate()
+		for i in mesh.get_surface_count():
+			var base = mesh.surface_get_material(i)
+			if not base is StandardMaterial3D or not fur.has(base.resource_name): continue
+			var dyed: StandardMaterial3D = base.duplicate()
+			var c = base.albedo_color
+			dyed.albedo_color = Color.from_hsv(PIPI_HUE,c.s,c.v,c.a)
+			mesh.surface_set_material(i,dyed)
+		mi.mesh = mesh
+	var anim: AnimationPlayer = model.find_child("AnimationPlayer",true,false)
+	if anim and anim.has_animation("idle"):
+		anim.get_animation("idle").loop_mode = Animation.LOOP_LINEAR
+		anim.play("idle")
+		anim.autoplay = "idle"
+	return holder
 
 ## Reads the floor plan and places the props that were lifted out of the room.
 func load_layout() -> void:
@@ -1370,6 +1398,9 @@ func character(kind: String, _color: String, _apron: bool = false) -> Node3D:
 			for m in built.find_children("*","MeshInstance3D",true,false):
 				if m.material_override is StandardMaterial3D: m.material_override = story_material(m.material_override)
 			guest_protos[kind] = built
+		return guest_protos[kind].duplicate()
+	if kind == "pipi":
+		if not guest_protos.has(kind): guest_protos[kind] = pipi_model()
 		return guest_protos[kind].duplicate()
 	if not guest_scenes.has(kind): guest_scenes[kind] = load("res://assets/models/guest_"+kind+".glb")
 	return guest_scenes[kind].instantiate()
