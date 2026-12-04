@@ -235,104 +235,34 @@ static func naishu() -> Node3D:
 	part(root,tube("naishu_tail",tail_pts,0.03,0.012,8),skin,Vector3.ZERO,"Tail")
 	return root
 
-## 阿白: a shoebill plush in the style of a premium soft toy. Grey plush fur
-## all over, an upright egg body under layered wing feathers, a spiky crest
-## swept back off the head, the long peach clog beak hanging down with its
-## hooked nail and dark freckles, small grey-blue eyes under a stern brow,
-## thick legs and big round three-toed feet.
+## 阿白: a shoebill plush, sculpted (tools/sculpt_abai.py) as one seamless
+## clay-like surface after the plush reference: grey fur, layered wing
+## feathers, a wispy crest, the long peach clog beak with freckles and a
+## hooked nail, heavy brows over small grey-blue eyes, big three-toed feet.
+## The legs are separate so the walk can step them.
 static func abai() -> Node3D:
 	var root = Node3D.new()
 	root.name = "Abai"
-	var fur = mat("a2a5ae",0.95,0.1)
-	fur.resource_name = "Abai plush"
-	var fur_dark = mat("8e919b",0.95,0.1)
-	fur_dark.resource_name = "Abai plush feather"
-	var fur_light = mat("b5b8c0",0.95,0.1)
-	fur_light.resource_name = "Abai plush belly"
-	var beak = mat("dcc3b8",0.75,0.2)
-	var beak_dark = mat("6e6466",0.6,0.2)
-	var freckle = mat("9a8580",0.8,0.1)
-	# Upright egg body.
-	part(root,lathe("abai_body3",egg_profile(1.25,0.86),56,0.88),fur,Vector3(0,0.5,0),"Body")
-	var belly = part(root,sphere(0.32),fur_light,Vector3(0,0.92,0.2),"Belly")
-	belly.scale = Vector3(1.0,1.3,0.5)
-	# Neck into a modest round head, set a little forward.
-	var neck = part(root,sphere(0.33),fur,Vector3(0,1.55,0.02),"Neck")
-	neck.scale = Vector3(1.0,1.2,0.95)
-	var head_c = Vector3(0,1.78,0.05)
-	var head = part(root,sphere(0.38),fur,head_c,"Head")
-	head.scale = Vector3(0.95,1.0,1.0)
-	# Crest: tapered spiky feathers swept up and back.
-	var crest = [[0.0,0.32,-0.05,-0.2,0.0,0.3],[0.04,0.33,0.02,0.1,0.15,0.2],[-0.04,0.33,0.02,0.1,-0.15,0.2],[0.08,0.3,-0.08,-0.5,0.3,0.26],[-0.08,0.3,-0.08,-0.5,-0.3,0.26],
-		[0.0,0.26,-0.18,-0.9,0.0,0.32],[0.14,0.24,-0.14,-0.8,0.5,0.22],[-0.14,0.24,-0.14,-0.8,-0.5,0.22],[0.05,0.18,-0.26,-1.2,0.2,0.24]]
-	for c in crest:
-		var f = Node3D.new()
-		f.position = head_c+Vector3(c[0],c[1],c[2])
-		f.rotation = Vector3(c[3],0,c[4])
-		root.add_child(f)
-		# Soft, wispy feather tufts: long flattened leaves fanning out.
-		var leaf = part(f,sphere(0.07),fur_dark if c[0] == 0.0 else fur,Vector3(0,c[5]*0.45,0))
-		leaf.scale = Vector3(0.75,c[5]*7.5,0.35)
-	# The beak: long, broad clog pointing forward and steeply down.
-	var bk = Node3D.new()
-	bk.name = "Beak"
-	bk.position = head_c+Vector3(0,-0.02,0.27)
-	bk.rotation.x = 0.62
-	root.add_child(bk)
-	part(bk,loft("abai_up2",0.66,func(t): return 0.44*(1.0-0.5*t*t),func(t): return 0.2*(1.0-0.4*t)+0.02,func(t): return -0.015*t,true),beak)
-	part(bk,loft("abai_lo2",0.6,func(t): return 0.41*(1.0-0.5*t*t),func(t): return 0.11*(1.0-0.5*t),func(t): return -0.004,false),beak)
-	var gape = []
-	for i in range(17):
-		var t = float(i)/16
-		var u = absf(t*2.0-1.0)
-		var z = 0.6*(1.0-u*u)
-		gape.append(Vector3((t*2.0-1.0)*0.44*(1.0-0.5*pow(z/0.66,2))*0.5,-0.004,z))
-	part(bk,tube("abai_gape2",gape,0.006,0.006,6),beak_dark)
-	part(bk,tube("abai_keel2",[Vector3(0,0.22,0.0),Vector3(0,0.2,0.25),Vector3(0,0.15,0.48),Vector3(0,0.1,0.62)],0.016,0.01,8),beak)
-	var rng = RandomNumberGenerator.new()
-	rng.seed = 7
-	for i in range(16):
-		var z = rng.randf_range(0.1,0.58)
-		var x = rng.randf_range(-0.12,0.12)*(1.0-0.5*z/0.66)
-		var spot = part(bk,sphere(0.009),freckle,Vector3(x*1.3,(0.2*(1.0-0.4*z/0.66)+0.02)*sqrt(maxf(0.0,1.0-pow(x*1.3/(0.22*(1.0-0.5*pow(z/0.66,2))),2.0)))-0.002,z))
-		spot.scale = Vector3(1.0,0.4,1.8)
-	part(bk,tube("abai_nail2",[Vector3(0,0.11,0.6),Vector3(0,0.09,0.69),Vector3(0,0.01,0.73),Vector3(0,-0.08,0.69)],0.04,0.012,10),beak_dark)
-	# Small grey-blue eyes under a heavy brow: the calm shoebill stare.
+	var paint = StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.albedo_color = Color.WHITE
+	paint.roughness = 0.95
+	paint.resource_name = "Abai plush"
+	var body: Node3D = load("res://assets/models/abai_body.glb").instantiate()
+	root.add_child(body)
+	for m in body.find_children("*","MeshInstance3D",true,false): m.material_override = paint
+	# Small grey-blue eyes tucked under the brow ridges.
 	for side in [-1.0,1.0]:
-		var p = head_c+Vector3(side*0.23,0.09,0.27)
-		eye(root,p,0.04,"9aa8b6",Vector3(side*0.6,0.0,1).normalized(),"c9b0a8")
-		var brow = part(root,sphere(0.08),fur_dark,p+Vector3(side*0.0,0.045,0.0),"Brow")
-		brow.scale = Vector3(1.3,0.38,0.7)
-		brow.rotation = Vector3(0.15,side*0.55,side*0.3)
-	# Layered wing feathers: three overlapping rows of long soft leaves.
-	for side in [-1.0,1.0]:
-		var wing = Node3D.new()
-		wing.name = "Arm "+("R" if side > 0 else "L")
-		wing.position = Vector3(side*0.36,1.22,-0.04)
-		wing.rotation = Vector3(0.12,0,side*0.06)
-		root.add_child(wing)
-		for row in range(3):
-			for k in range(4):
-				var leaf = part(wing,sphere(0.12),fur_dark if (row+k)%2 == 0 else fur,Vector3(side*0.02*row,-0.12-row*0.17-k*0.02,0.14-k*0.1))
-				leaf.scale = Vector3(0.32,1.5+row*0.3,0.85)
-				leaf.rotation = Vector3(0.25+0.08*k,0,side*0.08)
-	# Tail feathers peeking below the back.
-	for k in [-1.0,0.0,1.0]:
-		var tf = part(root,sphere(0.09),fur_dark,Vector3(k*0.1,0.56,-0.34))
-		tf.scale = Vector3(0.6,1.6,0.4)
-		tf.rotation = Vector3(-0.5,0,k*0.25)
-	# Thick legs and big round three-toed feet.
+		eye(root,Vector3(side*0.165,1.667,0.237),0.036,"9aa8b6",Vector3(side*0.62,0.1,0.78).normalized(),"c9b0a8")
 	for side in [-1.0,1.0]:
 		var foot = Node3D.new()
 		foot.name = "Foot "+("R" if side > 0 else "L")
-		foot.position = Vector3(side*0.18,0.05,0.02)
+		foot.position = Vector3(side*0.17,0.0,0.0)
+		foot.rotation.y = side*-0.12
 		root.add_child(foot)
-		part(foot,capsule(0.075,0.62),fur,Vector3(0,0.3,0))
-		for k in [-1.0,0.0,1.0]:
-			var toe = part(foot,capsule(0.06,0.24),fur,Vector3(k*0.08,0.0,0.1))
-			toe.rotation = Vector3(PI*0.5,k*-0.35,0)
-		var heel = part(foot,sphere(0.07),fur,Vector3(0,0.0,-0.06))
-		heel.scale = Vector3(1,0.7,1)
+		var leg: Node3D = load("res://assets/models/abai_leg.glb").instantiate()
+		foot.add_child(leg)
+		for m in leg.find_children("*","MeshInstance3D",true,false): m.material_override = paint
 	return root
 
 ## A boat-shaped hull along +z of length `length`: superellipse sections of
