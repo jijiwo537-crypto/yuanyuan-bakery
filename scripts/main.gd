@@ -162,7 +162,7 @@ func _ready() -> void:
 	refresh()
 	# After the first refresh has built every table, so the floor map is final.
 	world.place_manager()
-	if OS.has_feature("web"):
+	if OS.has_feature("web") and OS.get_name() == "Web":
 		# ?quality=0|1|2|3 pins a tier (for testing a device by hand).
 		var q = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('quality')||''",true))
 		if q in ["0","1","2","3"]:
@@ -213,9 +213,17 @@ func fit_playfield() -> void:
 	for node in hud_left:
 		if not node.has_meta("base_x"): node.set_meta("base_x",node.position.x)
 		node.position.x = float(node.get_meta("base_x"))-game_margin.x+inset.x
+		# Pinned to the real top edge (taller screens such as 16:10 Macs
+		# otherwise leave a band above the corner widgets), a little higher.
+		if not node.has_meta("base_y"): node.set_meta("base_y",node.position.y)
+		node.position.y = float(node.get_meta("base_y"))-game_margin.y-8.0
 	for node in hud_right:
 		if not node.has_meta("base_x"): node.set_meta("base_x",node.position.x)
 		node.position.x = float(node.get_meta("base_x"))+game_margin.x-inset.y
+		# Pinned to the real top edge (taller screens such as 16:10 Macs
+		# otherwise leave a band above the corner widgets), a little higher.
+		if not node.has_meta("base_y"): node.set_meta("base_y",node.position.y)
+		node.position.y = float(node.get_meta("base_y"))-game_margin.y-8.0
 	# The XP track starts at pos + 30; the clock track starts at x + h*0.42.
 	# Place it after safe-area movement so both tracks share the same left edge.
 	if is_instance_valid(fx) and is_instance_valid(day_clock): fx.xp_bar.pos = Vector2(day_clock.position.x+day_clock.size.y*0.42-30.0,192)

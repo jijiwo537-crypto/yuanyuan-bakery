@@ -70,9 +70,14 @@ func _draw() -> void:
 		if gloss.size.x > 4: draw_style_box(UIKit.box(Color(1,1,1,0.32),minf(r,gloss.size.y*0.5)),gloss)
 		if breathe and not disabled:
 			var sweep = fposmod(t*0.45,1.6)-0.3
-			if sweep > 0 and sweep < 1:
+			if sweep > 0 and sweep < 1 and face_rect.size.x > r*2.2:
 				var x = face_rect.position.x+face_rect.size.x*sweep
-				var shine = PackedVector2Array([Vector2(x,face_rect.position.y+3),Vector2(x+18,face_rect.position.y+3),Vector2(x+4,face_rect.end.y-3),Vector2(x-14,face_rect.end.y-3)])
+				# Kept inside the rounded face so the shine never spills past the edge.
+				var lo = face_rect.position.x+r*0.8
+				var hi = face_rect.end.x-r*0.8
+				var top = face_rect.position.y+4
+				var bot = face_rect.end.y-4
+				var shine = PackedVector2Array([Vector2(clampf(x,lo,hi),top),Vector2(clampf(x+18,lo,hi),top),Vector2(clampf(x+4,lo,hi),bot),Vector2(clampf(x-14,lo,hi),bot)])
 				draw_colored_polygon(shine,Color(1,1,1,0.22))
 	draw_caption(Rect2(Vector2(0,lift),Vector2(size.x,size.y-(0.0 if ghost else depth))),fg)
 
