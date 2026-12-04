@@ -45,3 +45,7 @@ driver/enable_input=false
 
 [input_devices]
 pointing/emulate_mouse_from_touch=true
+
+[gui]
+
+common/snap_controls_to_pixels=false

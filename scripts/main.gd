@@ -1405,7 +1405,7 @@ func daily_gift() -> void:
 
 func show_settings() -> void:
 	active_tab = "settings"
-	var p = new_sheet("小店設定","",500)
+	var p = new_sheet("設定","",500)
 	# Start over: two taps, the second within a few seconds.
 	var reset = button(p,"重置進度",Rect2(150,412,250,56),func(): pass,"paper",20)
 	reset.text_color = Color("c0485c")

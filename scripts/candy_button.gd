@@ -45,9 +45,7 @@ func _process(delta: float) -> void:
 	var glow_target = 1.0 if get_draw_mode() == DRAW_HOVER else 0.0
 	hover_glow = move_toward(hover_glow,glow_target,delta*6.0)
 	var animating = breathe and not disabled
-	if animating:
-		pivot_offset = size*0.5
-		if get_draw_mode() == DRAW_NORMAL: scale = Vector2.ONE*(1.0+sin(t*3.2)*0.018)
+	# Highlighted buttons only get the shine sweep: buttons never pulse in size.
 	# Live 3D icons update through their viewport texture without a redraw.
 	if animating or before != Vector2(sink,hover_glow): queue_redraw()
 
