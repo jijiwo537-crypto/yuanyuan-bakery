@@ -73,10 +73,10 @@ const ACHIEVEMENTS = [
 	["riceball_bun","紅豆小孩","讓飯糰吃到紅豆麵包","feat:riceball_bun",1,3,true],
 	["night_owl","夜貓子","在深夜 0 點到 4 點之間打開小店","feat:night_owl",1,3,true],
 	# Long goals: none of these can land during the first chapter.
-	["serve_500","座無虛席","累計款待 500 位客人","served",500,10,false],
+	["serve_500","人氣名店","累計款待 500 位客人","served",500,10,false],
 	["perfect_200","職人魂","製作時拿到 200 次 PERFECT","perfects",200,10,false],
 	["perfect_chain_10","十全十美","連續 10 份甜點每一步都是 PERFECT","feat:perfect_chain",10,12,false],
-	["days_60","甜點店的四季","完成 60 天營業","days",60,15,false],
+	["days_60","老字號","完成 60 天營業","days",60,15,false],
 	["three_star_30","星光閃耀","累計 30 天拿到三顆星","three_stars",30,12,false],
 	["clean_150","一塵不染","收拾 150 張桌子","cleaned",150,6,false],
 	["rush_10","尖峰王者","在一次午間尖峰中送出 10 份甜點","feat:rush_best",10,10,false],
