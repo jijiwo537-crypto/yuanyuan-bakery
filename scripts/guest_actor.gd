@@ -88,8 +88,8 @@ func setup(w: BakeryWorld, model: Node3D, kind: String) -> void:
 	add_child(body)
 	# Everyone walks on two feet; birds and frogs take quicker, shorter steps.
 	gait = kind
-	speed = 1.55 if kind in ["riceball","laide","mimi","naidan","naishu","pipi"] else 1.7
-	step_rate = 5.4 if kind in ["riceball","laide","mimi","naidan","naishu","pipi"] else 4.4
+	speed = 1.55 if kind in ["riceball","laide","mimi","naidan","naishu","pipi","abai"] else 1.7
+	step_rate = 5.4 if kind in ["riceball","laide","mimi","naidan","naishu","pipi","abai"] else 4.4
 	find_feet()
 	if feet.is_empty() and gait not in ["orange","riceball","naidan"]: setup_legs()
 	t = randf()*10.0
@@ -441,6 +441,7 @@ func pose_walk(delta: float) -> void:
 		"naidan": rate = 7.6
 		"naishu": rate = 8.4
 		"pipi": rate = 6.6
+		"abai": rate = 6.2
 	phase += delta*rate
 	var swing = sin(phase)
 	var bob = absf(swing)
@@ -460,6 +461,12 @@ func pose_walk(delta: float) -> void:
 		body.position = Vector3(-swing*0.022,bob*bob*0.042,0)
 		body.rotation = Vector3(0.045+0.025*cos(phase*2),0.045*sin(phase-0.3),swing*roll)
 		body.scale = Vector3.ONE+Vector3(0.018,-0.034,0.018)*cos(phase*2)
+		if gait == "abai":
+			# Shoebill strut: a proud little bounce, a bow on every step and a
+			# happy side-to-side waddle.
+			body.position.y += bob*0.05
+			body.rotation.x += 0.07*absf(cos(phase))
+			body.rotation.z = swing*0.14
 	if contact and not last_contact: footstep.emit(global_position)
 	last_contact = contact
 

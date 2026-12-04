@@ -71,9 +71,9 @@ func sparkle(pos: Vector3, amount: int = 10, color: Color = Color(1,0.9,0.55)) -
 		var dir = Vector3(randf_range(-1,1),randf_range(0.3,1.4),randf_range(-1,1)).normalized()
 		spawn(SPARKLE,pos,dir*randf_range(1.0,2.6),randf_range(0.5,0.9),randf_range(0.14,0.26),color,-3.0,-0.1,randf_range(-4,4))
 
-func hearts(pos: Vector3, amount: int = 5) -> void:
+func hearts(pos: Vector3, amount: int = 5, big: float = 1.0) -> void:
 	for i in range(amount):
-		spawn(HEART,pos+Vector3(randf_range(-0.3,0.3),0,randf_range(-0.2,0.2)),Vector3(randf_range(-0.3,0.3),randf_range(0.9,1.5),0),randf_range(1.0,1.5),randf_range(0.2,0.32),Color("ff6f8e"),0.0,0.05,randf_range(-1,1))
+		spawn(HEART,pos+Vector3(randf_range(-0.3,0.3),0,randf_range(-0.2,0.2)),Vector3(randf_range(-0.3,0.3),randf_range(0.9,1.5),0),randf_range(1.0,1.5),randf_range(0.2,0.32)*big,Color("ff6f8e"),0.0,0.05,randf_range(-1,1))
 
 func burst(pos: Vector3, color: Color, amount: int = 18) -> void:
 	sparkle(pos,amount,color)

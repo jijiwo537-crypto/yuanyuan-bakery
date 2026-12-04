@@ -6,7 +6,7 @@ extends RefCounted
 ## proper normals; every part uses a StandardMaterial3D so the shop's
 ## storybook paint applies to it like the imported plush guests.
 
-const KINDS = ["naidan","naishu"]
+const KINDS = ["naidan","naishu","abai"]
 ## 奶蛋 and 奶鼠 share one warm butter yellow.
 const SKIN = "f4c74e"
 static var meshes := {}
@@ -123,6 +123,7 @@ static func build(kind: String) -> Node3D:
 	match kind:
 		"naidan": return naidan()
 		"naishu": return scaled(naishu(),NAISHU_SCALE,"Naishu")
+		"abai": return scaled(abai(),0.78,"Abai")
 	return Node3D.new()
 
 ## 奶鼠 is half the size she was modelled at.
@@ -232,6 +233,89 @@ static func naishu() -> Node3D:
 		var t = float(i)/17
 		tail_pts.append(Vector3(0.18+t*0.42,0.18+0.12*sin(t*PI*1.2)+t*0.06,-0.32-t*0.12))
 	part(root,tube("naishu_tail",tail_pts,0.03,0.012,8),skin,Vector3.ZERO,"Tail")
+	return root
+
+## 阿白: a chibi shoebill plush. Soft blue-grey felt, a big round head with a
+## little crest tuft, the famous clog beak in pale butter-grey with a tiny
+## hooked tip and a stitched seam, big gentle eyes, a round belly with a
+## paler bib, stubby wings and long legs on wide webbed feet.
+static func abai() -> Node3D:
+	var root = Node3D.new()
+	root.name = "Abai"
+	var felt = mat("a9b8c4",0.95,0.12)
+	var felt_dark = mat("8d9daa",0.95,0.12)
+	var bib = mat("dfe6ea",0.95,0.1)
+	var beak = mat("e8dcb6",0.7,0.25)
+	var beak_line = mat("b9a57a",0.6,0.2)
+	var leg = mat("6f7c86",0.85,0.15)
+	# Body: a soft upright egg sitting on long legs.
+	var bh = 0.78
+	var body = part(root,lathe("abai_body",egg_profile(bh,0.92),56,0.9),felt,Vector3(0,0.26,0),"Body")
+	var belly = part(root,sphere(0.32),bib,Vector3(0,0.56,0.2),"Bib")
+	belly.scale = Vector3(1.0,1.15,0.55)
+	# Head: big and round (chibi), sitting low on the body.
+	var head_c = Vector3(0,1.3,0.04)
+	var head = part(root,sphere(0.48),felt,head_c,"Head")
+	head.scale = Vector3(1.0,0.96,0.95)
+	# Crest tuft: three soft felt teardrops at the back of the head.
+	for i in range(3):
+		var tuft = part(root,sphere(0.07),felt_dark,head_c+Vector3((i-1)*0.07,0.4-absf(i-1)*0.03,-0.27),"Tuft")
+		tuft.scale = Vector3(0.7,1.5,0.7)
+		tuft.rotation = Vector3(-0.7,0,(i-1)*-0.45)
+	# The clog beak: wide, deep and rounded, pointing forward and a bit down.
+	var bk = Node3D.new()
+	bk.name = "Beak"
+	bk.position = head_c+Vector3(0,-0.14,0.33)
+	bk.rotation.x = 0.18
+	root.add_child(bk)
+	var upper = part(bk,sphere(0.2),beak,Vector3(0,0.03,0.17))
+	upper.scale = Vector3(1.2,0.72,1.7)
+	var lower = part(bk,sphere(0.18),beak,Vector3(0,-0.06,0.14))
+	lower.scale = Vector3(1.1,0.6,1.55)
+	# Ridge seam down the middle of the upper beak, and the mouth line.
+	var seam = part(bk,tube("abai_seam",[Vector3(0,0.15,0.0),Vector3(0,0.16,0.14),Vector3(0,0.13,0.28),Vector3(0,0.08,0.4)],0.008,0.006,6),beak_line)
+	var mouth_pts = []
+	for i in range(12):
+		var t = float(i)/11
+		mouth_pts.append(Vector3(lerpf(-0.17,0.17,t),-0.015+0.02*pow(2*t-1,2),0.06+0.33*(1.0-pow(2*t-1,2))*0.5+0.02))
+	part(bk,tube("abai_mouth",mouth_pts,0.007,0.007,6),beak_line)
+	# Tiny hooked tip.
+	var hook = part(bk,sphere(0.05),beak_line,Vector3(0,0.02,0.49))
+	hook.scale = Vector3(0.9,1.0,0.7)
+	# Big gentle eyes, a touch serious (shoebill stare) but soft.
+	for side in [-1.0,1.0]:
+		var p = head_c+Vector3(side*0.22,0.1,0.38)
+		eye(root,p,0.07,"3a3430",Vector3(side*0.45,0.05,1).normalized(),"")
+	# Rosy felt cheeks.
+	for side in [-1.0,1.0]:
+		var cheek = part(root,sphere(0.06),mat("f3b6b8",0.95,0.05),head_c+Vector3(side*0.33,-0.08,0.3),"Cheek")
+		cheek.scale = Vector3(1,0.6,0.35)
+		cheek.rotation.y = side*0.7
+	# Stubby wings folded at the sides.
+	for side in [-1.0,1.0]:
+		var wing = Node3D.new()
+		wing.name = "Arm "+("R" if side > 0 else "L")
+		wing.position = Vector3(side*0.42,0.72,-0.02)
+		wing.rotation = Vector3(0.15,0,side*0.22)
+		root.add_child(wing)
+		var w = part(wing,sphere(0.2),felt_dark,Vector3(0,-0.14,0))
+		w.scale = Vector3(0.45,1.25,0.9)
+	# Short tail feathers.
+	var tail = part(root,sphere(0.12),felt_dark,Vector3(0,0.42,-0.42),"Tail")
+	tail.scale = Vector3(1.2,0.5,0.9)
+	tail.rotation.x = 0.5
+	# Long legs on wide webbed feet (Foot nodes step with the walk).
+	for side in [-1.0,1.0]:
+		var foot = Node3D.new()
+		foot.name = "Foot "+("R" if side > 0 else "L")
+		foot.position = Vector3(side*0.16,0.03,0.04)
+		root.add_child(foot)
+		part(foot,capsule(0.045,0.32),leg,Vector3(0,0.15,0))
+		for k in [-1.0,0.0,1.0]:
+			var toe = part(foot,capsule(0.03,0.2),leg,Vector3(k*0.06,0.0,0.08))
+			toe.rotation = Vector3(PI*0.5,k*-0.45,0)
+		var web = part(foot,sphere(0.1),leg,Vector3(0,-0.005,0.09))
+		web.scale = Vector3(1.1,0.18,0.9)
 	return root
 
 static func out_push(a: Array, v) -> void:

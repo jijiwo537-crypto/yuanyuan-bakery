@@ -452,8 +452,21 @@ func step_station(delta: float) -> void:
 		fx.sparkle(at+Vector3(randf_range(-0.3,0.3),0.0,randf_range(-0.3,0.3)),2,Color(1.0,0.9,0.6))
 
 var pipi_heart_tick = 0.0
+var pipi_love = 0.0
+
+## Big hearts rise over Yuanyuan while she carries a dish to 皮皮 and for
+## five seconds after she hands it over.
+func step_pipi_love(delta: float) -> void:
+	if pipi_love <= 0.0: return
+	var walking_to_pipi = not path.is_empty() and destination_action == "deliver"
+	if not walking_to_pipi: pipi_love -= delta
+	pipi_heart_tick -= delta
+	if pipi_heart_tick <= 0.0 and is_instance_valid(fx):
+		pipi_heart_tick = 0.3
+		fx.hearts(manager.position+Vector3(randf_range(-0.2,0.2),1.8,0),1,2.0)
 
 func step_manager(delta: float) -> void:
+	step_pipi_love(delta)
 	step_station(delta)
 	if path.is_empty():
 		play_animation("bake" if is_cooking else "idle")
@@ -478,10 +491,8 @@ func step_manager(delta: float) -> void:
 		if g >= 0 and str(state_ref.catalog.characters[g].kind) == "pipi":
 			pace *= 1.2
 			# Little hearts float up over her head on the way.
-			pipi_heart_tick -= delta
-			if pipi_heart_tick <= 0.0 and is_instance_valid(fx):
-				pipi_heart_tick = 0.45
-				fx.hearts(manager.position+Vector3(randf_range(-0.15,0.15),1.75,0),1)
+			# Keeps going 5 s after the hand-over (pipi_love counts down).
+			pipi_love = 5.0
 	var next = manager.position.move_toward(goal,delta*pace)
 	if not walkable(next) and walkable(manager.position):
 		manager_blocked += delta
@@ -1208,7 +1219,7 @@ func busy_kinds() -> Array:
 	return out
 
 func guest_kinds() -> Array:
-	return ["riceball","laide","orange","anthony","naidan","naishu","pipi"]
+	return ["riceball","laide","orange","anthony","naidan","naishu","pipi","abai"]
 
 ## 皮皮: Yuanyuan's own plush, dyed light blue. Only the hue of her rose fur
 ## changes; saturation and brightness stay exactly as Yuanyuan's.
