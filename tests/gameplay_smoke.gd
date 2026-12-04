@@ -46,6 +46,8 @@ func run() -> void:
 		game.day_time = 0.0
 	check(arrivals.size() >= 3 and arrivals[1]-arrivals[0] >= 1500 and arrivals[2]-arrivals[1] >= 1500,"guests enter with visible spacing")
 	var start: Vector3 = game.world.manager.position
+	# This route serves from stock; make sure the first order is on the shelf.
+	game.state.data.stock[int(game.state.data.orders[0])] += 1
 	game.request_order(0)
 	var saw_cargo = false
 	var saw_walk = false
