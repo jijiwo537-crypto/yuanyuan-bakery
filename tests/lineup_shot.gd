@@ -24,7 +24,7 @@ func run() -> void:
 	sun.light_energy = 1.4
 	stage.add_child(sun)
 	var cam = Camera3D.new()
-	cam.position = Vector3(0,1.3,6.2)
+	cam.position = Vector3(0,1.3,float(OS.get_environment("CAMZ")) if OS.has_environment("CAMZ") else 6.2)
 	cam.fov = 40
 	stage.add_child(cam)
 	cam.look_at(Vector3(0,0.7,0))

@@ -123,7 +123,7 @@ static func build(kind: String) -> Node3D:
 	match kind:
 		"naidan": return naidan()
 		"naishu": return scaled(naishu(),NAISHU_SCALE,"Naishu")
-		"abai": return scaled(abai(),0.78,"Abai")
+		"abai": return scaled(abai(),0.6,"Abai")
 	return Node3D.new()
 
 ## 奶鼠 is half the size she was modelled at.
@@ -235,98 +235,104 @@ static func naishu() -> Node3D:
 	part(root,tube("naishu_tail",tail_pts,0.03,0.012,8),skin,Vector3.ZERO,"Tail")
 	return root
 
-## 阿白: a chibi shoebill plush. Soft blue-grey felt, a big round head with a
-## little crest tuft, the famous clog beak in pale butter-grey with a tiny
-## hooked tip and a stitched seam, big gentle eyes, a round belly with a
-## paler bib, stubby wings and long legs on wide webbed feet.
+## 阿白: a shoebill plush in the style of a premium soft toy. Grey plush fur
+## all over, an upright egg body under layered wing feathers, a spiky crest
+## swept back off the head, the long peach clog beak hanging down with its
+## hooked nail and dark freckles, small grey-blue eyes under a stern brow,
+## thick legs and big round three-toed feet.
 static func abai() -> Node3D:
 	var root = Node3D.new()
 	root.name = "Abai"
-	var felt = mat("a9b8c4",0.95,0.12)
-	var felt_dark = mat("8d9daa",0.95,0.12)
-	var bib = mat("c3ced6",0.95,0.1)
-	var beak = mat("e8dcb6",0.7,0.25)
-	var beak_line = mat("b9a57a",0.6,0.2)
-	var leg = mat("6f7c86",0.85,0.15)
-	# Body: a soft upright egg sitting on long legs.
-	var bh = 0.78
-	var body = part(root,lathe("abai_body",egg_profile(bh,0.92),56,0.9),felt,Vector3(0,0.26,0),"Body")
-	var belly = part(root,sphere(0.32),bib,Vector3(0,0.56,0.2),"Bib")
-	belly.scale = Vector3(1.0,1.15,0.55)
-	# Head: big and round (chibi), sitting low on the body.
-	var head_c = Vector3(0,1.3,0.04)
-	var head = part(root,sphere(0.48),felt,head_c,"Head")
-	head.scale = Vector3(1.0,0.96,0.95)
-	# Crest tuft: three soft felt teardrops at the back of the head.
-	for i in range(3):
-		var tuft = part(root,sphere(0.07),felt_dark,head_c+Vector3((i-1)*0.07,0.4-absf(i-1)*0.03,-0.27),"Tuft")
-		tuft.scale = Vector3(0.7,1.5,0.7)
-		tuft.rotation = Vector3(-0.7,0,(i-1)*-0.45)
-	# The clog beak, true to a real shoebill: as broad as the face, deep and
-	# boat-shaped with a central keel, horn-grey with darker mottling, and a
-	# sharp hooked nail at the tip. Upper mandible overhangs the lower.
-	var horn = mat("cfc7ab",0.62,0.3)
-	var horn_dark = mat("9c8f72",0.6,0.3)
+	var fur = mat("a2a5ae",0.95,0.1)
+	fur.resource_name = "Abai plush"
+	var fur_dark = mat("8e919b",0.95,0.1)
+	fur_dark.resource_name = "Abai plush feather"
+	var fur_light = mat("b5b8c0",0.95,0.1)
+	fur_light.resource_name = "Abai plush belly"
+	var beak = mat("dcc3b8",0.75,0.2)
+	var beak_dark = mat("6e6466",0.6,0.2)
+	var freckle = mat("9a8580",0.8,0.1)
+	# Upright egg body.
+	part(root,lathe("abai_body3",egg_profile(1.25,0.86),56,0.88),fur,Vector3(0,0.5,0),"Body")
+	var belly = part(root,sphere(0.32),fur_light,Vector3(0,0.92,0.2),"Belly")
+	belly.scale = Vector3(1.0,1.3,0.5)
+	# Neck into a modest round head, set a little forward.
+	var neck = part(root,sphere(0.33),fur,Vector3(0,1.55,0.02),"Neck")
+	neck.scale = Vector3(1.0,1.2,0.95)
+	var head_c = Vector3(0,1.78,0.05)
+	var head = part(root,sphere(0.38),fur,head_c,"Head")
+	head.scale = Vector3(0.95,1.0,1.0)
+	# Crest: tapered spiky feathers swept up and back.
+	var crest = [[0.0,0.32,-0.05,-0.2,0.0,0.3],[0.04,0.33,0.02,0.1,0.15,0.2],[-0.04,0.33,0.02,0.1,-0.15,0.2],[0.08,0.3,-0.08,-0.5,0.3,0.26],[-0.08,0.3,-0.08,-0.5,-0.3,0.26],
+		[0.0,0.26,-0.18,-0.9,0.0,0.32],[0.14,0.24,-0.14,-0.8,0.5,0.22],[-0.14,0.24,-0.14,-0.8,-0.5,0.22],[0.05,0.18,-0.26,-1.2,0.2,0.24]]
+	for c in crest:
+		var f = Node3D.new()
+		f.position = head_c+Vector3(c[0],c[1],c[2])
+		f.rotation = Vector3(c[3],0,c[4])
+		root.add_child(f)
+		# Soft, wispy feather tufts: long flattened leaves fanning out.
+		var leaf = part(f,sphere(0.07),fur_dark if c[0] == 0.0 else fur,Vector3(0,c[5]*0.45,0))
+		leaf.scale = Vector3(0.75,c[5]*7.5,0.35)
+	# The beak: long, broad clog pointing forward and steeply down.
 	var bk = Node3D.new()
 	bk.name = "Beak"
-	bk.position = head_c+Vector3(0,-0.12,0.3)
-	bk.rotation.x = 0.22
+	bk.position = head_c+Vector3(0,-0.02,0.27)
+	bk.rotation.x = 0.62
 	root.add_child(bk)
-	part(bk,loft("abai_upper",0.5,func(t): return 0.6*(1.0-0.5*t*t),func(t): return 0.19*(1.0-0.4*t)+0.02,func(t): return -0.02*t*t,true),horn)
-	part(bk,loft("abai_lower",0.46,func(t): return 0.56*(1.0-0.5*t*t),func(t): return 0.14*(1.0-0.5*t),func(t): return -0.005,false),horn)
-	# Dark gape line where the mandibles meet, following the beak's edge.
+	part(bk,loft("abai_up2",0.66,func(t): return 0.44*(1.0-0.5*t*t),func(t): return 0.2*(1.0-0.4*t)+0.02,func(t): return -0.015*t,true),beak)
+	part(bk,loft("abai_lo2",0.6,func(t): return 0.41*(1.0-0.5*t*t),func(t): return 0.11*(1.0-0.5*t),func(t): return -0.004,false),beak)
 	var gape = []
-	for i in range(15):
-		var t = float(i)/14
+	for i in range(17):
+		var t = float(i)/16
 		var u = absf(t*2.0-1.0)
-		var z = 0.45*(1.0-u*u)
-		var half = 0.6*(1.0-0.5*pow(z/0.5,2))*0.5
-		gape.append(Vector3((t*2.0-1.0)*half*1.0,-0.004,z))
-	part(bk,tube("abai_gape",gape,0.009,0.009,6),horn_dark)
-	# Keel ridge and a few mottled freckles.
-	part(bk,tube("abai_keel",[Vector3(0,0.2,0.02),Vector3(0,0.2,0.18),Vector3(0,0.16,0.34),Vector3(0,0.1,0.46)],0.02,0.012,8),horn)
-	for f in [[0.12,0.15,0.16],[-0.14,0.14,0.22],[0.08,0.12,0.32],[-0.07,0.17,0.08],[0.18,0.1,0.26]]:
-		var spot = part(bk,sphere(0.022),horn_dark,Vector3(f[0],f[1],f[2]))
-		spot.scale = Vector3(1,0.35,1)
-	# Hooked nail curling down over the tip.
-	var nail = part(bk,tube("abai_nail",[Vector3(0,0.1,0.44),Vector3(0,0.09,0.51),Vector3(0,0.03,0.55),Vector3(0,-0.05,0.53)],0.04,0.014,10),horn_dark)
-	# Eyes as on the real bird: small, pale yellow-grey iris with a dark pupil,
-	# set high under a heavy feathered brow (the famous calm stare), softened
-	# with a fine eyelid rim and a bright catch-light.
+		var z = 0.6*(1.0-u*u)
+		gape.append(Vector3((t*2.0-1.0)*0.44*(1.0-0.5*pow(z/0.66,2))*0.5,-0.004,z))
+	part(bk,tube("abai_gape2",gape,0.006,0.006,6),beak_dark)
+	part(bk,tube("abai_keel2",[Vector3(0,0.22,0.0),Vector3(0,0.2,0.25),Vector3(0,0.15,0.48),Vector3(0,0.1,0.62)],0.016,0.01,8),beak)
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in range(16):
+		var z = rng.randf_range(0.1,0.58)
+		var x = rng.randf_range(-0.12,0.12)*(1.0-0.5*z/0.66)
+		var spot = part(bk,sphere(0.009),freckle,Vector3(x*1.3,(0.2*(1.0-0.4*z/0.66)+0.02)*sqrt(maxf(0.0,1.0-pow(x*1.3/(0.22*(1.0-0.5*pow(z/0.66,2))),2.0)))-0.002,z))
+		spot.scale = Vector3(1.0,0.4,1.8)
+	part(bk,tube("abai_nail2",[Vector3(0,0.11,0.6),Vector3(0,0.09,0.69),Vector3(0,0.01,0.73),Vector3(0,-0.08,0.69)],0.04,0.012,10),beak_dark)
+	# Small grey-blue eyes under a heavy brow: the calm shoebill stare.
 	for side in [-1.0,1.0]:
-		var p = head_c+Vector3(side*0.26,0.1,0.36)
-		var facing = Vector3(side*0.55,0.0,1).normalized()
-		var e = eye(root,p,0.045,"e6dfae",facing,"6f7f8c")
-		var pupil_dot = part(e,sphere(0.02),mat("1a1614",0.2,0.6),Vector3(0,0,0.03))
-		pupil_dot.scale = Vector3(1,1,0.4)
-		var brow = part(root,sphere(0.09),felt_dark,p+Vector3(side*0.01,0.06,-0.02),"Brow")
-		brow.scale = Vector3(1.25,0.42,0.75)
-		brow.rotation = Vector3(0.1,side*0.5,side*0.18)
-	# Stubby wings folded at the sides.
+		var p = head_c+Vector3(side*0.23,0.09,0.27)
+		eye(root,p,0.04,"9aa8b6",Vector3(side*0.6,0.0,1).normalized(),"c9b0a8")
+		var brow = part(root,sphere(0.08),fur_dark,p+Vector3(side*0.0,0.045,0.0),"Brow")
+		brow.scale = Vector3(1.3,0.38,0.7)
+		brow.rotation = Vector3(0.15,side*0.55,side*0.3)
+	# Layered wing feathers: three overlapping rows of long soft leaves.
 	for side in [-1.0,1.0]:
 		var wing = Node3D.new()
 		wing.name = "Arm "+("R" if side > 0 else "L")
-		wing.position = Vector3(side*0.42,0.72,-0.02)
-		wing.rotation = Vector3(0.15,0,side*0.22)
+		wing.position = Vector3(side*0.36,1.22,-0.04)
+		wing.rotation = Vector3(0.12,0,side*0.06)
 		root.add_child(wing)
-		var w = part(wing,sphere(0.2),felt_dark,Vector3(0,-0.14,0))
-		w.scale = Vector3(0.45,1.25,0.9)
-	# Short tail feathers.
-	var tail = part(root,sphere(0.12),felt_dark,Vector3(0,0.42,-0.42),"Tail")
-	tail.scale = Vector3(1.2,0.5,0.9)
-	tail.rotation.x = 0.5
-	# Long legs on wide webbed feet (Foot nodes step with the walk).
+		for row in range(3):
+			for k in range(4):
+				var leaf = part(wing,sphere(0.12),fur_dark if (row+k)%2 == 0 else fur,Vector3(side*0.02*row,-0.12-row*0.17-k*0.02,0.14-k*0.1))
+				leaf.scale = Vector3(0.32,1.5+row*0.3,0.85)
+				leaf.rotation = Vector3(0.25+0.08*k,0,side*0.08)
+	# Tail feathers peeking below the back.
+	for k in [-1.0,0.0,1.0]:
+		var tf = part(root,sphere(0.09),fur_dark,Vector3(k*0.1,0.56,-0.34))
+		tf.scale = Vector3(0.6,1.6,0.4)
+		tf.rotation = Vector3(-0.5,0,k*0.25)
+	# Thick legs and big round three-toed feet.
 	for side in [-1.0,1.0]:
 		var foot = Node3D.new()
 		foot.name = "Foot "+("R" if side > 0 else "L")
-		foot.position = Vector3(side*0.16,0.03,0.04)
+		foot.position = Vector3(side*0.18,0.05,0.02)
 		root.add_child(foot)
-		part(foot,capsule(0.045,0.32),leg,Vector3(0,0.15,0))
+		part(foot,capsule(0.075,0.62),fur,Vector3(0,0.3,0))
 		for k in [-1.0,0.0,1.0]:
-			var toe = part(foot,capsule(0.03,0.2),leg,Vector3(k*0.06,0.0,0.08))
-			toe.rotation = Vector3(PI*0.5,k*-0.45,0)
-		var web = part(foot,sphere(0.1),leg,Vector3(0,-0.005,0.09))
-		web.scale = Vector3(1.1,0.18,0.9)
+			var toe = part(foot,capsule(0.06,0.24),fur,Vector3(k*0.08,0.0,0.1))
+			toe.rotation = Vector3(PI*0.5,k*-0.35,0)
+		var heel = part(foot,sphere(0.07),fur,Vector3(0,0.0,-0.06))
+		heel.scale = Vector3(1,0.7,1)
 	return root
 
 ## A boat-shaped hull along +z of length `length`: superellipse sections of
