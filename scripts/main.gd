@@ -980,6 +980,7 @@ func new_sheet(title: String, subtitle: String, height: float = 740, width: floa
 	sheet_sub = label(sheet,subtitle,Rect2(40,36,width-80,52),17,MUTED,HORIZONTAL_ALIGNMENT_CENTER)
 	sheet_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var close = button(sheet,"",Rect2(width-40,-22,54,56),dismiss_sheet,"strawberry")
+	close.name = "Close"
 	close.radius = 26
 	var cross = BakeryIcon.new()
 	cross.kind = "close"
@@ -2033,6 +2034,8 @@ func show_results() -> void:
 	if new_helper_pending: get_tree().create_timer(2.6 if state.data.motion else 0.6).timeout.connect(welcome_helper)
 	active_tab = "results"
 	var p = new_sheet("今日成績","辛苦了！圓圓今天也很努力。",660,640,true)
+	var corner = p.get_node_or_null("Close")
+	if corner: corner.queue_free()
 	var motion = bool(state.data.motion)
 	var stars = int(day_stats.get("stars",0))
 	var earned = int(day_stats.get("earned",0))
@@ -2147,12 +2150,9 @@ func show_results() -> void:
 				fx.sparkle(sheet_origin+first_row.position+Vector2(245,25),12))
 	await get_tree().process_frame
 	if not is_instance_valid(p): return
-	var a = button(p,"商店",Rect2(70,560,240,66),func(): show_store(),"honey",24)
-	var b = button(p,"開始第 %d 天" % int(state.data.day),Rect2(330,560,240,66),begin_day,"strawberry",22)
-	if motion:
-		UIKit.pop_in(a,stamp_time+0.4,0.4)
-		UIKit.pop_in(b,stamp_time+0.5,0.4)
-		b.breathe = true
+	# One button that simply closes the results (no corner ✕).
+	var ok = button(p,"好的！",Rect2(200,560,240,66),dismiss_sheet,"strawberry",24)
+	if motion: UIKit.pop_in(ok,stamp_time+0.4,0.4)
 
 ## Coins shower from the results into the coin pill (purely celebratory).
 func reward_fly_show(from: Vector2, count: int) -> void:
