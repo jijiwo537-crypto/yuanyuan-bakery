@@ -6,7 +6,7 @@ extends RefCounted
 ## proper normals; every part uses a StandardMaterial3D so the shop's
 ## storybook paint applies to it like the imported plush guests.
 
-const KINDS = ["naidan","naishu","abai"]
+const KINDS = ["naidan","naishu"]
 ## 奶蛋 and 奶鼠 share one warm butter yellow.
 const SKIN = "f4c74e"
 static var meshes := {}
@@ -123,7 +123,6 @@ static func build(kind: String) -> Node3D:
 	match kind:
 		"naidan": return naidan()
 		"naishu": return scaled(naishu(),NAISHU_SCALE,"Naishu")
-		"abai": return scaled(abai(),0.6,"Abai")
 	return Node3D.new()
 
 ## 奶鼠 is half the size she was modelled at.
@@ -234,81 +233,6 @@ static func naishu() -> Node3D:
 		tail_pts.append(Vector3(0.18+t*0.42,0.18+0.12*sin(t*PI*1.2)+t*0.06,-0.32-t*0.12))
 	part(root,tube("naishu_tail",tail_pts,0.03,0.012,8),skin,Vector3.ZERO,"Tail")
 	return root
-
-## 阿白: a shoebill plush, sculpted (tools/sculpt_abai.py) as one seamless
-## clay-like surface after the plush reference: grey fur, layered wing
-## feathers, a wispy crest, the long peach clog beak with freckles and a
-## hooked nail, heavy brows over small grey-blue eyes, big three-toed feet.
-## The legs are separate so the walk can step them.
-static func abai() -> Node3D:
-	var root = Node3D.new()
-	root.name = "Abai"
-	var paint = StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo = true
-	paint.albedo_color = Color.WHITE
-	paint.roughness = 0.95
-	paint.resource_name = "Abai plush"
-	var body: Node3D = load("res://assets/models/abai_body.glb").instantiate()
-	root.add_child(body)
-	for m in body.find_children("*","MeshInstance3D",true,false): m.material_override = paint
-	# Joint positions come from the skeleton the sculpt was built on.
-	var bones: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/abai_skeleton.json"))
-	var eye_at = Vector3(bones.eye[0],bones.eye[1],bones.eye[2])
-	var eye_dir = Vector3(bones.eye_dir[0],bones.eye_dir[1],bones.eye_dir[2])
-	for side in [-1.0,1.0]:
-		var e = eye_at*Vector3(side,1,1)
-		var n = eye_dir*Vector3(side,1,1)
-		eye(root,e-n*0.012,0.048,"4d5866",n,"")
-	# Legs: lower tibiotarsus, ankle, tarsus and four toes, stepped from the ankle.
-	for side in [-1.0,1.0]:
-		var foot = Node3D.new()
-		foot.name = "Foot "+("R" if side > 0 else "L")
-		foot.position = Vector3(side*float(bones.ankle[0]),0.0,float(bones.ankle[2]))
-		foot.rotation.y = side*-0.1
-		root.add_child(foot)
-		var leg: Node3D = load("res://assets/models/abai_leg.glb").instantiate()
-		foot.add_child(leg)
-		for m in leg.find_children("*","MeshInstance3D",true,false): m.material_override = paint
-	return root
-
-## A boat-shaped hull along +z of length `length`: superellipse sections of
-## width w(t), height h(t) and centre y(t); `top` keeps the upper half
-## (upper mandible), else the lower half. Closed at both ends.
-static func loft(key: String, length: float, w: Callable, h: Callable, y: Callable, top: bool) -> ArrayMesh:
-	if meshes.has(key): return meshes[key]
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings = 24
-	var sides = 28
-	var grid = []
-	for i in range(rings+1):
-		var t = float(i)/rings
-		var z = t*length
-		var taper = sqrt(maxf(0.0,1.0-pow(maxf(0.0,t-0.82)/0.18,2.0)))
-		var row = []
-		for k in range(sides+1):
-			var a = PI*float(k)/sides
-			if not top: a += PI
-			var c = cos(a)
-			var sn = sin(a)
-			var sx = signf(c)*pow(absf(c),0.55)
-			var sy = signf(sn)*pow(absf(sn),0.8)
-			row.append(Vector3(sx*w.call(t)*0.5*taper,y.call(t)+sy*h.call(t)*taper,z))
-		grid.append(row)
-	for i in range(rings):
-		for k in range(sides):
-			var a = grid[i][k]; var b = grid[i][k+1]; var c2 = grid[i+1][k]; var d = grid[i+1][k+1]
-			if top: for v in [a,c2,b,b,c2,d]: st.add_vertex(v)
-			else: for v in [a,b,c2,b,d,c2]: st.add_vertex(v)
-	# Flat seam face closing the hull along the mouth line.
-	for i in range(rings):
-		var a = grid[i][0]; var b = grid[i][sides]; var c2 = grid[i+1][0]; var d = grid[i+1][sides]
-		if top: for v in [a,b,c2,b,d,c2]: st.add_vertex(v)
-		else: for v in [a,c2,b,b,c2,d]: st.add_vertex(v)
-	st.generate_normals()
-	var m = st.commit()
-	meshes[key] = m
-	return m
 
 static func out_push(a: Array, v) -> void:
 	a.append(v)

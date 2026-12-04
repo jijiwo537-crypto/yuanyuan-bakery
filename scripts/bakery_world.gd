@@ -1219,7 +1219,7 @@ func busy_kinds() -> Array:
 	return out
 
 func guest_kinds() -> Array:
-	return ["riceball","laide","orange","anthony","naidan","naishu","pipi","abai"]
+	return ["riceball","laide","orange","anthony","naidan","naishu","pipi"]
 
 ## 皮皮: Yuanyuan's own plush, dyed light blue. Only the hue of her rose fur
 ## changes; saturation and brightness stay exactly as Yuanyuan's.
