@@ -1,6 +1,9 @@
 config_version=5
 
 [application]
+
+boot_splash/bg_color.web=Color(0.984,0.945,0.89,1)
+boot_splash/show_image.web=false
 config/name="圓圓的甜點店"
 config/description="A tiny bakery, a little everyday magic."
 run/max_fps=60

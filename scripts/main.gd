@@ -1801,14 +1801,14 @@ func web_warm(stage: BakeStage) -> void:
 	layer.layer = 120
 	add_child(layer)
 	var cover = ColorRect.new()
-	cover.color = Color("2a1c14")
+	cover.color = Color("fbf1e3")
 	cover.mouse_filter = Control.MOUSE_FILTER_STOP
 	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(cover)
 	var text = Label.new()
-	text.text = "圓圓正在準備開店…"
-	text.add_theme_font_size_override("font_size",30)
-	text.add_theme_color_override("font_color",Color("fff7e8"))
+	text.text = "載入中…"
+	text.add_theme_font_size_override("font_size",28)
+	text.add_theme_color_override("font_color",Color("8a6a58"))
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	text.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1824,7 +1824,6 @@ func web_warm(stage: BakeStage) -> void:
 	while not bake_warm.is_empty():
 		var job: Array = bake_warm.pop_front()
 		done += 1
-		text.text = "圓圓正在準備開店… %d%%" % int(100.0*done/maxi(1,total))
 		if not BakeFood3D.supports(job[0],job[1]): continue
 		if minigame.visible: continue
 		stage.build(job[0],job[1])

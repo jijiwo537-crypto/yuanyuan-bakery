@@ -88,7 +88,7 @@ func _initialize() -> void:
 	var coins_before = s.data.coins
 	var c1 = s.star_cost(prism)
 	check(s.star_up(prism).is_empty() and s.menu_stars(prism) == 2 and s.data.coins == coins_before-c1,"star up costs coins")
-	check(s.price_of(prism) == int(round(128*BakeryState.ECONOMY*1.1)),"menu star raises dish price")
+	check(s.price_of(prism) == int(round(128*BakeryState.ECONOMY*BakeryState.WEB_PAY*1.1)),"menu star raises dish price")
 	for k in range(3): s.star_up(prism)
 	check(s.menu_stars(prism) == 5 and s.star_cost(prism) == -1 and not s.star_up(prism).is_empty(),"stars cap at five")
 	s.save_game()
@@ -130,7 +130,7 @@ func _initialize() -> void:
 	s.pickup(0)
 	s.data.quality = 6
 	delivered = s.deliver(1)
-	check(delivered.tip == int(6*BakeryState.ECONOMY),"mixing quality tip")
+	check(delivered.tip == int(6*BakeryState.ECONOMY*BakeryState.WEB_PAY),"mixing quality tip")
 	s.tick_service(23)
 	check(s.data.combo == 0,"combo expires after inactivity")
 	# Day one seats at most two guests, so make sure seat 0 has one.

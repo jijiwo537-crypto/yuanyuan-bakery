@@ -199,9 +199,9 @@ func menu_stars(index: int) -> int:
 ## What a guest pays: coins are earned slowly on purpose (ECONOMY), and each
 ## menu star adds 10%.
 const ECONOMY = 0.6
-## Browsers earn a little more slowly (guests pay and tip 20% less); the
-## day's coin goals shrink with it, so stars stay as reachable as before.
-static var WEB_PAY: float = 0.8 if OS.has_feature("web") else 1.0
+## Guests pay and tip 20% less than the catalogue price; the day's coin goals
+## shrink with it, so stars stay as reachable as before.
+const WEB_PAY = 0.8
 func price_of(index: int) -> int:
 	return maxi(1,int(round(float(recipe(index).price)*ECONOMY*WEB_PAY*(1.0+0.1*float(maxi(0,menu_stars(index)-1))))))
 
