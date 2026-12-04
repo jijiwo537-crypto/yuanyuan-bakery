@@ -20,7 +20,7 @@ func run() -> void:
 	env.environment.ambient_light_energy = 0.55
 	stage.add_child(env)
 	var sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-35,-25,0)
+	sun.rotation_degrees = Vector3(-35,-25 if not OS.has_environment("FRONTLIGHT") else 160,0)
 	sun.light_energy = 1.4
 	stage.add_child(sun)
 	var cam = Camera3D.new()

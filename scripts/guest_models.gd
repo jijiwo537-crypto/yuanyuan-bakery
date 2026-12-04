@@ -253,7 +253,7 @@ static func abai() -> Node3D:
 	for m in body.find_children("*","MeshInstance3D",true,false): m.material_override = paint
 	# Small grey-blue eyes tucked under the brow ridges.
 	for side in [-1.0,1.0]:
-		eye(root,Vector3(side*0.165,1.667,0.237),0.036,"9aa8b6",Vector3(side*0.62,0.1,0.78).normalized(),"c9b0a8")
+		eye(root,Vector3(side*0.178,1.562,0.302),0.052,"4d5866",Vector3(side*0.55,0.12,0.83).normalized(),"")
 	for side in [-1.0,1.0]:
 		var foot = Node3D.new()
 		foot.name = "Foot "+("R" if side > 0 else "L")
