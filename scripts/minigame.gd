@@ -179,10 +179,23 @@ func band() -> Vector2:
 	var w = 0.11+0.025*int(tools.get("piping",0))
 	return Vector2(0.72-w*0.5,0.72+w*0.5)
 
+## Computers: the Space bar works like the finger, tap or hold.
+var from_key := false
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree(): return
+	if event is InputEventKey and event.keycode == KEY_SPACE and not event.echo:
+		get_viewport().set_input_as_handled()
+		var mb = InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		mb.pressed = event.pressed
+		from_key = true
+		_gui_input(mb)
+		from_key = false
+
 func _gui_input(event: InputEvent) -> void:
 	var press = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT
 	if not press: return
-	accept_event()
+	if not from_key: accept_event()
 	if done or resolving or intro > 0.0:
 		return
 	if not event.pressed:

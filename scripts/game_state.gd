@@ -199,8 +199,11 @@ func menu_stars(index: int) -> int:
 ## What a guest pays: coins are earned slowly on purpose (ECONOMY), and each
 ## menu star adds 10%.
 const ECONOMY = 0.6
+## Browsers earn a little more slowly (guests pay and tip 20% less); the
+## day's coin goals shrink with it, so stars stay as reachable as before.
+static var WEB_PAY: float = 0.8 if OS.has_feature("web") else 1.0
 func price_of(index: int) -> int:
-	return maxi(1,int(round(float(recipe(index).price)*ECONOMY*(1.0+0.1*float(maxi(0,menu_stars(index)-1))))))
+	return maxi(1,int(round(float(recipe(index).price)*ECONOMY*WEB_PAY*(1.0+0.1*float(maxi(0,menu_stars(index)-1))))))
 
 ## Recipes on the shop's menu.
 func unlocked_recipes() -> Array:
@@ -372,7 +375,7 @@ func complete_order(slot: int, manual: bool = true) -> Dictionary:
 		data.best_combo = maxi(data.best_combo,data.combo)
 		data.affection[guest_id] = int(data.affection.get(guest_id,0)) + (2 if int(data.quality) >= 6 else 1)
 	var earned = price_of(index) + data.decor * 2
-	var tip = int((data.quality + (affection_level(guest_id)-1)*2)*ECONOMY) if manual else 0
+	var tip = int((data.quality + (affection_level(guest_id)-1)*2)*ECONOMY*WEB_PAY) if manual else 0
 	if manual: data.quality = 0
 	earned += tip
 	data.coins += earned
@@ -416,7 +419,7 @@ func craft(index: int, quality: int) -> String:
 ## Coins needed today for one, two and three stars.
 func day_goals(seconds: float = 120.0) -> Array:
 	var d = int(data.day)
-	var base = int((40 + d*6 + int(data.expansion)*8)*seconds/120.0*ECONOMY)
+	var base = int((40 + d*6 + int(data.expansion)*8)*seconds/120.0*ECONOMY*WEB_PAY)
 	return [base,int(base*1.45),int(base*1.85)]
 
 func review_stars(earned: int, arrived: int, served_count: int, missed: int, seconds: float = 120.0) -> int:

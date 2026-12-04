@@ -163,9 +163,9 @@ func _ready() -> void:
 	# After the first refresh has built every table, so the floor map is final.
 	world.place_manager()
 	if OS.has_feature("web"):
-		# ?quality=0|1|2 pins a tier (for testing a device by hand).
+		# ?quality=0|1|2|3 pins a tier (for testing a device by hand).
 		var q = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('quality')||''",true))
-		if q in ["0","1","2"]:
+		if q in ["0","1","2","3"]:
 			web_tier = int(q)
 			web_locked = true
 			apply_web_tier()
@@ -197,6 +197,12 @@ func fit_playfield() -> void:
 	var budget = WEB_BUDGET[web_tier] if OS.has_feature("web") else MAX_RENDER_PIXELS
 	render_scale = minf(native,sqrt(budget/(canvas.x*canvas.y)))
 	var pixels = Vector2i((canvas*render_scale).round())
+	# Browsers draw the shop below screen resolution and stretch it up; the
+	# ink pen is measured in rendered pixels, so it would stretch thicker too.
+	# Keep it the same width on screen as at full resolution.
+	if OS.has_feature("web") and is_instance_valid(world) and world.atmosphere:
+		var base = float(world.atmosphere.get_meta("stroke_base",1.42))
+		world.atmosphere.set_shader_parameter("stroke_pixels",base*clampf(render_scale/native,0.45,1.0))
 	if viewport.size != pixels: viewport.size = pixels
 	scene_rect.position = -game_margin-Vector2(OVERSCAN,OVERSCAN)
 	scene_rect.size = extent+Vector2(OVERSCAN,OVERSCAN)*2
@@ -1760,8 +1766,9 @@ var web_warming := false
 ## device cannot hold a smooth rate it steps down once per tier: first the
 ## glow and a little resolution, then the shadows. Both shadow variants were
 ## compiled under the loading cover, so a step never stalls.
-const WEB_BUDGET = [1300000.0,2000000.0,3000000.0]
-var web_tier := 2
+const WEB_BUDGET = [1300000.0,1800000.0,2400000.0,3000000.0]
+const WEB_SHADOW_MAP = [1024,2048,2048,2048]
+var web_tier := 3
 var web_slow := 0.0
 var web_avg := 1.0/60.0
 var web_locked := false
@@ -1777,9 +1784,12 @@ func web_quality(delta: float, drawing: bool) -> void:
 	web_tier -= 1
 	apply_web_tier()
 
+## Shadows always stay: a slower device gets a smaller picture, no glow and
+## finally a coarser shadow map, never a shop without shadows.
 func apply_web_tier() -> void:
 	world.env.glow_enabled = web_tier >= 2
-	world.sun.shadow_enabled = web_tier >= 1
+	world.sun.shadow_enabled = true
+	RenderingServer.directional_shadow_atlas_set_size(WEB_SHADOW_MAP[web_tier],true)
 	fit_playfield()
 
 ## Browsers compile every shader the first time it is drawn, which froze the

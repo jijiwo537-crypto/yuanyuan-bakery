@@ -405,6 +405,7 @@ const LIGHT_KEYS = [
 var light_state := {}
 ## Set while the mini-game or an achievement plays: the day light waits.
 var hold_light = false
+var WEB := OS.has_feature("web")
 
 func sample_keys(d: float) -> Array:
 	var i = 0
@@ -412,6 +413,9 @@ func sample_keys(d: float) -> Array:
 	var a = LIGHT_KEYS[i]
 	var b = LIGHT_KEYS[i+1]
 	var k = clampf((d-a[0])/(b[0]-a[0]),0,1)
+	# Browsers: ease in and out of every keyframe, so the light never turns
+	# a corner (dusk used to change course abruptly at each key).
+	if WEB: k = k*k*(3.0-2.0*k)
 	var out = [d]
 	for j in range(1,a.size()):
 		if a[j] is Color: out.append((a[j] as Color).lerp(b[j],k))
@@ -419,7 +423,9 @@ func sample_keys(d: float) -> Array:
 	return out
 
 ## Eases every lit value toward the keyframes so the day drifts imperceptibly.
+const WEB_EASE = 0.45
 func eased(key: String, value, delta: float, rate: float = 1.2):
+	if WEB: rate = minf(rate,WEB_EASE)
 	if not light_state.has(key): light_state[key] = value
 	var w = 1.0-exp(-delta*rate)
 	light_state[key] = light_state[key].lerp(value,w) if value is Color else lerpf(light_state[key],value,w)
@@ -446,11 +452,14 @@ func changed(key: String, value, eps: float) -> bool:
 func put(obj: Object, prop: String, value) -> void:
 	if obj == null: return
 	var eps = 0.15 if prop == "rotation_degrees" else 0.004
+	# Browsers: every frame, in steps too small to see; the sun (and so the
+	# shadows) glide instead of ticking.
+	if WEB: eps = 0.004 if prop == "rotation_degrees" else 0.0015
 	if changed(str(obj.get_instance_id())+prop,value,eps): obj.set(prop,value)
 
 func put_param(mat: Object, param: String, value) -> void:
 	if mat == null: return
-	if changed(str(mat.get_instance_id())+param,value,0.004): mat.set_shader_parameter(param,value)
+	if changed(str(mat.get_instance_id())+param,value,0.0015 if WEB else 0.004): mat.set_shader_parameter(param,value)
 
 func apply_light(delta: float) -> void:
 	weather_amount = move_toward(weather_amount,1.0,delta*0.3)
@@ -526,7 +535,12 @@ func apply_light(delta: float) -> void:
 func _process(delta: float) -> void:
 	t += delta
 	light_tick += delta
-	if light_tick >= 0.1 and not hold_light:
+	# Browsers keep the light moving while baking too: holding it made the
+	# shop jump to a later hour the moment a dish was done.
+	if WEB and light_tick > 0.0:
+		apply_light(light_tick)
+		light_tick = 0.0
+	elif light_tick >= 0.1 and not hold_light:
 		apply_light(light_tick)
 		light_tick = 0.0
 	if not reduced: spawn_ambient(delta)

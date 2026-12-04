@@ -8,6 +8,7 @@ uniform float stroke_pixels = 1.24;
 // texel, so the sub-pixel looks below would all land on the same value and
 // the ink would step. Browsers set this and filter by hand (same result).
 uniform bool manual_bilinear = false;
+uniform float ink_gain = 1.6;
 uniform vec4 ink : source_color = vec4(.115,.081,.114,1.);
 // Window light follows the real sun: its slope through the glass, colour and
 // strength are fed in every frame, so beams lengthen, warm and fade at dusk.
@@ -79,7 +80,7 @@ void fragment(){
         contour+=max(max(cut(u,dx,c),cut(u,dy,c)),.75*max(cut(u,(dx+dy)*.73,c),cut(u,(dx-dy)*.73,c)));
     }
     // Full-strength ink across the line, soft only at its very edge.
-    contour=clamp(contour*.25*1.6,0.,1.);
+    contour=clamp(contour*.25*ink_gain,0.,1.);
     float haze=0.;
     if(sunlight_enabled && sun_strength>.001 && depth>.00001){
         vec4 h=INV_PROJECTION_MATRIX*vec4(uv*2.-1.,depth,1.);
