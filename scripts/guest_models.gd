@@ -244,7 +244,7 @@ static func abai() -> Node3D:
 	root.name = "Abai"
 	var felt = mat("a9b8c4",0.95,0.12)
 	var felt_dark = mat("8d9daa",0.95,0.12)
-	var bib = mat("dfe6ea",0.95,0.1)
+	var bib = mat("c3ced6",0.95,0.1)
 	var beak = mat("e8dcb6",0.7,0.25)
 	var beak_line = mat("b9a57a",0.6,0.2)
 	var leg = mat("6f7c86",0.85,0.15)
@@ -262,35 +262,46 @@ static func abai() -> Node3D:
 		var tuft = part(root,sphere(0.07),felt_dark,head_c+Vector3((i-1)*0.07,0.4-absf(i-1)*0.03,-0.27),"Tuft")
 		tuft.scale = Vector3(0.7,1.5,0.7)
 		tuft.rotation = Vector3(-0.7,0,(i-1)*-0.45)
-	# The clog beak: wide, deep and rounded, pointing forward and a bit down.
+	# The clog beak, true to a real shoebill: as broad as the face, deep and
+	# boat-shaped with a central keel, horn-grey with darker mottling, and a
+	# sharp hooked nail at the tip. Upper mandible overhangs the lower.
+	var horn = mat("cfc7ab",0.62,0.3)
+	var horn_dark = mat("9c8f72",0.6,0.3)
 	var bk = Node3D.new()
 	bk.name = "Beak"
-	bk.position = head_c+Vector3(0,-0.14,0.33)
-	bk.rotation.x = 0.18
+	bk.position = head_c+Vector3(0,-0.12,0.3)
+	bk.rotation.x = 0.22
 	root.add_child(bk)
-	var upper = part(bk,sphere(0.2),beak,Vector3(0,0.03,0.17))
-	upper.scale = Vector3(1.2,0.72,1.7)
-	var lower = part(bk,sphere(0.18),beak,Vector3(0,-0.06,0.14))
-	lower.scale = Vector3(1.1,0.6,1.55)
-	# Ridge seam down the middle of the upper beak, and the mouth line.
-	var seam = part(bk,tube("abai_seam",[Vector3(0,0.15,0.0),Vector3(0,0.16,0.14),Vector3(0,0.13,0.28),Vector3(0,0.08,0.4)],0.008,0.006,6),beak_line)
-	var mouth_pts = []
-	for i in range(12):
-		var t = float(i)/11
-		mouth_pts.append(Vector3(lerpf(-0.17,0.17,t),-0.015+0.02*pow(2*t-1,2),0.06+0.33*(1.0-pow(2*t-1,2))*0.5+0.02))
-	part(bk,tube("abai_mouth",mouth_pts,0.007,0.007,6),beak_line)
-	# Tiny hooked tip.
-	var hook = part(bk,sphere(0.05),beak_line,Vector3(0,0.02,0.49))
-	hook.scale = Vector3(0.9,1.0,0.7)
-	# Big gentle eyes, a touch serious (shoebill stare) but soft.
+	part(bk,loft("abai_upper",0.5,func(t): return 0.6*(1.0-0.5*t*t),func(t): return 0.19*(1.0-0.4*t)+0.02,func(t): return -0.02*t*t,true),horn)
+	part(bk,loft("abai_lower",0.46,func(t): return 0.56*(1.0-0.5*t*t),func(t): return 0.14*(1.0-0.5*t),func(t): return -0.005,false),horn)
+	# Dark gape line where the mandibles meet, following the beak's edge.
+	var gape = []
+	for i in range(15):
+		var t = float(i)/14
+		var u = absf(t*2.0-1.0)
+		var z = 0.45*(1.0-u*u)
+		var half = 0.6*(1.0-0.5*pow(z/0.5,2))*0.5
+		gape.append(Vector3((t*2.0-1.0)*half*1.0,-0.004,z))
+	part(bk,tube("abai_gape",gape,0.009,0.009,6),horn_dark)
+	# Keel ridge and a few mottled freckles.
+	part(bk,tube("abai_keel",[Vector3(0,0.2,0.02),Vector3(0,0.2,0.18),Vector3(0,0.16,0.34),Vector3(0,0.1,0.46)],0.02,0.012,8),horn)
+	for f in [[0.12,0.15,0.16],[-0.14,0.14,0.22],[0.08,0.12,0.32],[-0.07,0.17,0.08],[0.18,0.1,0.26]]:
+		var spot = part(bk,sphere(0.022),horn_dark,Vector3(f[0],f[1],f[2]))
+		spot.scale = Vector3(1,0.35,1)
+	# Hooked nail curling down over the tip.
+	var nail = part(bk,tube("abai_nail",[Vector3(0,0.1,0.44),Vector3(0,0.09,0.51),Vector3(0,0.03,0.55),Vector3(0,-0.05,0.53)],0.04,0.014,10),horn_dark)
+	# Eyes as on the real bird: small, pale yellow-grey iris with a dark pupil,
+	# set high under a heavy feathered brow (the famous calm stare), softened
+	# with a fine eyelid rim and a bright catch-light.
 	for side in [-1.0,1.0]:
-		var p = head_c+Vector3(side*0.22,0.1,0.38)
-		eye(root,p,0.07,"3a3430",Vector3(side*0.45,0.05,1).normalized(),"")
-	# Rosy felt cheeks.
-	for side in [-1.0,1.0]:
-		var cheek = part(root,sphere(0.06),mat("f3b6b8",0.95,0.05),head_c+Vector3(side*0.33,-0.08,0.3),"Cheek")
-		cheek.scale = Vector3(1,0.6,0.35)
-		cheek.rotation.y = side*0.7
+		var p = head_c+Vector3(side*0.26,0.1,0.36)
+		var facing = Vector3(side*0.55,0.0,1).normalized()
+		var e = eye(root,p,0.045,"e6dfae",facing,"6f7f8c")
+		var pupil_dot = part(e,sphere(0.02),mat("1a1614",0.2,0.6),Vector3(0,0,0.03))
+		pupil_dot.scale = Vector3(1,1,0.4)
+		var brow = part(root,sphere(0.09),felt_dark,p+Vector3(side*0.01,0.06,-0.02),"Brow")
+		brow.scale = Vector3(1.25,0.42,0.75)
+		brow.rotation = Vector3(0.1,side*0.5,side*0.18)
 	# Stubby wings folded at the sides.
 	for side in [-1.0,1.0]:
 		var wing = Node3D.new()
@@ -317,6 +328,45 @@ static func abai() -> Node3D:
 		var web = part(foot,sphere(0.1),leg,Vector3(0,-0.005,0.09))
 		web.scale = Vector3(1.1,0.18,0.9)
 	return root
+
+## A boat-shaped hull along +z of length `length`: superellipse sections of
+## width w(t), height h(t) and centre y(t); `top` keeps the upper half
+## (upper mandible), else the lower half. Closed at both ends.
+static func loft(key: String, length: float, w: Callable, h: Callable, y: Callable, top: bool) -> ArrayMesh:
+	if meshes.has(key): return meshes[key]
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings = 24
+	var sides = 28
+	var grid = []
+	for i in range(rings+1):
+		var t = float(i)/rings
+		var z = t*length
+		var taper = sqrt(maxf(0.0,1.0-pow(maxf(0.0,t-0.82)/0.18,2.0)))
+		var row = []
+		for k in range(sides+1):
+			var a = PI*float(k)/sides
+			if not top: a += PI
+			var c = cos(a)
+			var sn = sin(a)
+			var sx = signf(c)*pow(absf(c),0.55)
+			var sy = signf(sn)*pow(absf(sn),0.8)
+			row.append(Vector3(sx*w.call(t)*0.5*taper,y.call(t)+sy*h.call(t)*taper,z))
+		grid.append(row)
+	for i in range(rings):
+		for k in range(sides):
+			var a = grid[i][k]; var b = grid[i][k+1]; var c2 = grid[i+1][k]; var d = grid[i+1][k+1]
+			if top: for v in [a,c2,b,b,c2,d]: st.add_vertex(v)
+			else: for v in [a,b,c2,b,d,c2]: st.add_vertex(v)
+	# Flat seam face closing the hull along the mouth line.
+	for i in range(rings):
+		var a = grid[i][0]; var b = grid[i][sides]; var c2 = grid[i+1][0]; var d = grid[i+1][sides]
+		if top: for v in [a,b,c2,b,d,c2]: st.add_vertex(v)
+		else: for v in [a,c2,b,b,c2,d]: st.add_vertex(v)
+	st.generate_normals()
+	var m = st.commit()
+	meshes[key] = m
+	return m
 
 static func out_push(a: Array, v) -> void:
 	a.append(v)
