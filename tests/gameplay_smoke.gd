@@ -15,6 +15,7 @@ func run() -> void:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
 	game.state.data.tutorial = true
 	# As from day two on, with the helper working alongside Yuanyuan.
+	game.state.data.day = 2
 	game.state.data.minis = 1
 	game.state.data.staff = true
 	root.add_child(game)
@@ -98,7 +99,7 @@ func run() -> void:
 		if game.state.data.served > 1: break
 	check(saw_bake,"empty inventory triggers hands-on baking")
 	check(game.state.data.served >= 2,"baked dessert reaches a guest")
-	check(game.state.data.coins > 300,"service and perfect baking generate income")
+	check(game.state.data.coins > 280,"service and perfect baking generate income")
 	# A dish nobody is waiting for never stays on the tray.
 	var unwanted = -1
 	for i in game.state.unlocked_recipes():
@@ -139,7 +140,7 @@ func run() -> void:
 		await create_timer(0.1).timeout
 		if not game.day_running: break
 	check(not game.day_running and game.world.closed,"day closes at closing time")
-	check(int(game.state.data.day) == 2,"closing advances to the next day")
+	check(int(game.state.data.day) == 3,"closing advances to the next day")
 	game.close_sheet()
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw

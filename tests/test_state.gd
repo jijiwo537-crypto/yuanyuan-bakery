@@ -133,6 +133,8 @@ func _initialize() -> void:
 	check(delivered.tip == int(6*BakeryState.ECONOMY),"mixing quality tip")
 	s.tick_service(23)
 	check(s.data.combo == 0,"combo expires after inactivity")
+	# Day one seats at most two guests, so make sure seat 0 has one.
+	s.data.guests[0] = 0
 	s.data.patience[0] = 0.1
 	check(s.tick_service(1).has(0) and s.data.lost == 1,"impatient guest departs without awarding income")
 	s.data.shift_served = 6
