@@ -122,7 +122,7 @@ def wing(p, side):
     m = (lambda v: v) if side > 0 else mirror
     sh, el, wr, tip = m(J['w_shoulder']), m(J['elbow']), m(J['wrist']), m(J['w_tip'])
     # Coverts over the arm bones: a flat pad spanning shoulder-elbow-wrist.
-    arm = smin(bone(p, sh, el, 0.085, 0.075), bone(p, el, wr, 0.075, 0.085), 0.08)
+    arm = smin(bone(p, sh + V([side*0.03,0,0]), el + V([side*0.06,0,0]), 0.085, 0.08), bone(p, el + V([side*0.06,0,0]), wr + V([side*0.04,0,0]), 0.08, 0.085), 0.08)
     # Primaries from the wrist back to the tip, a flat blade lying on the body.
     mid = (wr + tip) * 0.5
     axis = tip - wr
@@ -130,7 +130,7 @@ def wing(p, side):
     yaw = np.arctan2(axis[0], axis[2])
     pitch = -np.arcsin(axis[1] / L)
     R = rot('y', yaw) @ rot('x', pitch)
-    blade = ellipsoid(p, mid + V([side * 0.035, 0, 0]), (0.07, 0.22, L * 0.56), R @ rot('z', side * 0.25))
+    blade = ellipsoid(p, mid + V([side * 0.075, 0, 0]), (0.075, 0.23, L * 0.56), R @ rot('z', side * 0.4))
     return smin(arm, blade, 0.1)
 
 
@@ -176,12 +176,20 @@ def body_sdf(p):
     R, fwd = beak_frame()
     hinge = J['beak_hinge']
     tip = hinge + fwd * BEAK_LEN
-    beak = ellipsoid(p, hinge + fwd * 0.22, (0.17, 0.16, 0.3), R)
-    beak = smin(beak, ellipsoid(p, hinge + fwd * 0.44, (0.13, 0.095, 0.2), R), 0.06)
-    culmen = ellipsoid(p, hinge + fwd * 0.3 + (R @ V([0, 0.11, 0])), (0.045, 0.05, 0.32), R)
-    beak = smin(beak, culmen, 0.05)
-    nail = bone(p, tip + (R @ V([0, 0.06, -0.02])), tip + (R @ V([0, -0.04, 0.02])), 0.036, 0.02)
-    beak_all = smin(beak, nail, 0.02)
+    # One continuous tapered hull in the beak's own frame (no stacked
+    # pieces, so the top line runs smoothly from the forehead to the nail):
+    # broad and deep at the hinge, the culmen gently arched, rounded tip.
+    q = (p - hinge) @ R
+    L = BEAK_LEN
+    zc = np.clip(q[..., 2], 0, L)
+    t = zc / L
+    w = 0.19 * (1.0 - 0.3 * t * t)
+    h = 0.21 * (1.0 - 0.5 * t)
+    yc = 0.03 * np.sin(np.pi * t) - 0.03 * t * t
+    rr = np.sqrt((q[..., 0] / w) ** 2 + ((q[..., 1] - yc) / h) ** 2 + ((q[..., 2] - zc) / np.minimum(w, h)) ** 2)
+    beak = (rr - 1.0) * np.minimum(w, h)
+    nail = bone(p, tip + (R @ V([0, 0.035, -0.07])), tip + (R @ V([0, -0.06, 0.0])), 0.03, 0.017)
+    beak_all = smin(beak, nail, 0.035)
     dist = smin(fur, beak_all, 0.02)
     region = np.zeros(p.shape[:-1], dtype=np.int32)
     region = np.where(w < d - 0.002, 1, region)
