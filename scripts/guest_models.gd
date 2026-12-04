@@ -251,14 +251,20 @@ static func abai() -> Node3D:
 	var body: Node3D = load("res://assets/models/abai_body.glb").instantiate()
 	root.add_child(body)
 	for m in body.find_children("*","MeshInstance3D",true,false): m.material_override = paint
-	# Small grey-blue eyes tucked under the brow ridges.
+	# Joint positions come from the skeleton the sculpt was built on.
+	var bones: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/abai_skeleton.json"))
+	var eye_at = Vector3(bones.eye[0],bones.eye[1],bones.eye[2])
+	var eye_dir = Vector3(bones.eye_dir[0],bones.eye_dir[1],bones.eye_dir[2])
 	for side in [-1.0,1.0]:
-		eye(root,Vector3(side*0.178,1.562,0.302),0.052,"4d5866",Vector3(side*0.55,0.12,0.83).normalized(),"")
+		var e = eye_at*Vector3(side,1,1)
+		var n = eye_dir*Vector3(side,1,1)
+		eye(root,e-n*0.012,0.048,"4d5866",n,"")
+	# Legs: lower tibiotarsus, ankle, tarsus and four toes, stepped from the ankle.
 	for side in [-1.0,1.0]:
 		var foot = Node3D.new()
 		foot.name = "Foot "+("R" if side > 0 else "L")
-		foot.position = Vector3(side*0.17,0.0,0.0)
-		foot.rotation.y = side*-0.12
+		foot.position = Vector3(side*float(bones.ankle[0]),0.0,float(bones.ankle[2]))
+		foot.rotation.y = side*-0.1
 		root.add_child(foot)
 		var leg: Node3D = load("res://assets/models/abai_leg.glb").instantiate()
 		foot.add_child(leg)
