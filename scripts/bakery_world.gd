@@ -722,8 +722,10 @@ func _ready() -> void:
 		# The game drops them itself on a device that cannot keep up
 		# (main.gd, web quality).
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		sun.directional_shadow_max_distance = 24
-		sun.shadow_blur = 1.2
+		sun.directional_shadow_max_distance = 20
+		# Wider, multi-tap filtering (project: soft quality 3 on web) hides the
+		# shadow map's texels: soft edges instead of stair steps.
+		sun.shadow_blur = 2.2
 	var fill = DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-30,140,0)
 	fill.light_color = Color("dce9ed")

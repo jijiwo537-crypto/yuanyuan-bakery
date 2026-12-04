@@ -1259,7 +1259,7 @@ func gacha_result() -> void:
 	tag.position = Vector2(610,24)
 	box.add_child(tag)
 	UIKit.pop_in(tag,0.0,0.3)
-	var card_rect = Rect2(470,560,660,236)
+	var card_rect = Rect2(470,640,660,236)
 	var c = panel(box,card_rect,28,true)
 	if motion:
 		c.pivot_offset = card_rect.size*0.5
@@ -3098,7 +3098,6 @@ func store_shop_card(grid: Node, kind: String) -> void:
 func note_feats(dish: int, result: Dictionary, patience_left: float) -> void:
 	var gid = str(result.guest)
 	var id = str(state.recipe(dish).id)
-	if day_running and int(day_stats.get("served",0)) <= 1 and day_time <= 15.0: state.feat("fast_first")
 	if patience_left < 15.0: state.feat("close_call")
 	if day_running:
 		day_guest_ids[gid] = true

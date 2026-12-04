@@ -560,12 +560,13 @@ func build_capsule() -> void:
 	stage.add_child(capsule)
 	cap_halves = [lid,clasp]
 	prize_beam = MeshInstance3D.new()
-	prize_beam.mesh = cyl(0.55,0.75,4.0,32)
+	prize_beam.mesh = cyl(0.55,0.75,9.0,32)
 	var beam = ShaderMaterial.new()
 	beam.shader = preload("res://shaders/light_beam.gdshader")
 	beam.render_priority = 4
 	prize_beam.material_override = beam
-	prize_beam.position = LAND+Vector3(0,1.6,-0.3)
+	# Tall enough to leave the top of the frame: no visible cut-off cap.
+	prize_beam.position = LAND+Vector3(0,4.1,-0.3)
 	prize_beam.visible = false
 	stage.add_child(prize_beam)
 
@@ -747,9 +748,18 @@ func set_capsule_tier(v: int) -> void:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if phase == "tap" and pt > 0.35: tap()
-		elif phase == "ready" and pt > 0.3: open_capsule()
-		accept_event()
+		if press(): accept_event()
+
+## Space works like a click on the chest (desktop players).
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SPACE and is_visible_in_tree():
+		if press(): get_viewport().set_input_as_handled()
+
+func press() -> bool:
+	if phase == "tap" and pt > 0.35: tap()
+	elif phase == "ready" and pt > 0.3: open_capsule()
+	else: return phase in ["coin","crank","drop","tap","ready","kakutei","open"]
+	return true
 
 ## One tap: maybe climb a tier. The schedule guarantees the decided prize is
 ## reached by the last tap, and sometimes jumps two tiers at once.
@@ -895,8 +905,8 @@ func _process(delta: float) -> void:
 	machine.rotation.y = lerpf(machine.rotation.y,sin(t*0.5)*0.12 if phase == "idle" else 0.0,delta*3.0)
 	match phase:
 		"idle":
-			cam_goal_pos = Vector3(sin(t*0.25)*0.35,1.9,8.4)
-			cam_goal_look = Vector3(0,0.95,0)
+			cam_goal_pos = Vector3(sin(t*0.25)*0.3,1.8,6.9)
+			cam_goal_look = Vector3(0,0.9,0)
 		"coin":
 			# The diamond flies into the clasp.
 			coin.visible = true
@@ -971,8 +981,9 @@ func _process(delta: float) -> void:
 				prize.scale = Vector3.ONE*maxf(0.01,ShopCeremony.out_elastic(e))*1.25
 				prize.position = CHEST_MOUTH.lerp(LAND+Vector3(0,0.27,0.1),ShopCeremony.out_cubic(e))
 				prize.rotation.y += delta*(10.0*(1.0-e)+0.7)
-			cam_goal_pos = Vector3(0,1.6,6.6)
-			cam_goal_look = Vector3(0,1.15,1.0)
+			# Framed high so the result card below never covers the prize.
+			cam_goal_pos = Vector3(0,1.5,7.4)
+			cam_goal_look = Vector3(0,0.72,1.0)
 			if pt > 1.2:
 				phase = "done"
 				finished.emit()
