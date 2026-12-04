@@ -469,7 +469,12 @@ func step_manager(delta: float) -> void:
 			play_animation("idle")
 			arrived.emit(destination_action,destination_index)
 		return
-	var next = manager.position.move_toward(goal,delta*3.05)
+	var pace = 3.05
+	# Hurrying a finished dish to 皮皮, her own plush: 20% quicker.
+	if destination_action == "deliver" and state_ref and destination_index < state_ref.data.guests.size():
+		var g = int(state_ref.data.guests[destination_index])
+		if g >= 0 and str(state_ref.catalog.characters[g].kind) == "pipi": pace *= 1.2
+	var next = manager.position.move_toward(goal,delta*pace)
 	if not walkable(next) and walkable(manager.position):
 		manager_blocked += delta
 		if manager_blocked > 0.5:

@@ -2479,7 +2479,7 @@ func stay_for_more(slot: int, guest: Node3D, guest_kind: int, dish: int, at: Vec
 		var rid = str(state.catalog.characters[replacement].id)
 		state.data.visits[rid] = maxi(0,int(state.data.visits.get(rid,1))-1)
 	state.data.guests[slot] = guest_kind
-	state.data.orders[slot] = state.random_order()
+	state.data.orders[slot] = state.random_order(int(guest_kind))
 	state.data.patience[slot] = 100.0
 	guest.remove_meta("served")
 	guest.start_eating(dish,true)

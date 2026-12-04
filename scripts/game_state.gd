@@ -226,8 +226,32 @@ func unlocked_recipes() -> Array:
 ## Today's featured dish (main picks it each morning): ordered more often.
 var featured = -1
 
-func random_order() -> int:
+## Favourite dishes per guest: when one is on the menu, they ask for it
+## about half the time (otherwise they order like anyone else).
+const FAVOURITES = {
+	"orange": ["鬆餅"],
+	"laide": ["葡萄果凍","抹茶"],
+	"riceball": ["紅豆麵包"],
+}
+const FAVOURITE_CHANCE = {"orange":0.45,"laide":0.45,"riceball":0.55}
+
+func random_order(guest: int = -1) -> int:
 	var options = unlocked_recipes()
+	if options.is_empty(): return 0
+	if guest >= 0 and guest < catalog.characters.size():
+		var kind = str(catalog.characters[guest].kind)
+		if FAVOURITES.has(kind) and rng.randf() < FAVOURITE_CHANCE[kind]:
+			var liked = options.filter(func(i):
+				for word in FAVOURITES[kind]:
+					if str(catalog.recipes[i].name).contains(word): return true
+				return false)
+			# The first word is the top favourite: weighted three times.
+			for i in liked.duplicate():
+				if str(catalog.recipes[i].name).contains(FAVOURITES[kind][0]): liked.append_array([i,i])
+			if not liked.is_empty():
+				var fav = liked[rng.randi_range(0,liked.size()-1)]
+				ordered_today[fav] = true
+				return fav
 	if options.is_empty(): return 0
 	var pick: int
 	var fresh_ones = options.filter(func(i): return not ordered_today.has(i))
@@ -285,7 +309,7 @@ func tick_service(delta: float) -> Array:
 			var who = pick_guest()
 			if who < 0: break
 			data.guests[i] = who
-			data.orders[i] = random_order()
+			data.orders[i] = random_order(who)
 			data.patience[i] = 100.0
 	for i in range(data.patience.size()):
 		if int(data.guests[i]) < 0: continue
@@ -319,7 +343,7 @@ func begin_day() -> void:
 		data.guests[i] = pick_guest()
 		data.patience[i] = 100.0
 		# Every seat orders afresh (a new save starts with all seats on pudding).
-		data.orders[i] = random_order()
+		data.orders[i] = random_order(int(data.guests[i]))
 
 ## Dishes ordered so far today. New orders prefer the rest of the menu, so a
 ## day (the first, tutorial day included) goes through different dishes
@@ -401,9 +425,9 @@ func complete_order(slot: int, manual: bool = true) -> Dictionary:
 	data.shift_served += 1
 	# Diamonds are rare: they come from check-ins, quests, achievements,
 	# VIPs, stories and perfect days, not from every few orders.
-	data.orders[slot] = random_order()
 	data.guests[slot] = -1
 	data.guests[slot] = pick_guest()
+	data.orders[slot] = random_order(int(data.guests[slot]))
 	if slot < data.patience.size(): data.patience[slot] = 100.0
 	return {"coins":earned,"slot":slot,"tip":tip,"combo":data.combo,"guest":guest_id,"affection":int(data.affection.get(guest_id,0)),"heart_level":affection_level(guest_id),"heart_up":affection_level(guest_id) > heart_before}
 
@@ -824,7 +848,7 @@ func load_game(path: String = "", now: int = -1) -> bool:
 		for r in catalog.recipes:
 			if level() >= int(r.get("level",99)) and int(r.get("rarity",0)) < 4: data.menu[str(r.id)] = 1
 	for i in range(data.orders.size()):
-		if not owns(int(data.orders[i])): data.orders[i] = random_order()
+		if not owns(int(data.orders[i])): data.orders[i] = random_order(int(data.guests[i]))
 	if not data.affection is Dictionary: data.affection = {}
 	fill_seats()
 	while data.stock.size() < catalog.recipes.size(): data.stock.append(0)
