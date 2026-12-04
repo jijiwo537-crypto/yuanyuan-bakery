@@ -2,12 +2,12 @@ config_version=5
 
 [application]
 
-boot_splash/bg_color.web=Color(0.984,0.945,0.89,1)
-boot_splash/show_image.web=false
+boot_splash/bg_color=Color(0.984,0.945,0.89,1)
+boot_splash/show_image=false
 config/name="圓圓的甜點店"
 config/description="A tiny bakery, a little everyday magic."
 run/max_fps=0
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/boot.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://assets/icon.svg"
 

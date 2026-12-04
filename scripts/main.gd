@@ -1769,6 +1769,8 @@ func pump_bake_warm() -> void:
 
 var web_warm_drawn := false
 var web_warming := false
+## The launcher's loading screen, kept up until the shop is warm.
+var boot_loader = null
 
 ## Browser quality governor. Starts at full look (sun shadows, glow, sharp
 ## 3D) and watches the real frame time while the shop is being drawn; if the
@@ -1805,23 +1807,16 @@ func apply_web_tier() -> void:
 ## first seconds of the shop and the first frames of each making step. While
 ## a cover says "準備中", the shop settles and every step of every dish on the
 ## menu is drawn once off screen, so play starts with everything compiled.
+func take_loader():
+	if not is_instance_valid(boot_loader):
+		boot_loader = preload("res://scripts/loader_screen.gd").new()
+		boot_loader.set_progress(0.58, "佈置店面")
+		add_child(boot_loader)
+	return boot_loader
+
 func web_warm(stage: BakeStage) -> void:
-	var layer = CanvasLayer.new()
-	layer.layer = 120
-	add_child(layer)
-	var cover = ColorRect.new()
-	cover.color = Color("fbf1e3")
-	cover.mouse_filter = Control.MOUSE_FILTER_STOP
-	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
-	layer.add_child(cover)
-	var text = Label.new()
-	text.text = "載入中…"
-	text.add_theme_font_size_override("font_size",28)
-	text.add_theme_color_override("font_color",Color("8a6a58"))
-	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	text.set_anchors_preset(Control.PRESET_FULL_RECT)
-	cover.add_child(text)
+	var loader = take_loader()
+	loader.set_progress(0.6, "擺上甜點")
 	var tree = get_tree()
 	web_warming = true
 	# The shop itself, drawn with its real lights and environment: every guest,
@@ -1833,6 +1828,7 @@ func web_warm(stage: BakeStage) -> void:
 	while not bake_warm.is_empty():
 		var job: Array = bake_warm.pop_front()
 		done += 1
+		loader.set_progress(0.65 + 0.33 * done / maxf(1.0, total), "預熱烤箱")
 		if not BakeFood3D.supports(job[0],job[1]): continue
 		if minigame.visible: continue
 		stage.build(job[0],job[1])
@@ -1844,13 +1840,13 @@ func web_warm(stage: BakeStage) -> void:
 	# A few more frames so the shop itself has been drawn before the reveal.
 	for i in 20: await tree.process_frame
 	web_warming = false
-	var fade = create_tween()
-	fade.tween_property(cover,"modulate:a",0.0,0.35)
-	fade.tween_callback(layer.queue_free)
+	loader.finish()
 
 func flush_bake_warm() -> void:
+	var stage: BakeStage = minigame.stage3d if minigame else null
+	if bake_warm.is_empty() or minigame.visible or not is_instance_valid(stage) or not OS.has_feature("web"):
+		if is_instance_valid(boot_loader): boot_loader.finish()
 	if bake_warm.is_empty() or minigame.visible: return
-	var stage: BakeStage = minigame.stage3d
 	if not is_instance_valid(stage): return
 	if OS.has_feature("web"):
 		web_warm(stage)

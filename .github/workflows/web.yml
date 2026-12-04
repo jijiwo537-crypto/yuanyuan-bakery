@@ -32,10 +32,17 @@ jobs:
           curl -sSL -o templates.tpz $base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
           dir=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
           mkdir -p $dir
-          unzip -qj templates.tpz 'templates/web*' 'templates/version.txt' -d $dir
+          unzip -qj templates.tpz 'templates/web*' 'templates/macos.zip' 'templates/version.txt' -d $dir
           rm godot.zip templates.tpz
       - name: Export
-        run: GODOT=godot tools/build_web.sh
+        run: |
+          echo "${{ github.run_number }}" > build.txt
+          GODOT=godot tools/build_web.sh
+      - name: Desktop app update pack
+        run: |
+          mkdir -p builds/web/update
+          godot --headless --export-pack "macOS" builds/web/update/game.pck
+          echo "{\"build\": ${{ github.run_number }}}" > builds/web/update/version.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: builds/web
