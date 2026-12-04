@@ -58,23 +58,13 @@ HEAD_R = (0.33, 0.31, 0.32)
 
 
 def feathers(p, side):
-    """Folded wing: three overlapping rows of long soft feathers."""
-    d = np.full(p.shape[:-1], 9.0)
-    ids = np.zeros(p.shape[:-1])
-    n = 0
-    for row in range(3):
-        for col in range(5):
-            n += 1
-            y = 1.12 - row * 0.15 - col * 0.025
-            z = 0.12 - col * 0.11 - row * 0.03
-            # Sit on the body's side, a little proud of it.
-            ry = 0.41 - abs(y - 0.9) * 0.45
-            x = side * (ry - 0.01 + row * 0.006)
-            R = rot('x', -0.35 - col * 0.06) @ rot('z', side * (0.1 + row * 0.05))
-            e = ellipsoid(p, V([x, y - 0.14, z - 0.03]), (0.04, 0.19 + row * 0.03, 0.1), R)
-            m = e < d
-            ids = np.where(m, n, ids)
-            d = smin(d, e, 0.02) if n > 1 else e
+    """Folded wing: one smooth teardrop lying flat on the side, tip to the back."""
+    R = rot('x', -0.42) @ rot('z', side * 0.1)
+    wing = ellipsoid(p, V([side * 0.33, 0.9, -0.04]), (0.11, 0.33, 0.27), R)
+    tip = ellipsoid(p, V([side * 0.27, 0.62, -0.27]), (0.075, 0.17, 0.1), rot('x', 0.55))
+    d = smin(wing, tip, 0.06)
+    # Paint id: bands across the wing for soft feather rows (colour only).
+    ids = np.floor((p[..., 1] - 0.5) * 9 + p[..., 2] * 4)
     return d, ids
 
 
@@ -120,9 +110,9 @@ def body_sdf(p):
     for k in (-1, 0, 1):
         t = ellipsoid(p, V([k * 0.08, 0.55, -0.3]), (0.06, 0.15, 0.06), rot('x', 0.5) @ rot('z', k * 0.2))
         wing_d = smin(wing_d, t, 0.02)
-    d = d + fuzz(p, 0.004)
-    wing_d = wing_d + fuzz(p, 0.003)
-    fur = smin(d, wing_d, 0.04)
+    d = d + fuzz(p, 0.0015)
+    wing_d = wing_d + fuzz(p, 0.001)
+    fur = smin(d, wing_d, 0.02)
     # The beak: a broad, deep clog hanging forward and down, with a keel.
     # Long axis tilted ~55 degrees down from forward; deep and broad at the
     # base, tapering to a rounded tip with a hooked nail.
@@ -130,13 +120,13 @@ def body_sdf(p):
     R = rot('x', ang)
     fwd = R @ V([0, 0, 1])
     base = HEAD + V([0, -0.04, 0.22])
-    tip = base + fwd * 0.56
-    beak = ellipsoid(p, base + fwd * 0.2, (0.16, 0.15, 0.28), R)
-    front = ellipsoid(p, base + fwd * 0.4, (0.12, 0.09, 0.17), R)
+    tip = base + fwd * 0.66
+    beak = ellipsoid(p, base + fwd * 0.24, (0.2, 0.18, 0.33), R)
+    front = ellipsoid(p, base + fwd * 0.48, (0.15, 0.11, 0.2), R)
     beak = smin(beak, front, 0.06)
-    keel = ellipsoid(p, base + fwd * 0.27 + (R @ V([0, 0.1, 0])), (0.045, 0.05, 0.29), R)
+    keel = ellipsoid(p, base + fwd * 0.32 + (R @ V([0, 0.12, 0])), (0.05, 0.06, 0.34), R)
     beak = smin(beak, keel, 0.05)
-    nail = round_cone(p, tip + (R @ V([0, 0.06, -0.02])), tip + (R @ V([0, -0.03, 0.02])), 0.035, 0.02)
+    nail = round_cone(p, tip + (R @ V([0, 0.07, -0.02])), tip + (R @ V([0, -0.04, 0.02])), 0.04, 0.022)
     beak_all = smin(beak, nail, 0.02)
     dist = smin(fur, beak_all, 0.015)
     region = np.zeros(p.shape[:-1], dtype=np.int32)
@@ -150,17 +140,17 @@ def body_sdf(p):
 
 def leg_sdf(p):
     """One leg and foot, ankle at origin on the floor, toes towards +z."""
-    leg = round_cone(p, V([0, 0.08, -0.02]), V([0, 0.62, -0.01]), 0.08, 0.07)
-    pad = ellipsoid(p, V([0, 0.05, 0.02]), (0.11, 0.06, 0.1))
+    leg = round_cone(p, V([0, 0.08, -0.02]), V([0, 0.62, -0.01]), 0.048, 0.042)
+    pad = ellipsoid(p, V([0, 0.04, 0.02]), (0.08, 0.045, 0.08))
     d = smin(leg, pad, 0.05)
     for a in (-0.42, 0.0, 0.42):
         dirv = V([np.sin(a), 0, np.cos(a)])
-        toe = round_cone(p, V([0, 0.05, 0.03]), V([0, 0.045, 0.03]) + dirv * 0.2, 0.055, 0.058)
-        knob = ellipsoid(p, V([0, 0.05, 0.03]) + dirv * 0.21, (0.06, 0.05, 0.06))
+        toe = round_cone(p, V([0, 0.035, 0.03]), V([0, 0.035, 0.03]) + dirv * 0.19, 0.035, 0.038)
+        knob = ellipsoid(p, V([0, 0.035, 0.03]) + dirv * 0.2, (0.042, 0.036, 0.045))
         d = smin(d, smin(toe, knob, 0.02), 0.03)
-    heel = ellipsoid(p, V([0, 0.045, -0.08]), (0.06, 0.045, 0.07))
+    heel = ellipsoid(p, V([0, 0.035, -0.06]), (0.04, 0.033, 0.05))
     d = smin(d, heel, 0.03)
-    d = d + fuzz(p * 1.3, 0.004)
+    d = d + fuzz(p * 1.3, 0.0015)
     d = np.maximum(d, -p[..., 1])  # flat sole
     return d
 
@@ -192,19 +182,19 @@ def colours_body(v):
     region, wid = region[0], wid[0]
     fur = V([0.63, 0.645, 0.69])
     col = np.tile(fur, (len(v), 1))
-    shade = 0.03 * np.sin(v[:, 1] * 40 + v[:, 0] * 23) * np.sin(v[:, 2] * 31)
+    shade = 0.0 * np.sin(v[:, 1] * 40 + v[:, 0] * 23) * np.sin(v[:, 2] * 31)
     col += shade[:, None]
     fe = region == 1
-    tone = 0.94 + 0.05 * np.sin(wid * 2.3)
+    tone = 0.97 + 0.0 * wid
     col[fe] = V([0.56, 0.58, 0.63]) * tone[fe, None]
     col[region == 4] = V([0.69, 0.70, 0.74])
     bk = region == 2
     peach = V([0.86, 0.74, 0.69])
     col[bk] = peach
     # Dark freckles towards the beak's upper surface and tip.
-    fr = (np.sin(v[:, 0] * 190) * np.sin(v[:, 1] * 170 + 2) * np.sin(v[:, 2] * 210 + 1)) > 0.55
+    fr = (np.sin(v[:, 0] * 190) * np.sin(v[:, 1] * 170 + 2) * np.sin(v[:, 2] * 210 + 1)) > 0.72
     col[bk & fr] = V([0.5, 0.44, 0.44])
-    col[region == 3] = V([0.55, 0.47, 0.46])
+    col[region == 3] = V([0.74, 0.6, 0.56])
     # Darker crest tips.
     crest = (v[:, 1] > HEAD[1] + 0.2) & (region == 0)
     col[crest] *= 0.92
