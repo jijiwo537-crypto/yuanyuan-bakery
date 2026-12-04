@@ -1767,7 +1767,7 @@ var web_warming := false
 ## glow and a little resolution, then the shadows. Both shadow variants were
 ## compiled under the loading cover, so a step never stalls.
 const WEB_BUDGET = [1300000.0,1800000.0,2400000.0,3000000.0]
-const WEB_SHADOW_MAP = [1024,2048,2048,2048]
+const WEB_SHADOW_MAP = [2048,4096,4096,4096]
 var web_tier := 3
 var web_slow := 0.0
 var web_avg := 1.0/60.0

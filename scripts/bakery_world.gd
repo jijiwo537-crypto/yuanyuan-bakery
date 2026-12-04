@@ -451,6 +451,8 @@ func step_station(delta: float) -> void:
 		var at: Vector3 = STATIONS[active_station].glow
 		fx.sparkle(at+Vector3(randf_range(-0.3,0.3),0.0,randf_range(-0.3,0.3)),2,Color(1.0,0.9,0.6))
 
+var pipi_heart_tick = 0.0
+
 func step_manager(delta: float) -> void:
 	step_station(delta)
 	if path.is_empty():
@@ -473,7 +475,13 @@ func step_manager(delta: float) -> void:
 	# Hurrying a finished dish to 皮皮, her own plush: 20% quicker.
 	if destination_action == "deliver" and state_ref and destination_index < state_ref.data.guests.size():
 		var g = int(state_ref.data.guests[destination_index])
-		if g >= 0 and str(state_ref.catalog.characters[g].kind) == "pipi": pace *= 1.2
+		if g >= 0 and str(state_ref.catalog.characters[g].kind) == "pipi":
+			pace *= 1.2
+			# Little hearts float up over her head on the way.
+			pipi_heart_tick -= delta
+			if pipi_heart_tick <= 0.0 and is_instance_valid(fx):
+				pipi_heart_tick = 0.45
+				fx.hearts(manager.position+Vector3(randf_range(-0.15,0.15),1.75,0),1)
 	var next = manager.position.move_toward(goal,delta*pace)
 	if not walkable(next) and walkable(manager.position):
 		manager_blocked += delta

@@ -231,9 +231,9 @@ var featured = -1
 const FAVOURITES = {
 	"orange": ["鬆餅"],
 	"laide": ["葡萄果凍","抹茶"],
-	"riceball": ["紅豆麵包"],
+	"riceball": ["紅豆麵包","麵包","厚片"],
 }
-const FAVOURITE_CHANCE = {"orange":0.45,"laide":0.45,"riceball":0.55}
+const FAVOURITE_CHANCE = {"orange":0.45,"laide":0.45,"riceball":0.6}
 
 func random_order(guest: int = -1) -> int:
 	var options = unlocked_recipes()

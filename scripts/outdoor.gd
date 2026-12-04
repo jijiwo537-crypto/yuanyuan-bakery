@@ -488,11 +488,12 @@ func apply_light(delta: float) -> void:
 	sky_top = eased("sky_top",sky_top,delta)
 	sky_h = eased("sky_h",sky_h,delta)
 	put(world.sun,"light_color",sun_col)
-	put(world.sun,"light_energy",energy)
+	# Web: lit areas a touch softer, shade a touch lifted.
+	put(world.sun,"light_energy",energy*(0.93 if WEB else 1.0))
 	# The sun stays on at night (energy 0): toggling it rebuilt pipelines.
 	put(world.sun,"rotation_degrees",Vector3(pitch,yaw,0))
 	put(world.env,"ambient_light_color",amb)
-	put(world.env,"ambient_light_energy",amb_e+gloom*0.12)
+	put(world.env,"ambient_light_energy",(amb_e+gloom*0.12)*(1.1 if WEB else 1.0))
 	put(world.env,"background_color",sky_h.lerp(sky_top,0.5).darkened(0.3))
 	# Window beams use the sun's real direction, colour and height.
 	# Sunbeams are real geometry swept along the sun's own direction; the old
