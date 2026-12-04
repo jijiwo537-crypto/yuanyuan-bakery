@@ -12,6 +12,7 @@ static func install(camera: Camera3D, sunlight: bool, width: float) -> ShaderMat
 	material.shader = preload("res://shaders/window_atmosphere.gdshader")
 	material.set_shader_parameter("sunlight_enabled",sunlight)
 	material.set_shader_parameter("stroke_pixels",width)
+	material.set_shader_parameter("manual_bilinear",OS.has_feature("web"))
 	material.render_priority = 116
 	screen.material_override = material
 	camera.add_child(screen)

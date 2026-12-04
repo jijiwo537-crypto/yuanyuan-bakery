@@ -4,6 +4,10 @@ uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_linea
 uniform bool sunlight_enabled = true;
 uniform float moving = 1.0;
 uniform float stroke_pixels = 1.24;
+// WebGL cannot filter depth textures: texture() quietly returns the nearest
+// texel, so the sub-pixel looks below would all land on the same value and
+// the ink would step. Browsers set this and filter by hand (same result).
+uniform bool manual_bilinear = false;
 uniform vec4 ink : source_color = vec4(.115,.081,.114,1.);
 // Window light follows the real sun: its slope through the glass, colour and
 // strength are fed in every frame, so beams lengthen, warm and fade at dusk.
@@ -11,16 +15,29 @@ uniform float sun_strength = 1.0;
 uniform vec3 sun_tint = vec3(1.48,1.04,.48);
 uniform vec2 sun_slope = vec2(.33,.385);
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
+float depth_at(vec2 uv){
+    if(!manual_bilinear) return texture(scene_depth,uv).r;
+    vec2 size=vec2(textureSize(scene_depth,0));
+    vec2 p=uv*size-.5;
+    ivec2 i=ivec2(floor(p));
+    vec2 f=fract(p);
+    ivec2 hi=ivec2(size)-1;
+    float a=texelFetch(scene_depth,clamp(i,ivec2(0),hi),0).r;
+    float b=texelFetch(scene_depth,clamp(i+ivec2(1,0),ivec2(0),hi),0).r;
+    float c=texelFetch(scene_depth,clamp(i+ivec2(0,1),ivec2(0),hi),0).r;
+    float d=texelFetch(scene_depth,clamp(i+ivec2(1,1),ivec2(0),hi),0).r;
+    return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+}
 // For a perspective plane, device depth is affine across screen space. The
 // second difference thus picks object boundaries while leaving broad slopes clean.
 float bend_of(vec2 uv,vec2 d,float center){
-    float a=texture(scene_depth,uv+d).r;
-    float b=texture(scene_depth,uv-d).r;
+    float a=depth_at(uv+d);
+    float b=depth_at(uv-d);
     return abs(2.*center-a-b)/max(.00001,center);
 }
 float cut(vec2 uv,vec2 d,float center){
-    float a=texture(scene_depth,uv+d).r;
-    float b=texture(scene_depth,uv-d).r;
+    float a=depth_at(uv+d);
+    float b=depth_at(uv-d);
     float bend=abs(2.*center-a-b);
     return smoothstep(.0019,.0075,bend/max(.00001,center));
 }
@@ -58,7 +75,7 @@ void fragment(){
     float near_edge=max(max(bend_of(uv,wx,depth),bend_of(uv,wy,depth)),max(bend_of(uv,(wx+wy)*.73,depth),bend_of(uv,(wx-wy)*.73,depth)));
     if(near_edge>.0006) for(int i=0;i<4;i++){
         vec2 o=(i==0?vec2(.125,-.375):(i==1?vec2(-.375,-.125):(i==2?vec2(.375,.125):vec2(-.125,.375))))*px;
-        vec2 u=uv+o; float c=texture(scene_depth,u).r;
+        vec2 u=uv+o; float c=depth_at(u);
         contour+=max(max(cut(u,dx,c),cut(u,dy,c)),.75*max(cut(u,(dx+dy)*.73,c),cut(u,(dx-dy)*.73,c)));
     }
     // Full-strength ink across the line, soft only at its very edge.

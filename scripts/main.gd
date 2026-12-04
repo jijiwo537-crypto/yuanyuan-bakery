@@ -162,6 +162,13 @@ func _ready() -> void:
 	refresh()
 	# After the first refresh has built every table, so the floor map is final.
 	world.place_manager()
+	if OS.has_feature("web"):
+		# ?quality=0|1|2 pins a tier (for testing a device by hand).
+		var q = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('quality')||''",true))
+		if q in ["0","1","2"]:
+			web_tier = int(q)
+			web_locked = true
+			apply_web_tier()
 	state.data.tutorial = true
 	call_deferred("show_day_start")
 	get_tree().auto_accept_quit = false
@@ -187,7 +194,7 @@ func fit_playfield() -> void:
 	var native = maxf(1.0,float(DisplayServer.window_get_size().y)/extent.y)
 	# Browsers draw the 3D shop at up to ~1080p worth of pixels (the HUD stays
 	# at full screen sharpness); WebGL cannot keep 60 fps at retina sizes.
-	var budget = 2200000.0 if OS.has_feature("web") else MAX_RENDER_PIXELS
+	var budget = WEB_BUDGET[web_tier] if OS.has_feature("web") else MAX_RENDER_PIXELS
 	render_scale = minf(native,sqrt(budget/(canvas.x*canvas.y)))
 	var pixels = Vector2i((canvas*render_scale).round())
 	if viewport.size != pixels: viewport.size = pixels
@@ -1586,7 +1593,8 @@ func _process(delta: float) -> void:
 	pump_bake_warm()
 	# Only full-screen sheets hold the shop still; while baking, the day,
 	# the guests and their patience keep going.
-	var freeze_backdrop = modal.visible
+	var freeze_backdrop = modal.visible and not web_warming
+	if OS.has_feature("web"): web_quality(delta,not freeze_backdrop)
 	var update_mode = SubViewport.UPDATE_DISABLED if freeze_backdrop else SubViewport.UPDATE_ALWAYS
 	if viewport.render_target_update_mode != update_mode: viewport.render_target_update_mode = update_mode
 	if not is_instance_valid(world): return
@@ -1745,6 +1753,34 @@ func pump_bake_warm() -> void:
 		else: stage.clear()
 
 var web_warm_drawn := false
+var web_warming := false
+
+## Browser quality governor. Starts at full look (sun shadows, glow, sharp
+## 3D) and watches the real frame time while the shop is being drawn; if the
+## device cannot hold a smooth rate it steps down once per tier: first the
+## glow and a little resolution, then the shadows. Both shadow variants were
+## compiled under the loading cover, so a step never stalls.
+const WEB_BUDGET = [1300000.0,2000000.0,3000000.0]
+var web_tier := 2
+var web_slow := 0.0
+var web_avg := 1.0/60.0
+var web_locked := false
+func web_quality(delta: float, drawing: bool) -> void:
+	if web_locked: return
+	if web_warming or not drawing or web_tier == 0: return
+	# One-off hitches (a sheet opening) must not count: clamp each sample.
+	web_avg = lerpf(web_avg,minf(delta,0.05),0.05)
+	web_slow = web_slow+delta if web_avg > 1.0/42.0 else maxf(0.0,web_slow-delta*0.5)
+	if web_slow < 2.5: return
+	web_slow = 0.0
+	web_avg = 1.0/60.0
+	web_tier -= 1
+	apply_web_tier()
+
+func apply_web_tier() -> void:
+	world.env.glow_enabled = web_tier >= 2
+	world.sun.shadow_enabled = web_tier >= 1
+	fit_playfield()
 
 ## Browsers compile every shader the first time it is drawn, which froze the
 ## first seconds of the shop and the first frames of each making step. While
@@ -1768,6 +1804,10 @@ func web_warm(stage: BakeStage) -> void:
 	text.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cover.add_child(text)
 	var tree = get_tree()
+	web_warming = true
+	# The shop itself, drawn with its real lights and environment: every guest,
+	# every dish, the evening lamps and the effects, so nothing compiles later.
+	await world.web_showcase()
 	if stage.vp.size.x < 64: stage.vp.size = Vector2i(480,360)
 	var total = bake_warm.size()
 	var done = 0
@@ -1785,6 +1825,7 @@ func web_warm(stage: BakeStage) -> void:
 	stage.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	# A few more frames so the shop itself has been drawn before the reveal.
 	for i in 20: await tree.process_frame
+	web_warming = false
 	var fade = create_tween()
 	fade.tween_property(cover,"modulate:a",0.0,0.35)
 	fade.tween_callback(layer.queue_free)

@@ -717,10 +717,13 @@ func _ready() -> void:
 	sun.shadow_bias = 0.06
 	add_child(sun)
 	if OS.has_feature("web"):
-		# Browsers: no sun shadows and no bloom pass. The sun still follows the
-		# day (colour, strength) and the shop lamps still come on at night.
-		sun.shadow_enabled = false
-		e.glow_enabled = false
+		# Browsers keep the sun's shadows and the glow, in their lighter form:
+		# one orthogonal shadow map sized to the shop instead of two splits.
+		# The game drops them itself on a device that cannot keep up
+		# (main.gd, web quality).
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 24
+		sun.shadow_blur = 1.2
 	var fill = DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-30,140,0)
 	fill.light_color = Color("dce9ed")
@@ -1442,6 +1445,56 @@ func warm_up() -> void:
 		x += 1.2
 	for i in 6: await get_tree().process_frame
 	warm_view.queue_free()
+
+## Browsers (WebGL) compile a shader the first time it is drawn, synchronously:
+## the shop's first frame after the check-in froze for seconds. Under the
+## loading cover, the real shop (its own lights, sky and fog) draws every
+## guest, every dish, the evening lamps and the floor effects in view of the
+## camera, so every variant the day will need is compiled up front.
+func web_showcase() -> void:
+	var holder = Node3D.new()
+	add_child(holder)
+	var focus = manager.position
+	var x = -2.6
+	for kind in guest_kinds():
+		var model = character(kind,"")
+		paint_model(model)
+		var actor = GuestActor.new()
+		actor.setup(self,model,kind)
+		actor.position = focus+Vector3(x,0,1.2)
+		actor.set_process(false)
+		holder.add_child(actor)
+		x += 0.9
+	var n = JSON.parse_string(FileAccess.get_file_as_string("res://data/catalog.json")).recipes.size()
+	for i in range(n):
+		dessert_copy(holder,focus+Vector3(-3.0+(i%10)*0.6,0.9,-0.6+(i/10)*0.5),i,0.8)
+		if i % 6 == 5: await get_tree().process_frame
+	if is_instance_valid(fx):
+		fx.hearts(focus+Vector3(0,1.4,0),3)
+		fx.sparkle(focus+Vector3(0,1.0,0),6)
+		fx.dust(focus,3)
+		fx.footstep(focus)
+	# With and without the sun's shadows: the quality governor may switch
+	# them off later, and that must not compile anything either.
+	var had_shadow = sun.shadow_enabled
+	sun.shadow_enabled = not had_shadow
+	for i in 3: await get_tree().process_frame
+	sun.shadow_enabled = had_shadow
+	# Day, then night: every light the evening switches on, at once.
+	var lights: Array = []
+	if is_instance_valid(ambience):
+		for l in ambience.find_children("*","Light3D",true,false):
+			lights.append([l,l.light_energy,l.visible])
+	for i in 4: await get_tree().process_frame
+	for e in lights:
+		e[0].visible = true
+		e[0].light_energy = 1.0
+	for i in 4: await get_tree().process_frame
+	for e in lights:
+		e[0].light_energy = e[1]
+		e[0].visible = e[2]
+	for i in 2: await get_tree().process_frame
+	holder.queue_free()
 
 static var recipe_kinds: Array = []
 static var recipe_ids: Array = []
