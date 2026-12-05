@@ -2152,3 +2152,77 @@ func nudge(actor: Node3D, by: Vector2) -> void:
 
 func build_sunlight() -> void:
 	atmosphere = InkCamera.install(camera,true,1.42)
+
+## The shadow pass draws every caster at full detail (it does not use mesh
+## LODs), and the shop's big models cost more there than in the picture
+## itself. Each heavy static mesh casts its shadow from one of its own LODs
+## instead: the shadow map's texels are far coarser than the dropped detail,
+## so the shadows look the same at a fraction of the triangles.
+func make_shadow_proxies(root: Node = self) -> int:
+	var made = 0
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n
+		if mi.mesh == null or mi.skin != null or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: continue
+		if mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+		if not (mi.mesh is ArrayMesh) or mi.has_meta("shadow_proxy"): continue
+		if str(mi.skeleton) != "" and mi.get_node_or_null(mi.skeleton) is Skeleton3D: continue
+		var proxy_mesh = shadow_lod_mesh(mi.mesh)
+		if proxy_mesh == null: continue
+		var proxy = MeshInstance3D.new()
+		proxy.mesh = proxy_mesh
+		proxy.material_override = mi.material_override
+		for s in proxy_mesh.get_surface_count():
+			var mat = mi.get_surface_override_material(s)
+			if mat: proxy.set_surface_override_material(s, mat)
+		proxy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		proxy.layers = mi.layers
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("shadow_proxy", true)
+		mi.add_child(proxy)
+		made += 1
+	return made
+
+static var shadow_cache := {}
+func shadow_lod_mesh(mesh: ArrayMesh) -> ArrayMesh:
+	if shadow_cache.has(mesh): return shadow_cache[mesh]
+	var out: ArrayMesh = null
+	var total = 0
+	var saved = 0
+	var built = ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var arrays = mesh.surface_get_arrays(s)
+		var info = RenderingServer.mesh_get_surface(mesh.get_rid(), s)
+		var full: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] else PackedInt32Array()
+		var count = full.size()
+		total += count
+		var pick = full
+		var lods: Array = info.get("lods", [])
+		var bytes: PackedByteArray = info.get("index_data", PackedByteArray())
+		if count > 3000 and not lods.is_empty() and bytes.size() > 0:
+			var width = bytes.size() / count
+			# The coarsest LOD that still keeps about a quarter of the triangles.
+			for lod in lods:
+				var data: PackedByteArray = lod.get("index_data", PackedByteArray())
+				var n = data.size() / width
+				if n < count * 0.22 or n % 3 != 0: break
+				pick = data.to_int32_array() if width == 4 else unpack16(data)
+		saved += count - pick.size()
+		# Shadows need only positions (and UVs for cut-out materials).
+		var lean = []
+		lean.resize(Mesh.ARRAY_MAX)
+		lean[Mesh.ARRAY_VERTEX] = arrays[Mesh.ARRAY_VERTEX]
+		lean[Mesh.ARRAY_NORMAL] = arrays[Mesh.ARRAY_NORMAL]
+		lean[Mesh.ARRAY_TEX_UV] = arrays[Mesh.ARRAY_TEX_UV]
+		lean[Mesh.ARRAY_INDEX] = pick
+		arrays = lean
+		built.add_surface_from_arrays(mesh.surface_get_primitive_type(s), arrays)
+		built.surface_set_material(built.get_surface_count() - 1, mesh.surface_get_material(s))
+	if total > 0 and saved > total * 0.3: out = built
+	shadow_cache[mesh] = out
+	return out
+
+static func unpack16(data: PackedByteArray) -> PackedInt32Array:
+	var out = PackedInt32Array()
+	out.resize(data.size() / 2)
+	for i in out.size(): out[i] = data.decode_u16(i * 2)
+	return out

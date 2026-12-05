@@ -162,6 +162,7 @@ func _ready() -> void:
 	refresh()
 	# After the first refresh has built every table, so the floor map is final.
 	world.place_manager()
+	world.make_shadow_proxies()
 	if OS.has_feature("web") and OS.get_name() == "Web":
 		# ?quality=0|1|2|3 pins a tier (for testing a device by hand).
 		var q = str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('quality')||''",true))
@@ -354,6 +355,13 @@ func build_ui() -> void:
 	viewport.size = Vector2i(1600,900)
 	viewport.own_world_3d = true
 	viewport.msaa_3d = Viewport.MSAA_2X if OS.get_name()=="iOS" else Viewport.MSAA_4X
+	# The HUD's shapes draw their own smooth edges; 2D MSAA on top of that only
+	# costs fill rate on the full-screen canvas.
+	if OS.has_feature("web"):
+		get_viewport().msaa_2d = Viewport.MSAA_DISABLED
+		# Switch a model to its lighter LOD once the dropped detail is under
+		# two screen pixels (default one): invisible, but far fewer triangles.
+		viewport.mesh_lod_threshold = 2.0
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if OS.get_name()=="iOS" else Viewport.SCREEN_SPACE_AA_DISABLED
 	world = BakeryWorld.new()
 	world.guest_arrived.connect(func(_slot: int): FrameMeter.note("客人進門"))
@@ -1777,7 +1785,7 @@ var boot_loader = null
 ## device cannot hold a smooth rate it steps down once per tier: first the
 ## glow and a little resolution, then the shadows. Both shadow variants were
 ## compiled under the loading cover, so a step never stalls.
-const WEB_BUDGET = [1300000.0,1800000.0,2400000.0,3000000.0]
+const WEB_BUDGET = [1300000.0,2000000.0,3000000.0,3000000.0]
 const WEB_SHADOW_MAP = [2048,4096,4096,4096]
 var web_tier := 3
 var web_slow := 0.0
@@ -1788,17 +1796,23 @@ func web_quality(delta: float, drawing: bool) -> void:
 	if web_warming or not drawing or web_tier == 0: return
 	# One-off hitches (a sheet opening) must not count: clamp each sample.
 	web_avg = lerpf(web_avg,minf(delta,0.05),0.05)
-	web_slow = web_slow+delta if web_avg > 1.0/42.0 else maxf(0.0,web_slow-delta*0.5)
-	if web_slow < 2.5: return
+	# Aim for the screen's own refresh rate (60 or 120), not a fixed floor:
+	# a 120 Hz Mac running at 80 fps is visibly less smooth.
+	var target = 1.0/float(top_fps())
+	web_slow = web_slow+delta if web_avg > target*1.12 else maxf(0.0,web_slow-delta*0.5)
+	if web_slow < 2.0: return
 	web_slow = 0.0
-	web_avg = 1.0/60.0
+	web_avg = target
 	web_tier -= 1
 	apply_web_tier()
 
 ## Shadows always stay: a slower device gets a smaller picture, no glow and
 ## finally a coarser shadow map, never a shop without shadows.
 func apply_web_tier() -> void:
-	world.env.glow_enabled = web_tier >= 2
+	# Tier 2 drops the cost nobody notices first: 4x -> 2x edge smoothing.
+	# Picture size and glow stay.
+	viewport.msaa_3d = Viewport.MSAA_4X if web_tier >= 3 else Viewport.MSAA_2X
+	world.env.glow_enabled = web_tier >= 1
 	world.sun.shadow_enabled = true
 	RenderingServer.directional_shadow_atlas_set_size(WEB_SHADOW_MAP[web_tier],true)
 	fit_playfield()
