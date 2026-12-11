@@ -1221,6 +1221,21 @@ func busy_kinds() -> Array:
 func guest_kinds() -> Array:
 	return ["riceball","laide","orange","anthony","naidan","naishu","pipi"]
 
+## A copy of the mesh without the surface painted with this material
+## (blend shapes kept), so neither it nor its outline is drawn.
+func without_surface(src: Mesh, material_name: String) -> Mesh:
+	if not src is ArrayMesh: return src.duplicate()
+	var out = ArrayMesh.new()
+	out.blend_shape_mode = src.blend_shape_mode
+	for b in src.get_blend_shape_count(): out.add_blend_shape(src.get_blend_shape_name(b))
+	for i in src.get_surface_count():
+		var m = src.surface_get_material(i)
+		if m and m.resource_name == material_name: continue
+		out.add_surface_from_arrays(src.surface_get_primitive_type(i),src.surface_get_arrays(i),src.surface_get_blend_shape_arrays(i),{},src.surface_get_format(i) & ~Mesh.ARRAY_FORMAT_VERTEX & ~Mesh.ARRAY_FORMAT_INDEX & ~Mesh.ARRAY_FORMAT_NORMAL & ~Mesh.ARRAY_FORMAT_TANGENT & ~Mesh.ARRAY_FORMAT_TEX_UV & ~Mesh.ARRAY_FORMAT_TEX_UV2 & ~Mesh.ARRAY_FORMAT_COLOR & ~Mesh.ARRAY_FORMAT_BONES & ~Mesh.ARRAY_FORMAT_WEIGHTS & ~Mesh.ARRAY_FORMAT_CUSTOM0 & ~Mesh.ARRAY_FORMAT_CUSTOM1 & ~Mesh.ARRAY_FORMAT_CUSTOM2 & ~Mesh.ARRAY_FORMAT_CUSTOM3)
+		out.surface_set_material(out.get_surface_count()-1,m)
+		out.surface_set_name(out.get_surface_count()-1,src.surface_get_name(i))
+	return out
+
 ## 皮皮: Yuanyuan's own plush, dyed light blue. Only the hue of her rose fur
 ## changes; saturation and brightness stay exactly as Yuanyuan's.
 const PIPI_HUE = 0.565
@@ -1233,7 +1248,7 @@ func pipi_model() -> Node3D:
 	holder.add_child(model)
 	var fur = ["Rosewater plush","Inner ear velvet","Rose stitch"]
 	for mi in model.find_children("*","MeshInstance3D",true,false):
-		var mesh: Mesh = mi.mesh.duplicate()
+		var mesh: Mesh = without_surface(mi.mesh,"Ivory ribbon linen")
 		for i in mesh.get_surface_count():
 			var base = mesh.surface_get_material(i)
 			if not base is StandardMaterial3D or not fur.has(base.resource_name): continue

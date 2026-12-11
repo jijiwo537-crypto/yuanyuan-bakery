@@ -2642,8 +2642,9 @@ func show_quests(tab: String = "") -> void:
 	match quest_tab:
 		"main": build_main_quest(list)
 		"side":
-			section_title(list,"客人的故事")
-			for e in story.overview(): story_row(list,e)
+			if Story.ENABLED:
+				section_title(list,"客人的故事")
+				for e in story.overview(): story_row(list,e)
 			section_title(list,"好感度目標")
 			for q in side_list(): quest_row(list,q.title,q.desc,q.value,q.count,q.done,q.claimed,q.reward,func(from): return pg.claim_side(q.id))
 		"daily", "weekly":

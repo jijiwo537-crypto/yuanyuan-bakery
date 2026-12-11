@@ -245,15 +245,6 @@
      "reward": {}
     },
     {
-     "id": "ch7b",
-     "title": "傾聽",
-     "desc": "完成 3 段客人的特別劇情",
-     "stat": "story",
-     "count": 3,
-     "kind": "sum",
-     "reward": {}
-    },
-    {
      "id": "ch7c",
      "title": "好朋友",
      "desc": "任一位客人好感度達到 Lv.3",
@@ -686,17 +677,6 @@
    "kind": "sum",
    "reward": {
     "stars": 6
-   }
-  },
-  {
-   "id": "w_story",
-   "title": "本週故事",
-   "desc": "完成 2 段客人的特別劇情",
-   "stat": "story",
-   "count": 2,
-   "kind": "sum",
-   "reward": {
-    "stars": 5
    }
   },
   {

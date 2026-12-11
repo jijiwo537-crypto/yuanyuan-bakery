@@ -58,7 +58,11 @@ func event(id: String) -> Dictionary:
 func is_done(id: String) -> bool:
 	return saved().done.has(id)
 
+## Guest stories are switched off until they are designed.
+const ENABLED = false
+
 func can_play(e: Dictionary) -> bool:
+	if not ENABLED: return false
 	if is_done(e.id): return false
 	if e.has("after") and not str(e.after).is_empty() and not is_done(str(e.after)): return false
 	var t: Dictionary = e.get("trigger",{})
@@ -108,6 +112,7 @@ func finish(id: String) -> Dictionary:
 ## Every event with whether it is done, open, or still locked (for the
 ## side-quest list).
 func overview() -> Array:
+	if not ENABLED: return []
 	var out = []
 	for e in book.get("events",[]):
 		var t: Dictionary = e.get("trigger",{})

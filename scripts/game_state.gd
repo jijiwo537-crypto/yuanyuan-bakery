@@ -53,7 +53,6 @@ const ACHIEVEMENTS = [
 	["heart_3","好朋友","任一位客人好感度達到 Lv.3","heart",3,3,false],
 	["heart_8","摯友","任一位客人好感度達到 Lv.8","heart",8,8,false],
 	["friends_all","社交達人","全部 7 位客人的好感度都達到 Lv.3","friends",7,12,false],
-	["story_1","第一個故事","完成任一位客人的特別故事","feat:stories",1,3,false],
 	["story_all","故事收藏家","完成全部客人的特別故事","story_all",1,20,false],
 	["streak_7","七天之約","連續簽到 7 天","feat:streak",7,6,false],
 	["upgrade_5","用心經營","完成 5 次購買或升級","upgrades",5,3,false],
